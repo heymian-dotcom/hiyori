@@ -1,9 +1,9 @@
 import { groups, endings } from './senpai.js'
 import { lessons, turns, stages, mainPath } from './course.js'
 export const drills = [
-  { id: 'listen', icon: 'headphones', title: '聽力特訓', desc: '聽懂日文對話' },
-  { id: 'speak', icon: 'talk', title: '開口練習', desc: '跟讀與角色扮演' },
-  { id: 'flash', icon: 'flash', title: '句型速記', desc: '翻卡重溫實用句' },
+  { id: 'listen', icon: 'headphones', title: '聞き取り', desc: '要点をつかむ' },
+  { id: 'speak', icon: 'talk', title: '話す練習', desc: '声で答える' },
+  { id: 'flash', icon: 'flash', title: '復習カード', desc: '会話を復習' },
 ]
 export const goal = 30
 export const pad = (v) => String(v).padStart(2, '0')
@@ -26,7 +26,7 @@ export function streak(days, today) {
 }
 export function week(today) {
   const offset = (new Date(today + 'T12:00:00').getDay() + 6) % 7
-  return [...'一二三四五六日'].map((label, i) => ({ label, date: addDays(today, i - offset) }))
+  return [...'月火水木金土日'].map((label, i) => ({ label, date: addDays(today, i - offset) }))
 }
 export function emptyProfile() {
   return {
@@ -38,6 +38,9 @@ export function emptyProfile() {
     memory: {},
     rewards: [],
     rounds: 0,
+    marks: {},
+    gold: [],
+    dailyCases: [],
     record: null,
   }
 }
@@ -76,8 +79,17 @@ export function reviewDeck(p, today, kind) {
   if (kind === 'speak') return lessons[ordered[0].t.number - 1].turns
   return ordered.slice(0, kind === 'listen' ? 3 : 5).map((x) => x.t)
 }
-export function startRound(kind, deck, lesson = null) {
-  const modes = kind === 'lesson' ? ['listen', 'reply', 'speak'] : [kind]
+export const meetings = lessons.filter((l) => l.meeting)
+export function dailyCase(today) {
+  return meetings[Math.floor(Date.parse(today) / 86400000) % meetings.length]
+}
+export function startRound(kind, deck, lesson = null, challenge = false) {
+  const hard = !!(kind === 'lesson' && lessons[lesson - 1]?.meeting && challenge)
+  const modes = hard
+    ? ['listen', 'speak', 'reply']
+    : kind === 'lesson'
+      ? ['listen', 'reply', 'speak']
+      : [kind]
   const steps = deck.flatMap((t, index) =>
     modes.map((m) => {
       const mode = kind === 'grammar' ? (index < 3 ? 'listen' : 'ending') : m
@@ -89,10 +101,23 @@ export function startRound(kind, deck, lesson = null) {
       return { id: t.id, mode, order }
     }),
   )
-  return { kind, lesson, steps, at: 0, answers: [], selected: null }
+  return { kind, lesson, hard, steps, at: 0, answers: [], selected: null }
+}
+// The six comprehension/response questions are scored separately from spoken self-assessment.
+export function meetingReward(p, r, today) {
+  if (!lessons[r.lesson - 1]?.meeting) return null
+  const hit = r.steps.filter((s, i) => s.mode !== 'speak' && r.answers[i]).length
+  const stars = hit < 5 ? 1 : r.steps.every((_, i) => r.answers[i]) ? 3 : 2
+  const best = p.marks?.[r.lesson] || 0
+  const starXP = 5 * Math.max(0, stars - best)
+  const daily = r.lesson === dailyCase(today).number && stars >= 2 && !p.dailyCases?.includes(today)
+  const gold = r.hard && stars === 3 && !p.gold?.includes(r.lesson)
+  const bonus = starXP + (daily ? 15 : 0) + (gold ? 10 : 0)
+  return { stars, starXP, daily, gold, bonus, stamp: best < 2 && stars >= 2 }
 }
 export function finish(p, r, today) {
-  const xp = r.kind === 'lesson' ? 30 : 10
+  const reward = meetingReward(p, r, today)
+  const xp = (r.kind === 'lesson' ? 30 : 10) + (reward?.bonus || 0)
   const done = r.lesson ? [...new Set([...p.done, r.lesson])] : p.done
   const memory = { ...p.memory }
   const ids = new Set(r.steps.map((s) => s.id))
@@ -104,6 +129,11 @@ export function finish(p, r, today) {
   }
   return {
     ...p,
+    ...(reward && {
+      marks: { ...p.marks, [r.lesson]: Math.max(p.marks?.[r.lesson] || 0, reward.stars) },
+      dailyCases: reward.daily ? [...(p.dailyCases || []), today] : p.dailyCases || [],
+      gold: reward.gold ? [...(p.gold || []), r.lesson] : p.gold || [],
+    }),
     memory,
     done,
     rounds: p.rounds + 1,
@@ -119,30 +149,59 @@ export function claim(p, today) {
 export function badges(p, today) {
   const best = Math.max(0, ...Object.keys(p.days).map((d) => streak(p.days, d)))
   return [
-    ['shiba', '初次見面', '完成第一課', +p.done.includes(1), 1],
-    ['headphones', '日語新星', '完成 5 次練習', p.rounds, 5],
-    ['treasure', '打卡達人', '連續學習 7 日', best, 7],
+    ['shiba', 'はじめの一歩', '第1課をクリア', +p.done.includes(1), 1],
+    ['headphones', '練習の星', '5回練習する', p.rounds, 5],
+    ['treasure', '一週間の習慣', '7日連続で学習する', best, 7],
     [
       'flash',
-      '記憶高手',
-      '掌握 10 句，每句分兩日答啱',
+      '記憶の達人',
+      '10の会話で別の日に2回正解する',
       Object.values(p.memory).filter((m) => m.rank >= 2).length,
       10,
     ],
     [
       'talk',
-      '職場達人',
-      '完成 6 課審計或財務課程',
+      '仕事のプロ',
+      '監査・経理のレッスンを6つクリア',
       p.done.filter((n) => ['audit', 'finance'].includes(lessons[n - 1].topic)).length,
       6,
     ],
     [
       'senpai',
-      '前輩拍檔',
-      '使役、受身、使役受身各完成一課',
+      '先輩の相棒',
+      '使役・受身・使役受身を各1課クリア',
       groups.slice(0, 3).filter((f) => p.done.some((n) => lessons[n - 1].focus === f)).length,
       3,
     ],
-    ['star', '日語全能王', '完成 30 課情境課程', p.done.length, 30],
+    [
+      'president',
+      '役員の顔なじみ',
+      '役員との雑談を6つクリア',
+      p.done.filter((n) => lessons[n - 1].bank && !lessons[n - 1].meeting).length,
+      6,
+    ],
+    [
+      'one',
+      '会議のまとめ役',
+      '会議でスタンプを6つ集める',
+      Object.values(p.marks || {}).filter((m) => m >= 2).length,
+      6,
+    ],
+    ['two', '頼れる調整役', '日替わり会議のボーナスを7日分獲得', p.dailyCases?.length || 0, 7],
+    ['talk', '二人の橋渡し', '6つの場面で二人の要望に応える', Object.keys(p.proposals || {}).length, 6],
+    ['medal', '交渉の達人', '実戦で金メダルを6つ集める', p.gold?.length || 0, 6],
+    ['star', '日本語の達人', '30レッスンをクリア', p.done.length, 30],
   ]
+}
+
+// Free responses use self-assessment. Keep their rewards separate from quiz accuracy and saved rounds.
+export function completeProposal(p, today, number) {
+  if (!lessons[number - 1]?.meeting || p.proposals?.[number] === today) return p
+  return {
+    ...p,
+    proposals: { ...p.proposals, [number]: today },
+    rounds: p.rounds + 1,
+    xp: p.xp + 10,
+    days: { ...p.days, [today]: (p.days[today] || 0) + 10 },
+  }
 }

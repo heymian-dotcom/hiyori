@@ -7,6 +7,8 @@ import { Courses, Library, Achievements } from './pages'
 import { Practice, Results } from './practice'
 import './style.css'
 import './classroom.css'
+import './branch.css'
+import { lessons } from './course'
 
 const key = 'hiyori-v1'
 const initial = { user: 'Amanda', Amanda: emptyProfile(), Iris: emptyProfile() }
@@ -30,7 +32,7 @@ function App() {
   const timer = useRef()
   const user = db.user,
     p = db[user]
-  const [page, category] = path.split('/')
+  const [page, category, number] = path.split('/')
   const inPractice = page === 'practice' && p.record
   const viewingResult = page === 'result' && result
   const notify = (msg) => {
@@ -65,7 +67,7 @@ function App() {
     try {
       localStorage.setItem(key, JSON.stringify(db))
     } catch {
-      notify('瀏覽器未能儲存進度，請允許本機儲存。')
+      notify('保存できません。ブラウザの保存設定を確認してください。')
     }
   }, [db])
   function update(profile) {
@@ -74,7 +76,7 @@ function App() {
   function switchUser(who) {
     setDB((current) => ({ ...current, user: who }))
     setResult(null)
-    go('home')
+    if (page !== 'courses') go('home')
     notify('こんにちは、' + who + '！')
   }
   function enter(record) {
@@ -87,6 +89,7 @@ function App() {
     if (p.record) {
       if (
         p.record.kind === round.kind &&
+        !!p.record.hard === !!round.hard &&
         p.record.lesson === round.lesson &&
         (round.kind === 'grammar' ||
           (round.steps.length === p.record.steps.length &&
@@ -103,8 +106,14 @@ function App() {
       {inPractice ? (
         <Practice
           onExit={() => {
-            go(p.record.classroom || p.record.kind === 'grammar' ? 'courses/senpai' : 'home')
-            notify('已儲存進度，隨時可以繼續。')
+            go(
+              lessons[p.record.lesson - 1]?.bank
+                ? 'courses/bank'
+                : p.record.classroom || p.record.kind === 'grammar'
+                  ? 'courses/senpai'
+                  : 'home',
+            )
+            notify('途中から再開できます。')
           }}
           onResult={(data) => {
             setResult(data)
@@ -118,7 +127,7 @@ function App() {
           <Header page={regular} />
           <main className={'container ' + regular} key={user + regular}>
             {regular === 'courses' ? (
-              <Courses category={category} />
+              <Courses category={category} number={Number(number)} />
             ) : regular === 'library' ? (
               <Library />
             ) : regular === 'achievements' ? (
@@ -129,17 +138,24 @@ function App() {
           </main>
         </>
       )}
+      <footer>
+        音声合成　
+        <a href="https://voicevox.hiroshiba.jp/nemo/term/" target="_blank" rel="noreferrer">
+          VOICEVOX Nemo
+        </a>
+      </footer>
       {pending && (
-        <Modal title="仲有練習未完成" close={() => ask(null)}>
+        <Modal title="途中の練習があります" close={() => ask(null)}>
           <p>
-            上次做到第 {p.record.at + 1} / {p.record.steps.length} 步。開始新練習會取代上次未完成嘅進度。
+            前回は {p.record.at + 1} / {p.record.steps.length}{' '}
+            問目まで進みました。新しく始めると、途中の練習は上書きされます。
           </p>
           <div className="confirm">
             <button className="secondary" onClick={() => enter(pending)}>
-              開始新練習
+              新しく始める
             </button>
             <button className="primary" onClick={() => enter(p.record)}>
-              繼續上次練習
+              続きから
             </button>
           </div>
         </Modal>

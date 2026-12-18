@@ -1,14 +1,16 @@
+import {localize} from "./japanese.js"
+import {appendBank} from "./bank.js"
 import { extend, senior } from "./senpai.js"
 // Each turn has a prompt, a meaning with two listening distractors,
 // a model reply, its meaning, a language note and two alternative replies.
 export const topics = [
-  {id:'office', title:'職場日常', intro:'由打招呼到主持會議'},
-  {id:'audit', title:'內部審計', intro:'訪談、查證同跟進改善'},
-  {id:'finance', title:'財務會計', intro:'由核對收據到分析預算'},
-  {id:'travel', title:'旅遊選修', intro:'交通、住宿同日常交流'}
+  {id:'office', title:'職場の会話', intro:'あいさつから会議まで'},
+  {id:'audit', title:'内部監査', intro:'ヒアリングと改善提案'},
+  {id:'finance', title:'経理・財務', intro:'領収書から予算分析まで'},
+  {id:'travel', title:'旅行・出張', intro:'交通・宿泊・外食'}
 ]
 export const stages = ['N4','N3','N2']
-export const stageLabels = ['打好基礎','實用會話','商務進階']
+export const stageLabels = ['基礎','実践','ビジネス']
 const route = []
 function add(topic, title, scene, role, ...turns) {
   const number = route.length+1
@@ -235,13 +237,15 @@ extend((topic,level,focus,title,scene,...turns)=>{
   Object.assign(lesson,{focus,level})
   lesson.turns.forEach(turn=>Object.assign(turn,{focus,level}))
 })
+localize(route)
+appendBank(route)
 export const lessons = route
 export const turns = lessons.flatMap(l=>l.turns)
 // Keep persisted lesson numbers independent from the suggested order.
 export const mainPath = [
-  1,2,31,32,33,4,5,6,35,8,
-  9,34,10,11,36,13,37,14,15,38,17,39,18,20,
-  21,40,22,23,41,24,25,42,27,28,29,30
+  1,43,44,2,45,31,32,33,4,5,6,35,8,
+  9,49,46,34,10,11,47,36,50,13,37,14,48,15,38,17,51,39,18,20,
+  21,52,40,22,23,53,41,24,25,42,27,28,29,30,54
 ].map(n=>lessons[n-1])
 export const electives = lessons.filter(l=>l.topic==='travel')
-export const dayNumber = l => l.topic==='travel' ? '選修 '+(electives.indexOf(l)+1) : 'DAY '+String(mainPath.indexOf(l)+1).padStart(2,'0')
+export const dayNumber = l => l.topic==='travel' ? '選択 '+(electives.indexOf(l)+1) : 'DAY '+String(mainPath.indexOf(l)+1).padStart(2,'0')

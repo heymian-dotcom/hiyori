@@ -10,6 +10,8 @@ import {
   Lock,
   Lightbulb,
 } from 'lucide-react'
+import { BankLink, Bank, Stamps, Bridge } from './branch'
+import { Help } from './ui'
 import { ClassroomLink, Classroom } from './classroom'
 import { topics, lessons, stages, turns, mainPath, electives } from './course'
 import { Art, JP, Play, Save, simple, useStudy, resolve, Star } from './ui'
@@ -26,22 +28,27 @@ function PageTitle({ icon: Icon, title, children }) {
     </div>
   )
 }
-export function Courses({ category }) {
+export function Courses({ category, number }) {
   const { p, start } = useStudy()
   const [level, set] = useState('')
   const selected = topics.find((t) => t.id === category)
+  if (category === 'bridge') return <Bridge key={number} number={number} />
+  if (category === 'bank') return <Bank />
   if (category === 'senpai') return <Classroom />
   const list = [...mainPath, ...electives].filter(
     (l) => (!selected || selected.id === l.topic) && (!level || l.level === level),
   )
   return (
     <>
-      <PageTitle title="情境課程" icon={Map}>
+      <PageTitle title="レッスン" icon={Map}>
         <b className="count">
-          已完成 {p.done.length} / {lessons.length} 課
+          クリア {p.done.length} / {lessons.length} 課
         </b>
       </PageTitle>
-      <ClassroomLink />
+      <div className="storyLinks">
+        <BankLink />
+        <ClassroomLink />
+      </div>
       <div className="topicNav">
         {topics.map((t) => (
           <a
@@ -59,15 +66,15 @@ export function Courses({ category }) {
       </div>
       <div className="row courseFilter">
         <h2>
-          {selected?.title || '全部課程'} <small>{list.length}</small>
+          {selected?.title || '全レッスン'} <small>{list.length}</small>
         </h2>
         {selected && (
           <a className="link" href="#courses">
-            顯示全部
+            すべて表示
           </a>
         )}
-        <select aria-label="篩選程度" value={level} onChange={(e) => set(e.target.value)}>
-          <option value="">所有程度</option>
+        <select aria-label="レベルで絞り込み" value={level} onChange={(e) => set(e.target.value)}>
+          <option value="">全レベル</option>
           {stages.map((n) => (
             <option key={n}>{n}</option>
           ))}
@@ -117,17 +124,25 @@ export function Library() {
   const saved = turns.filter((t) => p.saved.includes(t.id))
   const tabs = [
     ['all', '全部', turns],
-    ['saved', '已收藏', saved],
-    ['due', '待溫習', due],
+    ['saved', '保存済み', saved],
+    ['due', '要復習', due],
   ]
   const list = tabs
     .find((t) => t[0] === tab)[2]
     .filter(
       (t) =>
         resolve(
-          [t.reply, t.zh, t.prompt, t.meaning, lessons[t.number - 1].title, t.note, t.focus, t.role].join(
-            ' ',
-          ),
+          [
+            t.reply,
+            t.zh,
+            t.prompt,
+            t.meaning,
+            lessons[t.number - 1].title,
+            t.note,
+            t.tip,
+            t.focus,
+            t.role,
+          ].join(' '),
           user,
         )
           .replaceAll('{name}', user)
@@ -136,11 +151,11 @@ export function Library() {
     )
   return (
     <>
-      <PageTitle title="我的句庫" icon={BookMarked}>
+      <PageTitle title="フレーズ帳" icon={BookMarked}>
         {list.length > 0 && (
           <button className="primary compact" onClick={() => start(startRound('flash', list.slice(0, 5)))}>
             <RotateCcw size={17} />
-            翻卡溫習
+            カードで復習
           </button>
         )}
       </PageTitle>
@@ -157,27 +172,35 @@ export function Library() {
           <input
             type="search"
             value={search}
-            placeholder="搜尋日文或中文"
+            placeholder="日本語・中国語で検索"
             onChange={(e) => setSearch(e.target.value)}
           />
         </div>
         <label>
-          <input type="checkbox" checked={kana} onChange={() => toggle(!kana)} /> 假名
+          <input type="checkbox" checked={kana} onChange={() => toggle(!kana)} /> ふりがな
         </label>
       </div>
       {tab === 'due' && (
-        <p className="muted">答錯或者想再練嘅對話會放喺呢度。答啱之後，隔 1、3、7、14 日再溫習。</p>
+        <p className="muted">
+          間違えた会話や苦手な会話がここに入ります。正解すると、1、3、7、14日後の順に復習します。
+        </p>
       )}
       {!list.length ? (
         <div className="panel empty">
           <Art id="flash" />
-          <h2>{search ? '搵唔到相關對話' : tab === 'saved' ? '仲未有收藏' : '今日冇待溫習嘅對話'}</h2>
+          <h2>
+            {search
+              ? '会話が見つかりません'
+              : tab === 'saved'
+                ? '保存した会話はありません'
+                : '今日の復習は終わりです'}
+          </h2>
           <p>
             {search
-              ? '試吓其他關鍵字。'
+              ? '別の言葉で検索してみましょう。'
               : tab === 'saved'
-                ? '撳對話右上角嘅書籤，就可以儲低成段對話。'
-                : '可以試吓新課程，或者繼續練習其他句型。'}
+                ? '会話の右上にあるしおりで保存できます。'
+                : '新しいレッスンや別のフレーズに挑戦してみましょう。'}
           </p>
           <button
             className="link"
@@ -186,7 +209,7 @@ export function Library() {
               setTab('all')
             }}
           >
-            睇全部對話{' '}
+            すべての会話を見る{' '}
           </button>
         </div>
       ) : (
@@ -204,26 +227,25 @@ export function Library() {
                 <Play part="q" t={t} />
                 <div>
                   <JP text={t.prompt} kana={kana} />
-                  <p>{t.meaning}</p>
                 </div>
               </div>
               <div className="speech">
                 <Play t={t} />
                 <div>
                   <JP text={t.reply} kana={kana} />
-                  <p>{t.zh.replace('{name}', user)}</p>
                 </div>
               </div>
+              <Help text={[t.meaning, t.zh, t.note]} />
               <div className="row">
                 <details>
                   <summary>
                     <Lightbulb size={17} />
-                    用法提示
+                    ポイント
                   </summary>
-                  <p>{t.note}</p>
+                  <p>{t.tip}</p>
                 </details>
                 <button className="link" onClick={() => start(startRound('speak', [t]))}>
-                  開口練習 <ChevronRight size={17} />
+                  話す練習 <ChevronRight size={17} />
                 </button>
               </div>
             </section>
@@ -238,7 +260,7 @@ export function Achievements() {
   const list = badges(p, today)
   return (
     <>
-      <PageTitle title="學習成就" icon={Trophy} />
+      <PageTitle title="学習記録" icon={Trophy} />
       <div className="summary">
         <section className="panel userSummary">
           <div className="summaryTop">
@@ -253,7 +275,7 @@ export function Achievements() {
             </b>
           </div>
           <div className="row">
-            <span>距離下一級</span>
+            <span>次のレベルまで</span>
             <b>{100 - (p.xp % 100)} XP</b>
           </div>
           <div className="track">
@@ -261,9 +283,9 @@ export function Achievements() {
           </div>
           <div className="totals">
             {[
-              [Object.keys(p.days).length, '學習日數'],
-              [p.rounds, '練習次數'],
-              [p.done.length, '完成課程'],
+              [Object.keys(p.days).length, '学習日数'],
+              [p.rounds, '練習回数'],
+              [p.done.length, 'クリア'],
             ].map(([n, s]) => (
               <div key={s}>
                 <b>{n}</b>
@@ -274,8 +296,9 @@ export function Achievements() {
         </section>
         <LearningCard />
       </div>
+      <Stamps />
       <h2>
-        我的徽章{' '}
+        バッジ{' '}
         <small>
           {list.filter((b) => b[3] >= b[4]).length} / {list.length}
         </small>
@@ -290,7 +313,7 @@ export function Achievements() {
             <div>
               <b>{name}</b>
               <p>{desc}</p>
-              <small>{n >= target ? '已解鎖' : n + ' / ' + target}</small>
+              <small>{n >= target ? '獲得！' : n + ' / ' + target}</small>
             </div>
           </section>
         ))}

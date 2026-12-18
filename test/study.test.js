@@ -15,10 +15,10 @@ import {
 } from '../src/study.js'
 const today = '2026-01-01'
 test('course and audio references', () => {
-  assert.equal(lessons.length, 42)
-  assert.equal(new Set(turns.map((t) => t.id)).size, 84)
+  assert.equal(lessons.length, 54)
+  assert.equal(new Set(turns.map((t) => t.id)).size, 114)
   for (const t of turns) {
-    assert.equal(new Set([t.meaning, ...t.wrong]).size, 3)
+    assert.equal(new Set(t.choices).size, 3)
     assert.equal(new Set([t.reply, ...t.alternatives]).size, 3)
     const response = t.reply.includes('{name}') ? ['aAmanda', 'aIris'] : ['a']
     for (const s of ['q', ...response]) assert.ok(existsSync('public/voice/' + t.id + s + '.mp3'), t.id + s)
@@ -42,7 +42,7 @@ test('an entire round counts once and all errors are due immediately', () => {
   p = finish(p, { ...r, answers: [false, true, true, true, true, true] }, today)
   assert.deepEqual(p.done, [1])
   assert.equal(p.days[today], 30)
-  assert.equal(recommended(p, today).number, 2)
+  assert.equal(recommended(p, today).number, 43)
   assert.equal(claim(claim(p, today), today).xp, 40)
   assert.equal(claim(p, addDays(today, 1)).xp, 30)
   assert.equal(reviewDeck(p, today, 'listen')[0].id, '1-0')
@@ -77,12 +77,12 @@ test('travel is elective and legacy IDs remain stable', () => {
     electives.map((l) => l.number),
     [3, 7, 12, 16, 19, 26],
   )
-  assert.equal(new Set([...mainPath, ...electives]).size, 42)
-  assert.equal(mainPath.length, 36)
-  assert.equal(mainPath[2].number, 31)
-  assert.equal(lessons[29].title, '向管理層匯報進度')
+  assert.equal(new Set([...mainPath, ...electives]).size, 54)
+  assert.equal(mainPath.length, 48)
+  assert.equal(mainPath[5].number, 31)
+  assert.equal(lessons[29].title, '経営陣への進捗報告')
   const p = { ...emptyProfile(), done: [1, 2, 3, 4], memory: { '3-1': { rank: 0, due: today } } }
-  assert.equal(recommended(p, today).number, 31)
+  assert.equal(recommended(p, today).number, 43)
   for (const kind of ['listen', 'flash', 'speak'])
     assert.ok(reviewDeck(p, today, kind).every((t) => t.topic !== 'travel'))
 })
@@ -108,4 +108,107 @@ test('every voice quiz matches the recording script and covers all three forms',
   const after = finish(p, { ...r, answers: [true, true, true, false, true, true] }, today)
   assert.equal(after.xp, 10)
   assert.equal(after.memory[deck[3].id].rank, 0)
+})
+
+import { dailyCase, meetings, meetingReward, badges } from '../src/study.js'
+import { cast, followUps } from '../src/bank.js'
+
+test('all lessons support Japanese prompts and Cantonese help', () => {
+  for (const l of lessons) {
+    assert.ok(l.title && l.scene && l.sceneZh, l.number)
+    for (const t of l.turns) {
+      assert.ok(t.meaning && t.zh && t.note && t.intent && t.tip, t.id)
+      const jp = [l.title, l.scene, t.role, t.intent, t.tip, ...t.choices, t.reply, ...t.alternatives].join(
+        '',
+      )
+      assert.doesNotMatch(jp, /[啱嘅呢咩佢喺邊哋唔緊嗰咗]/, t.id)
+      assert.ok(t.choices.every((x) => x && x !== t.meaning))
+    }
+  }
+})
+test('bank episodes feature all three viewpoints, feedback and voice messages', () => {
+  assert.equal(meetings.length, 6)
+  for (const id of Object.keys(cast)) {
+    assert.ok(existsSync('public/art/' + id + '.webp'))
+    assert.equal(lessons.filter((l) => l.bank && !l.meeting && l.turns[0].speaker === id).length, 2)
+  }
+  for (const l of meetings) {
+    assert.equal(l.turns.length, 3)
+    assert.deepEqual(new Set(l.turns.map((t) => t.speaker)), new Set(Object.keys(cast)))
+    for (const t of l.turns) {
+      assert.ok(t.listenTip)
+      assert.equal(t.feedback.length, 2)
+    }
+    assert.ok(followUps[l.number] && existsSync('public/voice/thanks' + l.number + '.mp3'))
+  }
+})
+test('legacy profiles can earn stars, stamps, daily XP and medals only once per milestone', () => {
+  const l = dailyCase(today)
+  const standard = startRound('lesson', l.turns, l.number)
+  const hard = startRound('lesson', l.turns, l.number, true)
+  assert.equal(new Set(Array.from({ length: 6 }, (_, i) => dailyCase(addDays(today, i)))).size, 6)
+  assert.equal(dailyCase(addDays(today, 6)), l)
+  assert.deepEqual(
+    standard.steps.slice(0, 3).map((s) => s.mode),
+    ['listen', 'reply', 'speak'],
+  )
+  assert.deepEqual(
+    hard.steps.slice(0, 3).map((s) => s.mode),
+    ['listen', 'speak', 'reply'],
+  )
+  assert.equal(hard.steps.length, 9)
+  const { gold, marks, dailyCases, ...legacy } = emptyProfile()
+  assert.ok(badges(legacy, today))
+  const pass = { ...standard, answers: Array(9).fill(true) }
+  const miss = { ...pass, answers: [false, false, true, true, true, true, true, true, true] }
+  const ok = { ...pass, answers: [false, true, true, true, true, true, true, true, true] }
+  const excellent = { ...hard, answers: pass.answers }
+  let p = finish(legacy, miss, today)
+  assert.equal(p.xp, 35)
+  assert.equal(p.marks[l.number], 1)
+  assert.equal(p.dailyCases.length, 0)
+  assert.equal(meetingReward(p, ok, today).stamp, true)
+  p = finish(p, ok, today)
+  assert.equal(p.marks[l.number], 2)
+  assert.equal(p.xp, 85)
+  assert.deepEqual(p.dailyCases, [today])
+  assert.equal(meetingReward(p, ok, today).stamp, false)
+  assert.equal(
+    meetingReward(p, { ...pass, answers: [true, true, false, true, true, true, true, true, true] }, today)
+      .stars,
+    2,
+  )
+  p = finish(p, excellent, today)
+  assert.equal(p.xp, 130)
+  assert.deepEqual(p.gold, [l.number])
+  assert.equal(meetingReward(p, excellent, today).bonus, 0)
+  p = finish(p, miss, today)
+  assert.equal(p.marks[l.number], 3)
+  assert.equal(meetingReward(p, excellent, addDays(today, 1)).bonus, 0)
+  assert.equal(meetingReward(p, excellent, addDays(today, 6)).bonus, 15)
+})
+
+import { proposals } from '../src/bank.js'
+import { completeProposal } from '../src/study.js'
+test('two-speaker mediation drills preserve lesson progress and cap daily rewards', () => {
+  const active = startRound('lesson', lessons[0].turns, 1)
+  const p = { ...emptyProfile(), record: active }
+  for (const l of meetings) {
+    const script = proposals[l.number]
+    assert.deepEqual(new Set(l.turns.slice(0, 2).map((t) => t.speaker)), new Set(['two', 'president']))
+    assert.ok(script.note && script.culture && script.phrase && script.zh)
+    assert.doesNotMatch(script.line.replace(/[一-龥々]+\([ぁ-んー]+\)/g, ''), /[一-龥々()]/)
+    assert.equal(script.goals.length, 2)
+    assert.ok(existsSync('public/voice/bridge' + l.number + '.mp3'))
+  }
+  const a = completeProposal(p, today, 49)
+  assert.equal(a.xp, 10)
+  assert.equal(a.days[today], 10)
+  assert.deepEqual(a.record, active)
+  assert.deepEqual(a.memory, {})
+  assert.deepEqual(a.done, [])
+  assert.equal(completeProposal(a, today, 49), a)
+  assert.equal(completeProposal(a, today, 1), a)
+  assert.equal(completeProposal(a, today, 50).xp, 20)
+  assert.equal(completeProposal(a, addDays(today, 1), 49).xp, 20)
 })

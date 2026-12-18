@@ -4,7 +4,7 @@ import { Volume2, Bookmark, Square, X } from 'lucide-react'
 export const Context = createContext(null)
 export const useStudy = () => useContext(Context)
 export const art = (id) => window.HIYORI?.[id + '.webp'] || './art/' + id + '.webp'
-export const audioUrl = (id) => window.HIYORI?.[id + '.mp3'] || './voice/' + id + '.mp3'
+export const audioUrl = (id) => window.HIYORI?.[id + '.mp3'] || './voice/' + id + '.mp3?v=2'
 export const resolve = (text, user) => text.replace('{name}', user === 'Amanda' ? 'アマンダ' : 'アイリス')
 export function Art({ id, ...rest }) {
   return <img src={art(id)} alt="" draggable="false" {...rest} />
@@ -68,11 +68,11 @@ export function Save({ t }) {
   return (
     <button
       className={'save iconBtn ' + (on ? 'active' : '')}
-      aria-label={on ? '取消收藏' : '收藏對話'}
+      aria-label={on ? '保存を解除' : 'フレーズを保存'}
       aria-pressed={on}
       onClick={() => {
         update({ ...p, saved: on ? p.saved.filter((x) => x !== t.id) : [...p.saved, t.id] })
-        notify(on ? '已取消收藏' : '已加入「我的句庫」')
+        notify(on ? '保存を解除しました' : 'フレーズ帳に保存しました')
       }}
     >
       <Bookmark size={21} fill={on ? 'currentColor' : 'none'} />
@@ -91,6 +91,7 @@ export function stopSound() {
 export function Play({
   t,
   sequence,
+  promptsOnly = false,
   part = 'a',
   slow = false,
   id,
@@ -100,12 +101,14 @@ export function Play({
   className = '',
   disabled = false,
 }) {
-  const { user, notify } = useStudy()
+  const { user, notify, p } = useStudy()
   const [active, set] = useState(false)
   const voiceKey = (line, side) =>
     line.id + side + (side === 'a' && line.reply.includes('{name}') ? user : '')
   const keys = sequence
-    ? sequence.flatMap((line) => [voiceKey(line, 'q'), voiceKey(line, 'a')])
+    ? sequence.flatMap((line) =>
+        promptsOnly ? [voiceKey(line, 'q')] : [voiceKey(line, 'q'), voiceKey(line, 'a')],
+      )
     : [id || (t ? voiceKey(t, part) : null)]
   const key = keys[0]
   const setOff = useCallback(() => set(false), [])
@@ -120,7 +123,7 @@ export function Play({
     stopSound()
     if (active) return
     const audio = new Audio(src || audioUrl(key))
-    audio.playbackRate = slow ? 0.75 : 1
+    audio.defaultPlaybackRate = audio.playbackRate = src ? 1 : slow ? 0.75 : (p.speed ?? 1)
     const finish = () => {
       if (player?.audio === audio) {
         set(false)
@@ -138,7 +141,7 @@ export function Play({
     function failed() {
       if (player?.audio !== audio) return
       finish()
-      notify('未能播放，請檢查裝置嘅音訊設定再試。')
+      notify('音声を再生できません。通信と端末の設定を確認してください。')
     }
     set(true)
     audio.play().catch(failed)
@@ -148,7 +151,7 @@ export function Play({
     <button
       type="button"
       disabled={disabled}
-      aria-label={active ? '停止播放' : label || (slow ? '慢速播放' : '播放日文')}
+      aria-label={active ? '再生を停止' : label || (slow ? 'ゆっくり聞く' : '音声を聞く')}
       className={'sound ' + (active ? 'playing ' : '') + className}
       onClick={play}
     >
@@ -175,12 +178,33 @@ export function Modal({ title, close, children }) {
       <div role="dialog" aria-modal="true" aria-label={title} className="modal panel">
         <div className="row">
           <h2>{title}</h2>
-          <button className="iconBtn" aria-label="關閉" onClick={close}>
+          <button className="iconBtn" aria-label="閉じる" onClick={close}>
             <X />
           </button>
         </div>
         {children}
       </div>
+    </div>
+  )
+}
+
+// A translation is scoped to one phrase. Closing it leaves the exercise unchanged.
+export function Help({ text }) {
+  const { user } = useStudy()
+  const [show, toggle] = useState(false)
+  const lines = [text].flat().filter(Boolean)
+  return (
+    <div className="help">
+      <button type="button" aria-expanded={show} onClick={() => toggle(!show)}>
+        中文 {show ? '−' : '＋'}
+      </button>
+      {show && (
+        <div lang="zh-HK">
+          {lines.map((line, i) => (
+            <p key={i}>{line.replaceAll('{name}', user)}</p>
+          ))}
+        </div>
+      )}
     </div>
   )
 }

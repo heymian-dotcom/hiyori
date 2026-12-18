@@ -1,6 +1,6 @@
 import React, { useState } from 'react'
 import { ChevronRight, Check, Headphones, BookOpen, ChevronDown, MessageCircle } from 'lucide-react'
-import { Art, JP, Play, useStudy } from './ui'
+import { Art, Help, JP, Play, useStudy } from './ui'
 import { groups } from './senpai'
 import { lessons } from './course'
 import { startRound, reviewDeck } from './study'
@@ -8,21 +8,21 @@ import { startRound, reviewDeck } from './study'
 const series = lessons.filter((l) => l.focus)
 const examples = [
   [
-    '叫人做／俾人做',
+    '人に何かをさせる',
     '課長(かちょう)は私(わたし)に資料(しりょう)を',
     '読(よ)ませた。',
     '課長叫我睇資料。',
     '課長安排，我去讀。使役亦可以表示許可，要睇上下文。',
   ],
   [
-    '受到人哋嘅動作',
+    '誰かに何かをされる',
     '私(わたし)の資料(しりょう)が課長(かちょう)に',
     '読(よ)まれた。',
     '我份資料俾課長睇咗。',
     '今次係課長讀，句子焦點係份資料。受身可以表達中性事實。',
   ],
   [
-    '被要求去做',
+    '自分の意志に反してする',
     '私(わたし)は課長(かちょう)に資料(しりょう)を',
     '読(よ)まされた。',
     '課長要我睇資料，唔睇唔得。',
@@ -44,12 +44,12 @@ export function ClassroomLink() {
     <a className="mentorLink" href="#courses/senpai">
       <Art id="senpai" />
       <div>
-        <h2>前輩嘅日語特訓</h2>
-        <span>使役、受身、使役受身 · 同事吹水</span>
+        <h2>ワスレタ先輩の特訓</h2>
+        <span>使役・受身・使役受身と雑談</span>
       </div>
       <b>
         {p.record?.kind === 'grammar'
-          ? '繼續聽力賽'
+          ? '続きから'
           : series.filter((l) => p.done.includes(l.number)).length + ' / ' + series.length + ' 課'}
         <ChevronRight size={19} />
       </b>
@@ -63,14 +63,14 @@ function Compare() {
     <section className="compare">
       <h2>
         <BookOpen size={23} />
-        同一個「読む」，邊個讀？
+        「読む」のは誰？
       </h2>
       <div className="voiceGrid">
         {examples.map(([title, subject, action, zh, why], i) => (
           <section className="panel sample" key={i}>
             <div className="row">
               <h3>{groups[i]}</h3>
-              <Play id={'yomu' + i} label="聽例句" />
+              <Play id={'yomu' + i} label="例文を聞く" />
             </div>
             <b>{title}</b>
             <div className="model">
@@ -79,11 +79,19 @@ function Compare() {
                 <JP text={action} />
               </strong>
             </div>
-            <p>{zh}</p>
-            <p>{why}</p>
+            <p>
+              {
+                [
+                  '読むのは私。課長が指示した場合と、読むことを許可した場合があります。',
+                  '読むのは課長。資料を主語にして、起きたことを伝えます。',
+                  '読むのは私。読みたくなかったという気持ちがにじみます。',
+                ][i]
+              }
+            </p>
+            <Help text={[zh, why]} />
             {i === 2 && (
               <div className="fullForm">
-                <Play id="yomu3" label="完整講法" />
+                <Play id="yomu3" label="長い形" />
                 <JP text="読(よ)ませられた" />
               </div>
             )}
@@ -92,7 +100,7 @@ function Compare() {
       </div>
       <details className="panel verbs">
         <summary>
-          <span>動詞點變？</span>五段、一段、する、来る
+          <span>活用を比べる</span>五段、一段、する、来る
           <ChevronDown size={18} />
         </summary>
         <div className="pills">
@@ -106,22 +114,24 @@ function Compare() {
           <b>{form[0]}動詞</b>　
           {['五段', '一段'].includes(form[0])
             ? form[0] === '五段'
-              ? '尾音轉去「あ段」，う 變 わ，再接 せる、れる、せられる。'
-              : '去掉 る，再接 させる、られる、させられる。'
+              ? '最後の音をア段に変え（う ⇒ わ）、せる・れる・せられるを付けます。'
+              : '「る」を取って、させる・られる・させられるを付けます。'
             : verb === 6
-              ? '来る 讀 くる，下列三個變化嘅「来」都讀 こ。'
-              : '確認する、説明する 呢類動詞，只需要變最後嘅 する。'}
+              ? '「来る」は「くる」。下の三つの形では「来」を「こ」と読みます。'
+              : '「確認する」「説明する」などは、最後の「する」だけを変えます。'}
         </p>
         <div className="formGrid">
           {groups.slice(0, 3).map((label, i) => (
             <div key={label}>
               <small>{label}</small>
               <b lang="ja">{form[i + 2]}</b>
-              {i === 2 && form[5] && <span>口語短形 · {form[5]}</span>}
+              {i === 2 && form[5] && <span>短縮形 · {form[5]}</span>}
             </div>
           ))}
         </div>
-        <small>常見五段動詞可以縮短使役受身，但 す 結尾嘅五段動詞、一段動詞、する 同 来る 要記完整形。</small>
+        <small>
+          五段動詞の使役受身はよく短縮されます。「す」で終わる動詞、一段動詞、する・来るは短縮しません。
+        </small>
       </details>
     </section>
   )
@@ -134,7 +144,7 @@ export function Classroom() {
     <>
       <div className="row returnBar">
         <a className="link" href="#courses">
-          全部情境課程
+          レッスン一覧
         </a>
         <span>
           {series.filter((l) => p.done.includes(l.number)).length} / {series.length} 課
@@ -143,23 +153,23 @@ export function Classroom() {
       <section className="mentorHeader">
         <Art id="senpai" />
         <div>
-          <small>埼玉出身 · 五十幾歲 · 內部審計</small>
-          <h1>同 Wasureta 前輩練日文</h1>
-          <p>「忘れた」係呢位虛構前輩嘅暱稱。試吓聽佢講工作趣事，再用自然、有禮貌嘅日文接話。</p>
+          <small>埼玉出身 · 50代 · 内部監査</small>
+          <h1>ワスレタ先輩の日本語特訓</h1>
+          <p>口ぐせは「忘れた」。架空の先輩の仕事の話に、丁寧な日本語で相づちを打ちましょう。</p>
         </div>
         <button
           className="primary"
           onClick={() => start(resume ? p.record : startRound('grammar', reviewDeck(p, today, 'grammar')))}
         >
           <Headphones size={21} />
-          {resume ? '繼續聽力賽' : '三兄弟聽力賽'}
+          {resume ? '続きから' : '三兄弟の聞き分け'}
         </button>
       </section>
       <Compare />
       <section id="conversations">
         <h2>
           <MessageCircle size={23} />
-          同前輩對話
+          先輩と話そう
         </h2>
         <div className="pills">
           {['全部', ...groups].map((g) => (

@@ -1,5 +1,5 @@
 // Append-only. The existing voice files, progress and bookmarks use lesson IDs.
-export const groups = ['使役','受身','使役受身','同事吹水']
+export const groups = ['使役','受身','使役受身','雑談']
 export const senior = 'Wasureta 前輩'
 export function extend(add) {
   add('office','N4','同事吹水','同前輩打開話題','午飯時第一次同審計前輩搭枱，由住邊一帶自然講到返工路線。',

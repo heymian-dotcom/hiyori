@@ -135,7 +135,7 @@ em {
   color: var(--coral);
   font-style: normal;
 }
-[lang='ja'] {
+span[lang='ja'] {
   font-family:
     'Hiragino Kaku Gothic ProN', 'Yu Gothic', 'Noto Sans CJK JP', 'Noto Sans JP', Hiyori, sans-serif;
   letter-spacing: 0.015em;

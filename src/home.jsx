@@ -18,15 +18,17 @@ import {
   Settings2,
 } from 'lucide-react'
 import { useStudy, Fire, Star, Art, Play, JP, Save, Modal } from './ui'
+import { BankLink } from './branch'
+import { Help } from './ui'
 import { ClassroomLink } from './classroom'
 import { lessons, topics, stages, stageLabels, dayNumber } from './course'
 import { goal, claim, drills, reviewDeck, recommended, week, startRound } from './study'
 
 export const pages = [
-  ['home', '學習首頁', House],
-  ['courses', '情境課程', Map],
-  ['library', '我的句庫', BookMarked],
-  ['achievements', '學習成就', Trophy],
+  ['home', 'ホーム', House],
+  ['courses', 'レッスン', Map],
+  ['library', 'フレーズ帳', BookMarked],
+  ['achievements', '学習記録', Trophy],
 ]
 export function Header({ page }) {
   const { user, p, streak, go } = useStudy()
@@ -37,7 +39,7 @@ export function Header({ page }) {
         <div className="container headerInner">
           <a href="#home" className="brand">
             <Art id="shiba" />
-            日語日和
+            日本語日和
           </a>
           <nav>
             {pages.map(([id, label, Icon]) => (
@@ -48,18 +50,14 @@ export function Header({ page }) {
             ))}
           </nav>
           <div className="rightNav">
-            <button className="stat" title="連續學習日數" onClick={() => go('achievements')}>
-              <Fire /> {streak} 天
+            <button className="stat" title="連続学習日数" onClick={() => go('achievements')}>
+              <Fire /> {streak} 日
             </button>
             <button className="stat" onClick={() => go('achievements')}>
               <Star size={25} /> {p.xp} XP
             </button>
             <i className="divider" />
-            <button
-              className="profile"
-              aria-label={'切換學員及設定，現時係 ' + user}
-              onClick={() => set(true)}
-            >
+            <button className="profile" aria-label={'プロフィールと設定　' + user} onClick={() => set(true)}>
               <Art id={user} className={'avatar ' + user} />
               <span>{user}</span>
               <ChevronDown size={16} strokeWidth={2.6} />
@@ -74,7 +72,7 @@ export function Header({ page }) {
 function Profile({ close }) {
   const { user, switchUser, p, update, notify } = useStudy()
   return (
-    <Modal title="切換學員" close={close}>
+    <Modal title="プロフィールと設定" close={close}>
       <div className="profileOptions">
         {['Amanda', 'Iris'].map((who) => (
           <button
@@ -92,7 +90,7 @@ function Profile({ close }) {
         ))}
       </div>
       <h3>
-        <Settings2 size={20} /> {user} 嘅起步程度
+        <Settings2 size={20} /> {user} さんのレベル
       </h3>
       <div className="levels">
         {stages.map((n, i) => (
@@ -101,7 +99,7 @@ function Profile({ close }) {
             className={p.level === n ? 'chosen' : ''}
             onClick={() => {
               update({ ...p, level: n })
-              notify('已按 ' + n + ' 推薦任務')
+              notify('おすすめを' + n + 'から表示します')
             }}
           >
             {n}
@@ -109,8 +107,23 @@ function Profile({ close }) {
           </button>
         ))}
       </div>
-      <p>完成同級任務就會自動進階。你亦可以隨時去「情境課程」自由揀課。</p>
-      <p className="muted">進度只會分開儲存喺呢個瀏覽器。錄音只供即時重聽，唔會上載或儲存。</p>
+      <p>今のレベルを終えると自動で次へ。「レッスン」から自由に選ぶこともできます。</p>
+      <h3>音声の速さ</h3>
+      <div className="levels">
+        {[0.9, 1, 1.15].map((speed) => (
+          <button
+            key={speed}
+            className={(p.speed ?? 1) === speed ? 'chosen' : ''}
+            aria-pressed={(p.speed ?? 1) === speed}
+            onClick={() => update({ ...p, speed })}
+          >
+            {speed}×
+          </button>
+        ))}
+      </div>
+      <p className="muted">
+        学習記録はこのブラウザに一人ずつ保存されます。録音はその場で聞くだけで、送信も保存もされません。
+      </p>
     </Modal>
   )
 }
@@ -119,7 +132,7 @@ function Hero() {
   const resume = p.record?.kind === 'lesson'
   const l = resume ? lessons[p.record.lesson - 1] : recommended(p, today)
   const title = l.number === 1 ? 'はじめまして、よろしくお願いします。' : l.turns[0].reply
-  const action = resume ? '繼續挑戰' : p.done.includes(l.number) ? '重溫挑戰' : '開始挑戰'
+  const action = resume ? '続きから' : p.done.includes(l.number) ? 'もう一度挑戦' : '挑戦する'
   return (
     <section className="hero">
       <Art id="tokyo" className="heroArt" />
@@ -133,7 +146,7 @@ function Hero() {
         <div className="mission">
           <span>
             <Flag size={16} fill="currentColor" />
-            今日任務
+            今日の課題
           </span>
           <b>{dayNumber(l)}</b>
         </div>
@@ -145,11 +158,11 @@ function Hero() {
         <div className="meta">
           <span>
             <ChartNoAxesColumnIncreasing strokeWidth={3.6} size={19} /> {l.level}{' '}
-            {['基礎', '中級', '進階'][stages.indexOf(l.level)]}
+            {['基礎', '中級', '上級'][stages.indexOf(l.level)]}
           </span>
           <i />
           <span>
-            <Clock3 size={17} strokeWidth={2.4} /> 約 5 分鐘
+            <Clock3 size={17} strokeWidth={2.4} /> 約 {l.meeting ? 8 : 5} 分
           </span>
           <i />
           <span>
@@ -175,7 +188,7 @@ export function LearningCard() {
       <div className="row">
         <h2>
           <Fire size={27} />
-          連續學習 <em>{streak}</em> 天
+          連続学習 <em>{streak}</em> 日
         </h2>
         <CalendarDays size={20} color="#af9c87" />
       </div>
@@ -200,11 +213,11 @@ export function LearningCard() {
       <button
         className={'dailyGoal ' + (eligible && !received ? 'ready' : '')}
         onClick={() => set(true)}
-        aria-label="每日目標寶箱"
+        aria-label="今日の宝箱"
       >
         <div>
           <div className="row">
-            <b>每日目標</b>
+            <b>今日の目標</b>
             <span>
               <strong>{xp}</strong> / {goal} XP
             </span>
@@ -217,22 +230,22 @@ export function LearningCard() {
         {received && <Check className="received" size={21} />}
       </button>
       {open && (
-        <Modal title="每日目標寶箱" close={() => set(false)}>
+        <Modal title="今日の宝箱" close={() => set(false)}>
           <div className="center">
             <Art className="reward" id={received ? 'star' : 'treasure'} />
             <h2>
               {received
-                ? '獎勵已領取！'
+                ? 'ボーナス獲得！'
                 : eligible
-                  ? '達成今日目標！'
-                  : '仲差 ' + (goal - xp) + ' XP 就開到寶箱'}
+                  ? '目標達成！'
+                  : 'あと ' + (goal - xp) + ' XP で開きます'}
             </h2>
             <p>
               {received
-                ? '已獲得 10 XP，聽日再嚟挑戰啦！'
+                ? '10 XP を獲得！また明日も挑戦しましょう。'
                 : eligible
-                  ? '開寶箱額外獲得 10 XP。'
-                  : '完成一課情境課程可獲得 30 XP，每次快速練習可獲得 10 XP。'}
+                  ? '宝箱を開けると、さらに 10 XP！'
+                  : 'レッスンを一つ終えると 30 XP、ミニ練習は 1 回 10 XP です。'}
             </p>
             <button
               className="primary"
@@ -241,7 +254,7 @@ export function LearningCard() {
                 else set(false)
               }}
             >
-              {eligible && !received ? '領取 +10 XP' : '知道喇'}
+              {eligible && !received ? '受け取る +10 XP' : '閉じる'}
             </button>
           </div>
         </Modal>
@@ -255,7 +268,7 @@ function Quick() {
     <section>
       <h2>
         <Zap size={25} color="#f69a19" strokeWidth={2.1} fill="#ffcb39" />
-        快速練習
+        ミニ練習
       </h2>
       <div className="quickList">
         {drills.map((d) => {
@@ -271,7 +284,7 @@ function Quick() {
               </span>
               <Art id={d.icon} />
               <b>{d.title}</b>
-              <span>{active ? '繼續上次練習' : d.desc}</span>
+              <span>{active ? '続きから' : d.desc}</span>
             </button>
           )
         })}
@@ -310,18 +323,18 @@ function Sentence() {
       <div className="row">
         <h2>
           <Quote size={23} color="#f38d54" fill="#f38d54" />
-          每日一句
+          今日の一言
         </h2>
         <Save t={t} />
       </div>
       <div className="phrase">
         <JP text={t.reply} />
       </div>
-      <p>{t.zh}</p>
+      <Help text={t.zh} />
       <div className="row">
-        <Play t={t} label="聽示範" />
+        <Play t={t} label="お手本" />
         <button className="link" onClick={() => start(startRound('speak', [t]))}>
-          跟住講 <ChevronRight size={16} />
+          話してみる <ChevronRight size={16} />
         </button>
       </div>
     </section>
@@ -331,7 +344,10 @@ export default function Home() {
   return (
     <>
       <Hero />
-      <ClassroomLink />
+      <div className="storyLinks">
+        <BankLink />
+        <ClassroomLink />
+      </div>
       <div className="homeGrid">
         <Quick />
         <LearningCard />
@@ -339,10 +355,10 @@ export default function Home() {
           <div className="row">
             <h2>
               <Map size={24} color="#4b9976" fill="#c3e9d7" />
-              情境課程
+              レッスン
             </h2>
             <a href="#courses" className="link">
-              查看全部 <ChevronRight size={17} />
+              すべて見る <ChevronRight size={17} />
             </a>
           </div>
           <div className="topics">
