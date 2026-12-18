@@ -1,0 +1,186 @@
+import React, { createContext, useContext, useEffect, useState, useCallback } from 'react'
+import { Volume2, Bookmark, Square, X } from 'lucide-react'
+
+export const Context = createContext(null)
+export const useStudy = () => useContext(Context)
+export const art = (id) => window.HIYORI?.[id + '.webp'] || './art/' + id + '.webp'
+export const audioUrl = (id) => window.HIYORI?.[id + '.mp3'] || './voice/' + id + '.mp3'
+export const resolve = (text, user) => text.replace('{name}', user === 'Amanda' ? 'アマンダ' : 'アイリス')
+export function Art({ id, ...rest }) {
+  return <img src={art(id)} alt="" draggable="false" {...rest} />
+}
+export function Fire({ size = 26 }) {
+  return (
+    <svg width={size} height={size} viewBox="0 0 28 30" fill="none" aria-hidden="true">
+      <path
+        d="M13.3 1.7c.1-.9 1-1.3 1.8-.8 3.4 2.1 6.3 7.3 5.8 11.1 1.3-.7 2.1-1.8 2.5-2.7.2-.5.9-.4 1.2 0 5.5 9.2.4 19.2-10.6 19.2C3.6 28.5-1.8 18.3 4 9.1c.4-.6 1.1-.5 1.4.1.6 1.2 1.3 2.1 2.5 2.7C8 7.1 13.2 5.6 13.3 1.7Z"
+        fill="#ff6537"
+      />
+      <path
+        d="M13 11c.4-.6 1.1-.7 1.6-.1 1.9 2 5.9 5.7 5.9 10.1 0 4.2-2.9 7-6.6 7S7 25.3 7 21.6c0-2.4 1.2-5.1 1.9-5.4.7-.3 1.3 1.7 2 1.1.8-.7 1-4.7 2.1-6.3Z"
+        fill="#ffbe36"
+      />
+      <path
+        d="M14 19s3.3 3.1 3.3 5.3c0 2-1.3 3.5-3.4 3.5-2 0-3.2-1.4-3.2-3.4 0-2.1 3.3-5.4 3.3-5.4Z"
+        fill="#fff5a2"
+      />
+    </svg>
+  )
+}
+export function Star({ size = 20 }) {
+  return (
+    <svg width={size} height={size} viewBox="0 0 24 24" aria-hidden="true">
+      <path
+        d="M10.1 2.6q1.9-3.1 3.8 0l2.2 4.6 5.2.8q3.3.5 1.1 3.2l-3.8 3.7.9 5.2q.4 3.6-2.8 2L12 19.7l-4.7 2.4q-3.2 1.6-2.8-2l.9-5.2-3.8-3.7Q-.6 8.5 2.7 8l5.2-.8Z"
+        fill="#ffcd35"
+        stroke="#ffa423"
+        strokeWidth="1.1"
+      />
+      <path d="M8 10l1.6-.3 2-4.2" stroke="#fff4a0" strokeWidth="1.8" strokeLinecap="round" fill="none" />
+    </svg>
+  )
+}
+export function JP({ text, kana = true }) {
+  const { user } = useStudy()
+  return (
+    <span lang="ja">
+      {resolve(text, user)
+        .split(/([一-龥々]+\([ぁ-んー]+\))/g)
+        .map((w, i) => {
+          if (!w.includes('(')) return w
+          const [k, reading] = w.slice(0, -1).split('(')
+          return kana ? (
+            <ruby key={i}>
+              {k}
+              <rt>{reading}</rt>
+            </ruby>
+          ) : (
+            k
+          )
+        })}
+    </span>
+  )
+}
+export const simple = (txt) => txt.replace(/\([^)]+\)/g, '')
+export function Save({ t }) {
+  const { p, update, notify } = useStudy()
+  const on = p.saved.includes(t.id)
+  return (
+    <button
+      className={'save iconBtn ' + (on ? 'active' : '')}
+      aria-label={on ? '取消收藏' : '收藏對話'}
+      aria-pressed={on}
+      onClick={() => {
+        update({ ...p, saved: on ? p.saved.filter((x) => x !== t.id) : [...p.saved, t.id] })
+        notify(on ? '已取消收藏' : '已加入「我的句庫」')
+      }}
+    >
+      <Bookmark size={21} fill={on ? 'currentColor' : 'none'} />
+    </button>
+  )
+}
+
+let player = null
+export function stopSound() {
+  if (player) {
+    player.audio.pause()
+    player.done()
+    player = null
+  }
+}
+export function Play({
+  t,
+  sequence,
+  part = 'a',
+  slow = false,
+  id,
+  src,
+  label,
+  large,
+  className = '',
+  disabled = false,
+}) {
+  const { user, notify } = useStudy()
+  const [active, set] = useState(false)
+  const voiceKey = (line, side) =>
+    line.id + side + (side === 'a' && line.reply.includes('{name}') ? user : '')
+  const keys = sequence
+    ? sequence.flatMap((line) => [voiceKey(line, 'q'), voiceKey(line, 'a')])
+    : [id || (t ? voiceKey(t, part) : null)]
+  const key = keys[0]
+  const setOff = useCallback(() => set(false), [])
+  useEffect(
+    () => () => {
+      if (player?.done === setOff) stopSound()
+    },
+    [key, src],
+  )
+
+  const play = () => {
+    stopSound()
+    if (active) return
+    const audio = new Audio(src || audioUrl(key))
+    audio.playbackRate = slow ? 0.75 : 1
+    const finish = () => {
+      if (player?.audio === audio) {
+        set(false)
+        player = null
+      }
+    }
+    player = { audio, done: setOff }
+    let index = 0
+    audio.onended = () => {
+      if (player?.audio !== audio) return
+      if (++index === keys.length) return finish()
+      audio.src = audioUrl(keys[index])
+      audio.play().catch(failed)
+    }
+    function failed() {
+      if (player?.audio !== audio) return
+      finish()
+      notify('未能播放，請檢查裝置嘅音訊設定再試。')
+    }
+    set(true)
+    audio.play().catch(failed)
+  }
+  const Icon = active ? Square : Volume2
+  return (
+    <button
+      type="button"
+      disabled={disabled}
+      aria-label={active ? '停止播放' : label || (slow ? '慢速播放' : '播放日文')}
+      className={'sound ' + (active ? 'playing ' : '') + className}
+      onClick={play}
+    >
+      <Icon size={large ? 32 : 19} strokeWidth={2.3} />
+      {label && <span>{label}</span>}
+    </button>
+  )
+}
+export function Modal({ title, close, children }) {
+  useEffect(() => {
+    const esc = (e) => {
+      if (e.key === 'Escape') close()
+    }
+    window.addEventListener('keydown', esc)
+    return () => window.removeEventListener('keydown', esc)
+  }, [close])
+  return (
+    <div
+      className="backdrop"
+      onClick={(e) => {
+        if (e.target === e.currentTarget) close()
+      }}
+    >
+      <div role="dialog" aria-modal="true" aria-label={title} className="modal panel">
+        <div className="row">
+          <h2>{title}</h2>
+          <button className="iconBtn" aria-label="關閉" onClick={close}>
+            <X />
+          </button>
+        </div>
+        {children}
+      </div>
+    </div>
+  )
+}
