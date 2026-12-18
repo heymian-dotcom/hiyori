@@ -10,7 +10,8 @@ import {
   Lock,
   Lightbulb,
 } from 'lucide-react'
-import { topics, lessons, stages, turns } from './course'
+import { ClassroomLink, Classroom } from './classroom'
+import { topics, lessons, stages, turns, mainPath, electives } from './course'
 import { Art, JP, Play, Save, simple, useStudy, resolve, Star } from './ui'
 import { badges, startRound, pad } from './study'
 import { LearningCard } from './home'
@@ -29,7 +30,10 @@ export function Courses({ category }) {
   const { p, start } = useStudy()
   const [level, set] = useState('')
   const selected = topics.find((t) => t.id === category)
-  const list = lessons.filter((l) => (!selected || selected.id === l.topic) && (!level || l.level === level))
+  if (category === 'senpai') return <Classroom />
+  const list = [...mainPath, ...electives].filter(
+    (l) => (!selected || selected.id === l.topic) && (!level || l.level === level),
+  )
   return (
     <>
       <PageTitle title="情境課程" icon={Map}>
@@ -37,6 +41,7 @@ export function Courses({ category }) {
           已完成 {p.done.length} / {lessons.length} 課
         </b>
       </PageTitle>
+      <ClassroomLink />
       <div className="topicNav">
         {topics.map((t) => (
           <a
@@ -77,10 +82,21 @@ export function Courses({ category }) {
               className="panel lessonRow"
               onClick={() => start(startRound('lesson', l.turns, l.number))}
             >
-              <div className={'lessonNum ' + (done ? 'done' : '')}>{done ? <Check /> : pad(l.number)}</div>
+              <div className={'lessonNum ' + (done ? 'done' : '')}>
+                {done ? (
+                  <Check />
+                ) : l.topic === 'travel' ? (
+                  '選' + (electives.indexOf(l) + 1)
+                ) : (
+                  pad(mainPath.indexOf(l) + 1)
+                )}
+              </div>
               <div>
                 <span className={'level ' + l.level}>{l.level}</span>
-                <small>{topics.find((t) => t.id === l.topic).title}</small>
+                <small>
+                  {topics.find((t) => t.id === l.topic).title}
+                  {l.focus ? ' · ' + l.focus : ''}
+                </small>
                 <h3>{l.title}</h3>
                 <p>{l.scene}</p>
               </div>
@@ -108,7 +124,12 @@ export function Library() {
     .find((t) => t[0] === tab)[2]
     .filter(
       (t) =>
-        resolve([t.reply, t.zh, t.prompt, t.meaning, lessons[t.number - 1].title, t.note].join(' '), user)
+        resolve(
+          [t.reply, t.zh, t.prompt, t.meaning, lessons[t.number - 1].title, t.note, t.focus, t.role].join(
+            ' ',
+          ),
+          user,
+        )
           .replaceAll('{name}', user)
           .toLowerCase()
           .includes(search.trim().toLowerCase()) || simple(t.reply + t.prompt).includes(search.trim()),

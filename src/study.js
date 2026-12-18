@@ -1,4 +1,5 @@
-import { lessons, turns, stages } from './course.js'
+import { groups, endings } from './senpai.js'
+import { lessons, turns, stages, mainPath } from './course.js'
 export const drills = [
   { id: 'listen', icon: 'headphones', title: '聽力特訓', desc: '聽懂日文對話' },
   { id: 'speak', icon: 'talk', title: '開口練習', desc: '跟讀與角色扮演' },
@@ -41,7 +42,7 @@ export function emptyProfile() {
   }
 }
 export function recommended(p, today) {
-  const course = lessons.filter((l) => stages.indexOf(l.level) >= stages.indexOf(p.level))
+  const course = mainPath.filter((l) => stages.indexOf(l.level) >= stages.indexOf(p.level))
   const open = course.find((l) => !p.done.includes(l.number))
   if (open) return open
   const due = course.flatMap((l) => l.turns).find((t) => p.memory[t.id]?.due <= today)
@@ -57,17 +58,29 @@ export function reviewDeck(p, today, kind) {
     if (t.level === next.level) return 3
     return 4
   }
-  const pool = turns.filter((t) => t.level === next.level || p.memory[t.id])
+  const pool = turns.filter((t) =>
+    kind === 'grammar' ? endings[t.id] : t.topic !== 'travel' && (t.level === next.level || p.memory[t.id]),
+  )
   const ordered = pool
     .map((t) => ({ t, score: byPriority(t) + Math.random() }))
     .sort((a, b) => a.score - b.score)
+  if (kind === 'grammar') {
+    const pairs = groups.slice(0, 3).map((focus) => ordered.filter((x) => x.t.focus === focus).slice(0, 2))
+    return [0, 1].flatMap((i) =>
+      pairs
+        .map((pair) => ({ t: pair[i].t, sort: Math.random() }))
+        .sort((a, b) => a.sort - b.sort)
+        .map((x) => x.t),
+    )
+  }
   if (kind === 'speak') return lessons[ordered[0].t.number - 1].turns
   return ordered.slice(0, kind === 'listen' ? 3 : 5).map((x) => x.t)
 }
 export function startRound(kind, deck, lesson = null) {
   const modes = kind === 'lesson' ? ['listen', 'reply', 'speak'] : [kind]
-  const steps = deck.flatMap((t) =>
-    modes.map((mode) => {
+  const steps = deck.flatMap((t, index) =>
+    modes.map((m) => {
+      const mode = kind === 'grammar' ? (index < 3 ? 'listen' : 'ending') : m
       const order = [0, 1, 2]
       for (let i = 2; i > 0; i--) {
         const j = Math.floor(Math.random() * (i + 1))
@@ -123,6 +136,13 @@ export function badges(p, today) {
       p.done.filter((n) => ['audit', 'finance'].includes(lessons[n - 1].topic)).length,
       6,
     ],
-    ['star', '日語全能王', '完成全部情境課程', p.done.length, lessons.length],
+    [
+      'senpai',
+      '前輩拍檔',
+      '使役、受身、使役受身各完成一課',
+      groups.slice(0, 3).filter((f) => p.done.some((n) => lessons[n - 1].focus === f)).length,
+      3,
+    ],
+    ['star', '日語全能王', '完成 30 課情境課程', p.done.length, 30],
   ]
 }

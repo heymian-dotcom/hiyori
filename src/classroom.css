@@ -1,0 +1,375 @@
+.mentorLink,
+.mentorHeader {
+  display: flex;
+  align-items: center;
+  gap: 20px;
+  border: 1px solid #ecddc6;
+  border-radius: 21px;
+  background: linear-gradient(110deg, #f9ecd8, #fff6e8 46%, #fdf2d9);
+  padding: 0 25px;
+  overflow: hidden;
+}
+.mentorLink {
+  margin-top: 20px;
+  gap: 16px;
+}
+.mentorLink img {
+  width: 92px;
+  margin-top: 5px;
+  align-self: flex-end;
+}
+.mentorLink h2 {
+  font-size: 21px;
+  margin-bottom: 4px;
+}
+.mentorLink span,
+.returnBar span {
+  font-size: 15px;
+  color: #836046;
+  font-weight: 550;
+}
+.mentorLink b {
+  margin-left: auto;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  background: #fffcf6;
+  color: #ad4a25;
+  border-radius: 25px;
+  padding: 9px 13px;
+  white-space: nowrap;
+  font-size: 15px;
+}
+.mentorLink:hover {
+  border-color: #f4af78;
+  box-shadow: 0 3px #f7ddba;
+}
+.returnBar {
+  margin: 0 0 16px;
+}
+.mentorHeader {
+  padding: 0 36px 0 15px;
+}
+.mentorHeader img {
+  width: 180px;
+  margin-top: 14px;
+  align-self: flex-end;
+}
+.mentorHeader div {
+  padding: 20px 0;
+  flex: 1;
+}
+.mentorHeader h1 {
+  margin: 4px 0 8px;
+  font-size: clamp(23px, 2.5vw, 31px);
+}
+.mentorHeader small {
+  color: #986543;
+  font-weight: 680;
+}
+.mentorHeader p {
+  max-width: 540px;
+}
+.mentorHeader button {
+  font-size: 16px;
+  margin: 0 0 4px;
+}
+.compare {
+  margin: 30px auto;
+}
+.compare h2 svg,
+#conversations h2 svg {
+  color: var(--rust);
+}
+.voiceGrid,
+.formGrid {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 16px;
+  margin: 15px 0;
+}
+.sample {
+  padding: 20px;
+  --tint: #edf6ff;
+  --accent: #276397;
+  border-color: #d1e3f8;
+}
+.sample:nth-child(2) {
+  --tint: #e7f9ee;
+  --accent: #227254;
+  border-color: #c8eadc;
+}
+.sample:nth-child(3) {
+  --tint: #fff0e6;
+  --accent: #b74e26;
+  border-color: #f8d2b5;
+}
+.sample h3,
+.sample strong {
+  color: var(--accent);
+  font-weight: 820;
+}
+.sample .sound {
+  background: var(--tint);
+  color: var(--accent);
+}
+.sample > b {
+  font-weight: 600;
+  color: #826d60;
+  font-size: 15px;
+}
+.sample .model {
+  background: var(--tint);
+  padding: 12px 14px;
+  border-radius: 14px;
+  font-weight: 660;
+  font-size: 19px;
+  margin: 15px 0 10px;
+}
+.sample p {
+  line-height: 1.56;
+  font-size: 15px;
+}
+.sample .model + p {
+  font-weight: 700;
+  color: var(--ink);
+  margin-bottom: 6px;
+}
+.fullForm {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+  font-size: 15px;
+  margin-top: 12px;
+}
+.fullForm .sound {
+  padding: 6px 10px;
+}
+.verbs {
+  padding: 18px 22px;
+}
+.verbs summary {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  cursor: pointer;
+  font-size: 14px;
+  color: var(--muted);
+}
+.verbs summary span {
+  font-size: 17px;
+  font-weight: 750;
+  color: var(--ink);
+}
+.verbs summary::-webkit-details-marker {
+  display: none;
+}
+.verbs summary svg {
+  margin-left: auto;
+}
+.verbs[open] summary svg {
+  transform: rotate(180deg);
+}
+.pills {
+  display: flex;
+  gap: 8px;
+  flex-wrap: wrap;
+  margin: 16px 0;
+}
+.pills button {
+  background: white;
+  border-radius: 22px;
+  font-size: 15px;
+  color: #7c6150;
+  padding: 8px 16px;
+  font-weight: 650;
+  border: 1px solid var(--line);
+}
+.pills button[aria-pressed='true'] {
+  background: #ffede2;
+  color: #c14b21;
+  border-color: #ffad89;
+}
+.formGrid > div {
+  display: flex;
+  flex-direction: column;
+  background: var(--paper);
+  border-radius: 14px;
+  padding: 12px 16px;
+}
+.formGrid span {
+  font-size: 14px;
+  color: #927259;
+}
+.seniorTip {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 14px;
+  color: #976841;
+  font-weight: 700;
+  margin: 6px 0;
+}
+.seniorTip img {
+  width: 42px;
+}
+@media (max-width: 950px) {
+  .mentorHeader {
+    padding: 0 18px 0 6px;
+    gap: 14px;
+  }
+  .mentorHeader img {
+    width: 135px;
+    align-self: center;
+  }
+  .mentorHeader button {
+    padding: 0 14px;
+  }
+  .sample {
+    padding: 15px;
+  }
+  .sample .row {
+    gap: 3px;
+  }
+  .sample h3 {
+    font-size: 17px;
+  }
+  .sample .sound {
+    padding: 8px;
+    font-size: 14px;
+  }
+  .voiceGrid {
+    gap: 10px;
+  }
+}
+@media (max-width: 760px) {
+  .mentorHeader {
+    display: grid;
+    grid-template-columns: 100px 1fr;
+    gap: 8px;
+    padding: 14px 16px 19px;
+  }
+  .mentorHeader img {
+    margin: 0;
+    width: 100px;
+  }
+  .mentorHeader div {
+    padding: 0;
+  }
+  .mentorHeader h1 {
+    font-size: 20px;
+  }
+  .mentorHeader p {
+    font-size: 14px;
+  }
+  .mentorHeader small {
+    font-size: 13px;
+  }
+  .mentorHeader button {
+    grid-column: 1/-1;
+    margin: 7px 0 0;
+  }
+  .voiceGrid {
+    grid-template-columns: 1fr;
+  }
+  .sample .model {
+    margin: 8px 0;
+  }
+  .formGrid {
+    grid-template-columns: 1fr;
+    gap: 7px;
+  }
+  .formGrid > div {
+    flex-direction: row;
+    gap: 8px;
+    align-items: center;
+    flex-wrap: wrap;
+    padding: 8px;
+  }
+  .mentorLink {
+    margin-top: 15px;
+    padding: 0 12px;
+    gap: 8px;
+  }
+  .mentorLink img {
+    width: 72px;
+  }
+  .mentorLink h2 {
+    font-size: 17px;
+  }
+  .mentorLink span {
+    font-size: 13px;
+    display: block;
+  }
+  .mentorLink b {
+    background: none;
+    font-size: 0;
+    gap: 0;
+    padding: 5px 0;
+  }
+  .verbs {
+    padding: 15px;
+  }
+  .verbs summary {
+    font-size: 13px;
+    flex-wrap: wrap;
+    gap: 6px;
+  }
+  .verbs summary span {
+    font-size: 16px;
+  }
+  .pills {
+    gap: 6px;
+  }
+  .pills button {
+    font-size: 14px;
+    padding: 8px 11px;
+  }
+}
+@media (max-width: 480px) {
+  .mentorHeader {
+    grid-template-columns: 75px 1fr;
+    gap: 12px 8px;
+  }
+  .mentorHeader > div {
+    display: contents;
+  }
+  .mentorHeader img {
+    grid-row: 1/3;
+    width: 75px;
+  }
+  .mentorHeader h1 {
+    margin: 0;
+    align-self: start;
+    font-size: 18px;
+  }
+  .mentorHeader small {
+    align-self: end;
+  }
+  .mentorHeader p {
+    grid-column: 1/-1;
+  }
+  .mentorHeader button {
+    height: 42px;
+    margin-top: 0;
+  }
+  .sample {
+    border-radius: 17px;
+  }
+  .mentorLink img {
+    width: 61px;
+  }
+  .mentorLink {
+    padding: 6px 9px 0;
+    gap: 6px;
+    border-radius: 17px;
+  }
+  .mentorLink h2 {
+    margin: 0 0 3px;
+  }
+  .mentorLink span {
+    font-size: 12px;
+    margin-bottom: 6px;
+  }
+}

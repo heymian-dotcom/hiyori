@@ -1,7 +1,7 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { existsSync } from 'node:fs'
-import { lessons, turns } from '../src/course.js'
+import { lessons, turns, mainPath, electives } from '../src/course.js'
 import {
   addDays,
   week,
@@ -15,8 +15,8 @@ import {
 } from '../src/study.js'
 const today = '2026-01-01'
 test('course and audio references', () => {
-  assert.equal(lessons.length, 30)
-  assert.equal(new Set(turns.map((t) => t.id)).size, 60)
+  assert.equal(lessons.length, 42)
+  assert.equal(new Set(turns.map((t) => t.id)).size, 84)
   for (const t of turns) {
     assert.equal(new Set([t.meaning, ...t.wrong]).size, 3)
     assert.equal(new Set([t.reply, ...t.alternatives]).size, 3)
@@ -66,8 +66,46 @@ test('learning level and progress drive recommendations', () => {
   const p = emptyProfile()
   assert.equal(recommended(p, today).number, 1)
   assert.equal(recommended({ ...p, level: 'N3' }, today).number, 9)
-  p.done = lessons.slice(0, 20).map((l) => l.number)
+  p.done = mainPath.filter((l) => l.level !== 'N2').map((l) => l.number)
   assert.equal(recommended(p, today).level, 'N2')
   p.done = lessons.map((l) => l.number)
   assert.ok(recommended(p, today))
+})
+import { endings, groups } from '../src/senpai.js'
+test('travel is elective and legacy IDs remain stable', () => {
+  assert.deepEqual(
+    electives.map((l) => l.number),
+    [3, 7, 12, 16, 19, 26],
+  )
+  assert.equal(new Set([...mainPath, ...electives]).size, 42)
+  assert.equal(mainPath.length, 36)
+  assert.equal(mainPath[2].number, 31)
+  assert.equal(lessons[29].title, '向管理層匯報進度')
+  const p = { ...emptyProfile(), done: [1, 2, 3, 4], memory: { '3-1': { rank: 0, due: today } } }
+  assert.equal(recommended(p, today).number, 31)
+  for (const kind of ['listen', 'flash', 'speak'])
+    assert.ok(reviewDeck(p, today, kind).every((t) => t.topic !== 'travel'))
+})
+test('every voice quiz matches the recording script and covers all three forms', () => {
+  assert.equal(Object.keys(endings).length, 18)
+  for (const [id, versions] of Object.entries(endings)) {
+    const line = turns.find((t) => t.id === id).prompt.replace(/\([^)]+\)/g, '')
+    assert.ok(line.includes(versions[0]), id)
+    assert.equal(new Set(versions).size, 3)
+  }
+  for (let n = 0; n < 4; n++) assert.ok(existsSync('public/voice/yomu' + n + '.mp3'))
+  const p = emptyProfile()
+  p.memory['42-0'] = { rank: 0, due: today }
+  const deck = reviewDeck(p, today, 'grammar')
+  assert.equal(new Set(deck).size, 6)
+  assert.ok(deck.some((t) => t.id === '42-0'))
+  for (const g of groups.slice(0, 3)) assert.equal(deck.filter((t) => t.focus === g).length, 2)
+  const r = startRound('grammar', deck)
+  assert.deepEqual(
+    r.steps.map((s) => s.mode),
+    ['listen', 'listen', 'listen', 'ending', 'ending', 'ending'],
+  )
+  const after = finish(p, { ...r, answers: [true, true, true, false, true, true] }, today)
+  assert.equal(after.xp, 10)
+  assert.equal(after.memory[deck[3].id].rank, 0)
 })

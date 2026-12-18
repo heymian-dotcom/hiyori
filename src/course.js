@@ -1,11 +1,11 @@
-// The sequence doubles as the suggested four-week route.
+import { extend, senior } from "./senpai.js"
 // Each turn has a prompt, a meaning with two listening distractors,
 // a model reply, its meaning, a language note and two alternative replies.
 export const topics = [
   {id:'office', title:'職場日常', intro:'由打招呼到主持會議'},
   {id:'audit', title:'內部審計', intro:'訪談、查證同跟進改善'},
   {id:'finance', title:'財務會計', intro:'由核對收據到分析預算'},
-  {id:'travel', title:'旅遊生活', intro:'交通、住宿同日常交流'}
+  {id:'travel', title:'旅遊選修', intro:'交通、住宿同日常交流'}
 ]
 export const stages = ['N4','N3','N2']
 export const stageLabels = ['打好基礎','實用會話','商務進階']
@@ -229,5 +229,19 @@ add('audit','向管理層匯報進度','管理層想知道審計改善工作去�
  ['対策(たいさく)の有効性(ゆうこうせい)はいつ検証(けんしょう)しますか。','幾時驗證措施係咪有效？|邊個提出呢啲措施？|措施嘅成效點樣？',
  '来月(らいげつ)の再調査(さいちょうさ)で検証(けんしょう)し、結果(けっか)がまとまり次第(しだい)、ご報告(ほうこく)いたします。','下個月覆查時會驗證，整理好結果就即刻匯報。',
  '「ます形去ます＋次第」表示一完成就即刻做下一步。你亦可以講「確認でき次第、ご連絡いたします」。','関係部署が提案しました。|すでに効果が出ています。'])
+extend((topic,level,focus,title,scene,...turns)=>{
+  add(topic,title,scene,senior,...turns)
+  const lesson=route.at(-1)
+  Object.assign(lesson,{focus,level})
+  lesson.turns.forEach(turn=>Object.assign(turn,{focus,level}))
+})
 export const lessons = route
 export const turns = lessons.flatMap(l=>l.turns)
+// Keep persisted lesson numbers independent from the suggested order.
+export const mainPath = [
+  1,2,31,32,33,4,5,6,35,8,
+  9,34,10,11,36,13,37,14,15,38,17,39,18,20,
+  21,40,22,23,41,24,25,42,27,28,29,30
+].map(n=>lessons[n-1])
+export const electives = lessons.filter(l=>l.topic==='travel')
+export const dayNumber = l => l.topic==='travel' ? '選修 '+(electives.indexOf(l)+1) : 'DAY '+String(mainPath.indexOf(l)+1).padStart(2,'0')

@@ -18,8 +18,9 @@ import {
   Settings2,
 } from 'lucide-react'
 import { useStudy, Fire, Star, Art, Play, JP, Save, Modal } from './ui'
-import { lessons, topics, stages, stageLabels } from './course'
-import { pad, goal, claim, drills, reviewDeck, recommended, week, startRound } from './study'
+import { ClassroomLink } from './classroom'
+import { lessons, topics, stages, stageLabels, dayNumber } from './course'
+import { goal, claim, drills, reviewDeck, recommended, week, startRound } from './study'
 
 export const pages = [
   ['home', '學習首頁', House],
@@ -134,7 +135,7 @@ function Hero() {
             <Flag size={16} fill="currentColor" />
             今日任務
           </span>
-          <b>DAY {pad(l.number)}</b>
+          <b>{dayNumber(l)}</b>
         </div>
         <h1>{l.title}</h1>
         <div className={'tagline ' + (title.length > 32 ? 'long' : '')}>
@@ -263,7 +264,7 @@ function Quick() {
             <button
               key={d.id}
               className={'quick ' + d.id}
-              onClick={() => start(startRound(d.id, reviewDeck(p, today, d.id)))}
+              onClick={() => start(active ? p.record : startRound(d.id, reviewDeck(p, today, d.id)))}
             >
               <span className="quickArrow">
                 <ChevronRight size={17} strokeWidth={3} />
@@ -330,6 +331,7 @@ export default function Home() {
   return (
     <>
       <Hero />
+      <ClassroomLink />
       <div className="homeGrid">
         <Quick />
         <LearningCard />

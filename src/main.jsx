@@ -6,6 +6,7 @@ import Home, { Header, pages } from './home'
 import { Courses, Library, Achievements } from './pages'
 import { Practice, Results } from './practice'
 import './style.css'
+import './classroom.css'
 
 const key = 'hiyori-v1'
 const initial = { user: 'Amanda', Amanda: emptyProfile(), Iris: emptyProfile() }
@@ -87,8 +88,9 @@ function App() {
       if (
         p.record.kind === round.kind &&
         p.record.lesson === round.lesson &&
-        ((round.steps.length > 1 && p.record.steps.length === round.steps.length) ||
-          p.record.steps[0].id === round.steps[0].id)
+        (round.kind === 'grammar' ||
+          (round.steps.length === p.record.steps.length &&
+            round.steps.every((s, i) => s.id === p.record.steps[i].id)))
       )
         enter(p.record)
       else ask(round)
@@ -101,7 +103,7 @@ function App() {
       {inPractice ? (
         <Practice
           onExit={() => {
-            go('home')
+            go(p.record.classroom || p.record.kind === 'grammar' ? 'courses/senpai' : 'home')
             notify('已儲存進度，隨時可以繼續。')
           }}
           onResult={(data) => {

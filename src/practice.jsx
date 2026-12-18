@@ -17,10 +17,12 @@ import {
   CircleX,
 } from 'lucide-react'
 import { Art, JP, Play, Save, Star, useStudy, stopSound } from './ui'
+import { endings } from './senpai'
 import { lessons, turns } from './course'
 import { drills, startRound, finish, badges, recommended, reviewDeck } from './study'
 const types = {
   listen: ['聽力理解', Headphones],
+  ending: ['聽清動詞變化', Headphones],
   reply: ['情境對話', MessagesSquare],
   speak: ['開口練習', AudioLines],
   flash: ['句型速記', Layers],
@@ -122,7 +124,7 @@ function Recorder() {
     </div>
   )
 }
-function ListenBox({ t, reveal }) {
+function ListenBox({ t, reveal, ending }) {
   const [show, toggle] = useState(false)
   return (
     <div className="listenBox">
@@ -130,7 +132,7 @@ function ListenBox({ t, reveal }) {
         <Play part="q" t={t} label="播放對話" large />
         <Play part="q" t={t} label="0.75× 慢速" slow />
       </div>
-      {!reveal && (
+      {!reveal && !ending && (
         <button className="hint" onClick={() => toggle(!show)}>
           {show ? <EyeOff /> : <Eye />}
           {show ? '收起原文' : '顯示原文'}
@@ -147,7 +149,7 @@ function ListenBox({ t, reveal }) {
 function Partner({ t }) {
   return (
     <div className="partner">
-      <Art id="shiba" />
+      <Art id={t.focus ? 'senpai' : 'shiba'} />
       <div>
         <small>{t.role}</small>
         <div className="speech">
@@ -184,8 +186,9 @@ function Answer({ t, note = true }) {
 }
 function Choices({ t, step, round, select, next }) {
   const { user } = useStudy()
-  const listening = step.mode === 'listen'
-  const opts = listening ? [t.meaning, ...t.wrong] : [t.reply, ...t.alternatives]
+  const ending = step.mode === 'ending'
+  const listening = step.mode === 'listen' || ending
+  const opts = ending ? endings[t.id] : listening ? [t.meaning, ...t.wrong] : [t.reply, ...t.alternatives]
   const chosen = round.selected
   const reveal = chosen !== null
   const correct = chosen === 0
@@ -195,8 +198,14 @@ function Choices({ t, step, round, select, next }) {
   }, [reveal])
   return (
     <>
-      {listening ? <ListenBox t={t} reveal={reveal} /> : <Partner t={t} />}
-      <h3>{listening ? '聽吓對方講咩，揀出正確意思。' : '你會點樣用日文回應？'}</h3>
+      {listening ? <ListenBox t={t} reveal={reveal} ending={ending} /> : <Partner t={t} />}
+      <h3>
+        {ending
+          ? '前輩啱啱用咗邊個講法？'
+          : listening
+            ? '聽吓對方講咩，揀出正確意思。'
+            : '你會點樣用日文回應？'}
+      </h3>
       {!listening && <p className="intent">{t.zh.replace('{name}', user)}</p>}
       <div className="choices">
         {step.order.map((id, i) => (
@@ -207,7 +216,7 @@ function Choices({ t, step, round, select, next }) {
             onClick={() => select(id)}
           >
             <b>{'ABC'[i]}</b>
-            <span>{listening ? opts[id] : <JP text={opts[id]} kana={false} />}</span>
+            <span>{listening && !ending ? opts[id] : <JP text={opts[id]} kana={false} />}</span>
             {reveal && (id === 0 ? <CheckCircle2 size={22} /> : id === chosen ? <CircleX size={22} /> : null)}
           </button>
         ))}
@@ -217,7 +226,22 @@ function Choices({ t, step, round, select, next }) {
           <b className={correct ? 'good' : 'retry'}>
             {correct ? '正解！答啱喇！' : '再睇一次，已加入待溫習。'}
           </b>
-          {listening ? <p>{t.meaning}</p> : <Answer t={t} />}
+          {listening ? (
+            <>
+              <p>{t.meaning}</p>
+              {t.focus && (
+                <div className="note">
+                  <Lightbulb size={19} />
+                  <div>
+                    <b>{t.focus}　</b>
+                    {t.note}
+                  </div>
+                </div>
+              )}
+            </>
+          ) : (
+            <Answer t={t} />
+          )}
           <button className="primary" onClick={() => next(correct)}>
             {round.at === round.steps.length - 1 ? '完成練習' : '繼續'}
           </button>
@@ -301,7 +325,13 @@ export function Practice({ onExit, onResult }) {
         </div>
         <h1>{l.title}</h1>
         <p className="scene">{l.scene}</p>
-        {['listen', 'reply'].includes(step.mode) ? (
+        {t.focus && ['listen', 'ending'].includes(step.mode) && (
+          <div className="seniorTip">
+            <Art id="senpai" />
+            {t.role} {r.kind !== 'grammar' && ' · ' + t.focus}
+          </div>
+        )}
+        {['listen', 'reply', 'ending'].includes(step.mode) ? (
           <Choices
             t={t}
             step={step}
@@ -320,8 +350,14 @@ export function Results({ result, onExit }) {
   const { p, today, start, go } = useStudy()
   const { round: r, awards, xp } = result
   const misses = [...new Set(r.steps.filter((_, i) => !r.answers[i]).map((s) => s.id))]
-  const quiz = r.steps.flatMap((s, i) => (['listen', 'reply'].includes(s.mode) ? [r.answers[i]] : []))
-  const next = recommended(p, today)
+  const quiz = r.steps.flatMap((s, i) =>
+    ['listen', 'reply', 'ending'].includes(s.mode) ? [r.answers[i]] : [],
+  )
+  const series = lessons.filter((l) => l.focus)
+  const next = r.classroom
+    ? series.find((l) => l.number > r.lesson && !p.done.includes(l.number)) ||
+      series.find((l) => !p.done.includes(l.number))
+    : recommended(p, today)
   function more() {
     if (misses.length)
       start(
@@ -330,7 +366,8 @@ export function Results({ result, onExit }) {
           misses.map((id) => turns.find((t) => t.id === id)),
         ),
       )
-    else if (r.lesson) start(startRound('lesson', next.turns, next.number))
+    else if (r.classroom && !next) go('courses/senpai')
+    else if (r.lesson) start({ ...startRound('lesson', next.turns, next.number), classroom: r.classroom })
     else start(startRound(r.kind, reviewDeck(p, today, r.kind)))
   }
   return (
@@ -338,7 +375,14 @@ export function Results({ result, onExit }) {
       <section className="panel results center">
         <Art id={awards[0]?.[0] || 'star'} className="reward" />
         <h1>お疲れさま！</h1>
-        <p>{r.lesson ? lessons[r.lesson - 1].title : drills.find((d) => d.id === r.kind).title} · 練習完成</p>
+        <p>
+          {r.lesson
+            ? lessons[r.lesson - 1].title
+            : r.kind === 'grammar'
+              ? '三兄弟聽力賽'
+              : drills.find((d) => d.id === r.kind).title}{' '}
+          · 練習完成
+        </p>
         {r.lesson && <Play className="whole" sequence={lessons[r.lesson - 1].turns} label="重聽完整對話" />}
         <div className="gain">
           <Star size={28} /> +{xp} XP
@@ -357,8 +401,13 @@ export function Results({ result, onExit }) {
             : '記得聽日返嚟重溫，繼續挑戰！'}
         </p>
         <button className="primary" onClick={more}>
-          {misses.length ? '重溫未熟句型' : r.lesson ? '下一課' : '再練一組'}
+          {misses.length ? '重溫未熟句型' : !next ? '返回前輩特訓' : r.lesson ? '下一課' : '再練一組'}
         </button>
+        {(r.kind === 'grammar' || (r.classroom && next)) && (
+          <button className="link" onClick={() => go('courses/senpai')}>
+            返回前輩特訓
+          </button>
+        )}
         <button className="link" onClick={() => go('home')}>
           返回學習首頁
         </button>
