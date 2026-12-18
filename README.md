@@ -1,5 +1,7 @@
 # 日語日和
 
+[🐕 撳呢度用手機開始練習](https://heymian-dotcom.github.io/hiyori/)
+
 俾 Amanda 同 Iris 用嘅廣東話日語練習程式。用手機或電腦瀏覽器開啟網站，撳右上角頭像切換學員同起步程度。N4、N3、N2 係建議學習難度，唔係官方能力評核。
 
 ## 每日玩法
@@ -20,7 +22,9 @@
 
 ## GitHub Pages
 
-已內置建置好嘅網站，唔需要額外 API 金鑰。喺儲存庫 Settings → Pages，選擇 Deploy from a branch，分支揀 main，目錄揀 /docs，然後撳 Save。每次更新原始碼後，執行 npm run build，將更新後嘅 docs 一齊提交到 main 就會重新部署。
+網站由 gh-pages 分支根目錄發布，完整原始碼同建置結果喺 main 分支，唔需要額外 API 金鑰。
+
+更新時請先執行 npm test 同 npm run build，提交 main 分支並推送到 GitHub。要發布新版本，將 docs/ 目錄嘅內容同步到 gh-pages 分支根目錄，再提交同推送。保留 .nojekyll 檔案。
 
 如果之前用其他網址玩過，轉用 GitHub Pages 時學習進度會喺新網址分開記錄。
 
