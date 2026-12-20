@@ -278,3 +278,64 @@ test('the 36 field terms all have pronunciation, local audio and optional Canton
     assert.ok(statSync('public/voice/' + t.id + 'v.mp3').size > 3000)
   }
 })
+
+import { assertReplyBalance } from './story-replies.js'
+import { profileData } from '../src/progress.js'
+
+test('N4–N2 story replies cannot be picked by choosing the longest or shortest sentence', () => {
+  assertReplyBalance(episodes)
+})
+
+test('saving at speech, selection and wrong feedback preserves both paths and the first miss', () => {
+  const reopen = (r) => {
+    const saved = profileData(JSON.parse(JSON.stringify({ ...emptyProfile(), record: r })))
+    assert.equal(saved.record.answers.length, saved.record.at)
+    assert.deepEqual(saved.record, r)
+    return saved.record
+  }
+  for (const lesson of [55, 67]) {
+    for (const said of [false, true]) {
+      const r = startRound('lesson', lessons[lesson - 1].turns, lesson, true)
+      const speak = reopen(advance(caseAction(r, 'choose', 0), true))
+      assert.equal(speak.steps[speak.at].mode, 'speak')
+      const reply = reopen(advance(speak, said))
+      assert.equal(reply.steps[reply.at].mode, 'reply')
+      const wrong = reopen(caseAction(reply, 'choose', 2))
+      const retry = reopen(caseAction(wrong, 'retry'))
+      assert.equal(caseAction(retry, 'choose', 2), retry)
+      assert.deepEqual(retry.steps[2].order, r.steps[2].order)
+      const next = reopen(advance(caseAction(retry, 'choose', 0), true))
+      assert.deepEqual(next.answers, [true, said, false])
+      assert.equal(next.misses, undefined)
+    }
+  }
+})
+
+test('first guided episode: two retries and an unspoken answer score 5/7 and 2/3', () => {
+  let round = startRound('lesson', episodes[0].turns, 55)
+  for (let i = 0; i < 2; i++) {
+    round = caseAction(round, 'choose', 1)
+    round = advance(caseAction(caseAction(round, 'retry'), 'choose', 0), true)
+  }
+  round = advance(round, false)
+  while (round.at < round.steps.length) round = advance(round, true)
+  const result = caseReward(emptyProfile(), round, day)
+  assert.deepEqual([result.choices, result.total, result.spoken, result.stars], [5, 7, 2, 2])
+})
+
+test('all three N4 story previews can use three original bilingual vocabulary tracks', () => {
+  const beginner = episodes.filter((l) => l.level === 'N4')
+  assert.deepEqual(
+    beginner.map((l) => l.number),
+    [55, 62, 64],
+  )
+  for (const l of beginner) {
+    assert.equal(l.turns.length, 3)
+    for (const t of l.turns) {
+      assert.equal(t.word.length, 3)
+      assert.match(t.word[0], /[一-龥々]+\([ぁ-んー]+\)/)
+      assert.ok(t.word.every(Boolean) && !t.word.join('').includes(t.zh))
+      assert.ok(statSync('public/voice/' + t.id + 'v.mp3').size > 3000)
+    }
+  }
+})

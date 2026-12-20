@@ -81,7 +81,8 @@ export function caseAction(r, action, value) {
     return { ...r, selected: null, input: step.mode === 'order' ? [] : input }
   }
   if (r.selected != null) return r
-  if (written(step.mode) && action === 'assist' && !r.hard) return { ...r, assist: true }
+  if (action === 'assist' && !r.hard && (written(step.mode) || ['listen', 'speak'].includes(step.mode)))
+    return { ...r, assist: true }
   if (step.mode === 'order') {
     if (action === 'add' && !input.includes(value) && step.order.includes(value))
       return { ...r, input: [...input, value] }

@@ -246,3 +246,25 @@ test('old and new daily XP can each be earned once and N1 badges never spend pri
   assert.equal(allProgress(current), 24)
   assert.ok(caseBadges(current).every((b) => b[3] === b[4]))
 })
+
+import { assertReplyBalance } from './story-replies.js'
+
+test('N1 story reply lengths are balanced independently of listening, memos and usage', () => {
+  assertReplyBalance(advanced)
+})
+
+test('a flashcard, a memo and a usage exercise never reschedule each other or the spoken task', () => {
+  const l = advanced[0]
+  const t = l.turns[2]
+  const initial = finish(emptyProfile(), complete(l, false, [8, 9]), day)
+  const usage = finish(initial, finished(usageRound([t]), [0]), day)
+  const card = finish(usage, finished(startRound('flash', [t])), day)
+  assert.equal(card.skillMemory[t.id].speak.due, day)
+  assert.equal(card.skillMemory[t.id].flash.due, addDays(day, 1))
+  assert.deepEqual(card.readings[67], { rank: 0, due: day, solved: false })
+  assert.deepEqual(card.usage[t.id], { rank: 0, due: day, solved: false })
+  const read = finish(card, finished(readingRound([l])), day)
+  assert.deepEqual(read.skillMemory, card.skillMemory)
+  assert.deepEqual(read.usage, card.usage)
+  assert.deepEqual(read.readings[67], { rank: 1, due: addDays(day, 1), solved: true })
+})

@@ -27,6 +27,7 @@ import { CaseStars, DocumentCard } from './world'
 import { startRound, readingRound } from './study'
 import { ReadingCard, ReadingReview, UsageModel } from './reading'
 import Recorder from './recorder'
+import { SkillReview } from './review'
 
 const modes = {
   listen: ['聞き取り', Headphones],
@@ -37,7 +38,7 @@ const modes = {
   order: ['言葉を並べる', Puzzle],
 }
 
-function PartnerCard({ t, l, step, r }) {
+function PartnerCard({ t, l, step, r, act }) {
   const [show, set] = useState(false)
   const hide = step.mode === 'listen' || (r.hard && step.mode === 'speak')
   const visible = !hide || show || r.selected != null || r.misses?.length
@@ -57,7 +58,14 @@ function PartnerCard({ t, l, step, r }) {
           <Play t={t} part="q" label={step.mode === 'listen' ? '会話を聞く' : 'もう一度聞く'} />
           <Play t={t} part="q" slow label="0.75×" />
           {hide && !r.hard && !r.misses?.length && r.selected == null && (
-            <button className="transcript" aria-expanded={show} onClick={() => set(!show)}>
+            <button
+              className="transcript"
+              aria-expanded={show}
+              onClick={() => {
+                if (!show && !r.assist) act('assist')
+                set(!show)
+              }}
+            >
               {show ? <EyeOff size={17} /> : <Eye size={17} />}字幕
             </button>
           )}
@@ -109,14 +117,14 @@ function SayIt({ t, next, hard }) {
     <div className="sayIt">
       <p className="intent">{t.intent}</p>
       <Recorder />
-      {!show ? (
+      {!hard && !show ? (
         <button className="secondary revealModel" onClick={() => set(true)}>
           <BookOpen size={19} />
-          {hard ? '答えてからお手本を見る' : 'お手本と比べる'}
+          お手本と比べる
         </button>
       ) : (
         <>
-          <Model t={t} />
+          {!hard && <Model t={t} />}
           <small>自己評価 · 自分の言葉で伝えられましたか？</small>
           <div className="selfChoice" ref={response}>
             <button className="secondary" onClick={() => next(false)}>
@@ -217,7 +225,7 @@ function ChoiceGrid({ t, mode, r, step, act, doc }) {
   )
 }
 
-function Consequence({ t, r, mode, act, next, doc }) {
+function Consequence({ t, r, mode, act, next, doc, playReaction }) {
   const ok = r.selected === 0
   const ref = useRef(null)
   const listening = mode === 'listen'
@@ -276,7 +284,7 @@ function Consequence({ t, r, mode, act, next, doc }) {
                 {t.choices[0]}
               </p>
             )}
-            {ok && t.level === 'N1' && (
+            {ok && !r.hard && t.level === 'N1' && (
               <details className="listeningTip">
                 <summary>聞き取りのポイント</summary>
                 <p>{t.tip}</p>
@@ -293,10 +301,15 @@ function Consequence({ t, r, mode, act, next, doc }) {
               <div>
                 <div className="row">
                   <small>{t.role}</small>
-                  <Play t={t} part={ok ? 'r' : r.selected === 1 ? 'w' : 'x'} label="反応を聞く" />
+                  <Play
+                    t={t}
+                    part={ok ? 'r' : r.selected === 1 ? 'w' : 'x'}
+                    label="反応を聞く"
+                    playOnMount={playReaction}
+                  />
                 </div>
                 <JP text={ok ? t.reaction : t.feedback[r.selected - 1]} />
-                <Help text={ok ? t.reactionZh : [t.feedbackZh?.[r.selected - 1], t.note]} />
+                <Help text={ok ? t.reactionZh : [t.feedbackZh?.[r.selected - 1], !r.hard && t.note]} />
               </div>
             </div>
             {ok && <Model t={t} tip />}
@@ -330,11 +343,14 @@ export function CasePlay({ l, t, step, next, onExit }) {
   const { p, update } = useStudy()
   const r = p.record
   const [doc, setDoc] = useState(false)
+  // Only the tap on an incorrect reply triggers audio. Restoring a saved choice stays silent.
+  const [reaction, setReaction] = useState(null)
   const [name, Icon] = modes[step.mode]
   const reading = step.mode === 'usage' ? t.usage : step.mode === 'read' ? l.reading : null
   const act = (action, val) => {
-    stopSound()
+    if (action !== 'assist' || step.mode !== 'listen') stopSound()
     const record = caseAction(r, action, val)
+    setReaction(r.hard && step.mode === 'reply' && action === 'choose' && val > 0 ? record : null)
     update({ ...p, record })
     if (action === 'retry') window.scrollTo(0, 0)
   }
@@ -374,7 +390,7 @@ export function CasePlay({ l, t, step, next, onExit }) {
         )}
       </div>
       <section className="caseGame panel" key={r.at}>
-        {!reading && <PartnerCard t={t} l={l} step={step} r={r} />}
+        {!reading && <PartnerCard t={t} l={l} step={step} r={r} act={act} />}
         <div className="fieldBody">
           <div className="row fieldTask">
             <b>
@@ -382,14 +398,19 @@ export function CasePlay({ l, t, step, next, onExit }) {
               {name}
             </b>
             <small>
-              {reading
-                ? '資料も確認できます'
-                : step.mode === 'order'
-                  ? '仕上げ'
-                  : '会話 ' + (Math.floor(r.at / 3) + 1) + ' / 3'}
+              {!r.lesson && !reading
+                ? '要復習'
+                : reading
+                  ? '資料も確認できます'
+                  : step.mode === 'order'
+                    ? '仕上げ'
+                    : '会話 ' + (Math.floor(r.at / 3) + 1) + ' / 3'}
             </small>
             {!reading && <Save t={t} />}
           </div>
+          {r.assist && step.mode === 'listen' && (
+            <small>字幕を見たので、聞き取りは今日の復習に残ります。</small>
+          )}
           {reading && <ReadingCard l={l} doc={reading} r={r} act={act} />}
           {step.mode === 'speak' ? (
             <SayIt t={t} next={next} hard={r.hard} />
@@ -398,7 +419,14 @@ export function CasePlay({ l, t, step, next, onExit }) {
           ) : (
             <ChoiceGrid {...{ t, step, r, act }} mode={step.mode} doc={reading} />
           )}
-          {r.selected != null && <Consequence {...{ t, r, act, next }} mode={step.mode} doc={reading} />}
+          {r.selected != null && (
+            <Consequence
+              {...{ t, r, act, next }}
+              mode={step.mode}
+              doc={reading}
+              playReaction={reaction === r}
+            />
+          )}
         </div>
       </section>
       {doc && (
@@ -508,6 +536,7 @@ export function CaseResults({ l, result }) {
               文書を読み直す
             </button>
           )}
+          <SkillReview items={l.turns} />
           {missed.length > 0 && (
             <button className="secondary" onClick={() => start(startRound('flash', missed))}>
               <RotateCcw size={17} />

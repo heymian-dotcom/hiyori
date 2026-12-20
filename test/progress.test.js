@@ -12,6 +12,7 @@ import {
   validName,
   validPassword,
 } from '../src/progress.js'
+import * as privateSave from '../src/privateSave.js'
 import { encryptBackup, loginLocal, restoreFile, signupLocal } from '../src/privateSave.js'
 import { memberClient } from '../src/memberClient.js'
 import { gameStates } from './progress-fixtures.js'
@@ -20,7 +21,16 @@ const secret = () => randomBytes(18).toString('base64url')
 const today = '2026-05-16'
 function storage() {
   const data = new Map()
-  return { getItem: (key) => data.get(key) ?? null, setItem: (key, v) => data.set(key, v), data }
+  return {
+    getItem: (key) => data.get(key) ?? null,
+    setItem: (key, v) => data.set(key, v),
+    removeItem: (key) => data.delete(key),
+    key: (i) => [...data.keys()][i],
+    get length() {
+      return data.size
+    },
+    data,
+  }
 }
 
 test('profiles can prioritise each subject without skipping their level or double claiming', () => {
@@ -210,4 +220,152 @@ test('account protocol uses the current session and server revision and has no p
     'GET /v1/progress',
     'POST /v1/logout',
   ])
+})
+
+test('sparse skill schedules and in-flight drills round-trip without rewriting legacy turns', () => {
+  const card = { rank: 0, due: today }
+  const old = { ...emptyProfile(), xp: 89, memory: { '55-0': card } }
+  delete old.skillMemory
+  assert.deepEqual(profileData(old).memory, old.memory)
+  const skillMemory = { '55-0': { listen: card, speak: card, order: card, flash: card, reply: card } }
+  for (const mode of Object.keys(skillMemory['55-0'])) {
+    const record = startRound(mode, [lessons[54].turns[0]])
+    const data = { ...old, skillMemory, record }
+    assert.deepEqual(profileData(structuredClone(data)), data)
+  }
+  for (const bad of [
+    null,
+    [],
+    { '55-0:listen': { listen: card } },
+    { '55-0': {} },
+    { '55-0': { grammar: card } },
+    { '1-0': { order: card } },
+    { '55-0': { ending: card } },
+    { '55-0': { read: card } },
+    { '55-0': { usage: card } },
+    { '55-0': { reply: { rank: true, due: today } } },
+    { '55-0': { speak: { ...card, rank: 5 } } },
+    { '55-0': { speak: { ...card, due: '2026-02-31' } } },
+    { '55-0': { listen: { ...card, text: 'not game data' } } },
+  ])
+    assert.throws(() => profileData({ ...old, skillMemory: bad }), /invalid_progress/)
+})
+
+test('device login and encrypted file restore retain pre-upgrade and new checkpoints separately', async () => {
+  const store = storage()
+  const pass = secret()
+  const card = { rank: 0, due: today }
+  const record = startRound('lesson', lessons[66].turns, 67, true)
+  Object.assign(record, { at: 2, answers: [true, false], misses: [2], selected: 2 })
+  const legacy = { ...emptyProfile(), record, xp: 143, saved: ['67-0'], memory: { '67-0': card } }
+  delete legacy.skillMemory
+  const device = await signupLocal('North', pass, legacy, store)
+  const before = device.backup()
+  assert.equal(JSON.parse(before).format, 'hiyori-personal-1')
+  const upgraded = { ...legacy, skillMemory: { '67-0': { listen: card, speak: card } } }
+  await device.save(upgraded)
+  assert.equal(JSON.parse(device.backup()).format, 'hiyori-personal-2')
+  assert.deepEqual((await loginLocal('North', pass, store)).profile, upgraded)
+  assert.deepEqual((await restoreFile(before, pass)).profile.record, legacy.record)
+  assert.deepEqual((await restoreFile(device.backup(), pass)).profile, upgraded)
+  assert.deepEqual((await restoreFile(await encryptBackup('North', pass, upgraded), pass)).profile, upgraded)
+  assert.ok(!device.backup().includes('skillMemory'))
+})
+
+test('failed cloud sync survives reload, with the last checkpoint protected per account and service', async () => {
+  const store = storage()
+  const pass = secret(),
+    token = secret()
+  const name = 'TestRecovery'
+  const create = (user = name, origin = 'https://team.invalid', password = pass) =>
+    privateSave.openRecovery(user, password, origin, () => 7, store)
+  let online = false
+  let synced
+  const recovery = await create()
+  assert.equal(store.length, 0)
+  const queue = saveQueue(
+    async (p) => {
+      if (!online) throw Error('network')
+      synced = p
+    },
+    () => {},
+    recovery,
+  )
+  const due = { rank: 0, due: '2026-12-20' }
+  const p = { ...emptyProfile(), xp: 42, memory: { '55-0': due }, skillMemory: { '55-0': { listen: due } } }
+  queue.put(p)
+  await assert.rejects(queue.flush(), /network/)
+  assert.equal(recovery.cached, true)
+  const newer = { ...p, xp: 52, record: startRound('reply', [lessons[54].turns[0]]) }
+  queue.put({ ...newer, token, answer_ja: '非公開' })
+  await assert.rejects(queue.flush(), /network/)
+  queue.close()
+  assert.equal(store.length, 1)
+  for (const raw of [...store.data.keys(), ...store.data.values()]) {
+    assert.ok([token, name, pass, 'skillMemory', '55-0', '非公開'].every((s) => !raw.includes(s)))
+  }
+  assert.equal((await create('OtherPerson')).previous.length, 0)
+  assert.equal((await create(name, 'https://other.invalid')).previous.length, 0)
+  assert.equal((await create(name, undefined, secret())).previous.length, 0)
+  const restored = await create()
+  const [previous] = restored.previous
+  assert.equal(previous.revision, 7)
+  assert.deepEqual(previous.profile, newer)
+  assert.deepEqual((await restoreFile(previous.raw, pass)).profile, newer)
+  const other = saveQueue(
+    async () => {
+      throw Error('network')
+    },
+    () => {},
+    restored,
+  )
+  other.put(p)
+  await assert.rejects(other.flush(), /network/)
+  assert.equal(store.length, 2)
+  previous.remove()
+  assert.equal(store.length, 1)
+  other.discard()
+  assert.equal(store.length, 0)
+  online = true
+  const success = saveQueue(
+    async (x) => {
+      synced = x
+    },
+    () => {},
+    recovery,
+  )
+  success.put(newer)
+  await success.flush()
+  assert.equal(synced, newer)
+  assert.equal(store.length, 0)
+})
+
+test('a failed local checkpoint never breaks in-memory retry or discards a different save', async () => {
+  const store = storage()
+  const recovery = await privateSave.openRecovery(
+    'OutOfSpace',
+    secret(),
+    'https://team.invalid',
+    () => 2,
+    store,
+  )
+  store.setItem = () => {
+    throw Error('quota')
+  }
+  let attempt = 0
+  const queue = saveQueue(
+    async () => {
+      if (++attempt === 1) throw Error('network')
+    },
+    () => {},
+    recovery,
+  )
+  queue.put(emptyProfile())
+  await assert.rejects(queue.flush(), /network/)
+  assert.ok(queue.dirty())
+  assert.equal(recovery.cached, false)
+  assert.equal(store.length, 0)
+  await queue.flush(true)
+  assert.equal(attempt, 2)
+  assert.ok(!queue.dirty())
 })

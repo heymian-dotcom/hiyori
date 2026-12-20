@@ -3,6 +3,8 @@
 import { cleanName, profileData, validName, validPassword } from './progress.js'
 
 const format = 'hiyori-personal-1'
+const skillFormat = 'hiyori-personal-2'
+// Keep the old storage key. Readers that discard new fields must not open upgraded saves.
 const prefix = format + ':'
 const encode = (s) => new TextEncoder().encode(s)
 const random = (size) => crypto.getRandomValues(new Uint8Array(size))
@@ -13,7 +15,7 @@ const base64 = (value) => {
   return btoa(str)
 }
 const binary = (value) => Uint8Array.from(atob(value), (c) => c.charCodeAt(0))
-const aad = (id) => encode(prefix + id)
+const aad = (id, version = format) => encode(version + ':' + id)
 const keyId = async (name) =>
   base64(await crypto.subtle.digest('SHA-256', aad(cleanName(name).toLowerCase())))
 const fail = (reason) => {
@@ -31,11 +33,20 @@ async function derive(password, salt) {
   )
 }
 
-async function seal(key, name, salt, id, profile) {
+async function seal(key, name, salt, id, profile, sync) {
   const iv = random(12)
-  const body = encode(JSON.stringify({ name, profile: profileData(profile) }))
-  const value = await crypto.subtle.encrypt({ name: 'AES-GCM', iv, additionalData: aad(id) }, key, body)
-  return JSON.stringify({ format, id, salt: base64(salt), iv: base64(iv), value: base64(value) })
+  const data = profileData(profile)
+  const version =
+    sync || data.skillMemory || ['reply', 'order', 'ending'].includes(data.record?.kind)
+      ? skillFormat
+      : format
+  const body = encode(JSON.stringify({ name, profile: data, sync }))
+  const value = await crypto.subtle.encrypt(
+    { name: 'AES-GCM', iv, additionalData: aad(id, version) },
+    key,
+    body,
+  )
+  return JSON.stringify({ format: version, id, salt: base64(salt), iv: base64(iv), value: base64(value) })
 }
 
 async function unseal(raw, password) {
@@ -44,16 +55,17 @@ async function unseal(raw, password) {
     const data = JSON.parse(raw)
     const salt = binary(data.salt),
       iv = binary(data.iv)
-    if (data.format !== format || salt.length !== 16 || iv.length !== 12) fail('invalid_backup')
+    if (![format, skillFormat].includes(data.format) || salt.length !== 16 || iv.length !== 12)
+      fail('invalid_backup')
     const key = await derive(password, salt)
     const bytes = await crypto.subtle.decrypt(
-      { name: 'AES-GCM', iv, additionalData: aad(data.id) },
+      { name: 'AES-GCM', iv, additionalData: aad(data.id, data.format) },
       key,
       binary(data.value),
     )
-    const { name, profile } = JSON.parse(new TextDecoder().decode(bytes))
+    const { name, profile, sync } = JSON.parse(new TextDecoder().decode(bytes))
     if (!validName(name) || data.id !== (await keyId(name))) fail('invalid_backup')
-    return { name, profile: profileData(profile), key, salt, id: data.id }
+    return { name, profile: profileData(profile), key, salt, id: data.id, sync }
   } catch {
     fail('invalid_backup')
   }
@@ -137,6 +149,60 @@ export async function encryptBackup(name, password, profile) {
   if (!globalThis.crypto?.subtle) fail('unsupported')
   const salt = random(16)
   return seal(await derive(password, salt), name, salt, await keyId(name), profile)
+}
+
+// Each signed-in tab owns a separate pending save. Acknowledging one write must
+// never remove another tab's work. Only a successful sign-in can offer recovery.
+export async function openRecovery(name, password, origin, revision, storage = localStorage) {
+  const id = await keyId(name)
+  const scope = 'hiyori-sync-1:' + (await keyId(origin + '/' + name)) + ':'
+  const slot = scope + base64(random(16))
+  const previous = []
+  const slots = Array.from({ length: storage.length }, (_, i) => storage.key(i))
+  for (const item of slots.filter((s) => s?.startsWith(scope))) {
+    const raw = read(storage, item)
+    try {
+      const data = await unseal(raw, password)
+      if (data.id !== id || data.sync?.origin !== origin || !Number.isSafeInteger(data.sync.revision))
+        continue
+      previous.push({
+        raw,
+        profile: data.profile,
+        revision: data.sync.revision,
+        remove() {
+          if (read(storage, item) === raw) storage.removeItem(item)
+        },
+      })
+    } catch {
+      // Leave data from a previous password untouched.
+    }
+  }
+  const salt = random(16)
+  const key = await derive(password, salt)
+  let version = 0,
+    stored = -1
+  return {
+    previous,
+    get cached() {
+      return stored === version
+    },
+    async save(profile) {
+      const current = ++version
+      const raw = await seal(key, name, salt, id, profile, { revision: revision(), origin })
+      if (current === version) {
+        storage.setItem(slot, raw)
+        stored = current
+      }
+    },
+    clear() {
+      version++
+      try {
+        storage.removeItem(slot)
+      } catch {
+        // Storage may have been disabled after login.
+      }
+    },
+  }
 }
 
 export function download(raw) {

@@ -89,6 +89,14 @@ d=$(mktemp -d) && git clone --depth 1 https://github.com/heymian-dotcom/hiyori.g
 
 原始私密檔案喺 `~/.hiyori/PROJECT_ID/private/`，權限 0600。Cloud Shell 關閉後可能清除舊檔，請用合適嘅密碼管理工具。碼遺失或外洩就撤回，已登記嘅帳戶可以停用同重設。管理指令需要 Google ADC，Cloud Shell 預設提供。管理員功能唔會部署為公開 API。程式使用本機 Python 3.11 以上嘅虛擬環境，不需長效 Google 金鑰。
 
+## 分項進度升級
+
+1. 保留現行 Pages 建置、Cloud Run revision 同資料庫備份。提醒學員喺原瀏覽器同步或下載加密備份，保留登入密碼。未完成嘅課堂可直接續玩，唔需要重設帳戶。
+2. 先更新 Cloud Run，沿用現有資料庫、身份、權限、批改設定同網址。確認所有提供流量嘅 revision 都支援舊 `memory`、新 `skillMemory` 同分項練習。舊後端會拒絕新資料，亦可能讀唔返已升級嘅記錄。
+3. 用獨立測試帳戶核對舊檔讀寫、新檔寫入同登出重入。模擬舊客戶端用最新版本號提交漏咗分項嘅資料，應收到 `409 progress_changed`。再讀取，確認版本同資料冇變。唔需要批量搬遷或刪除舊欄位。
+4. 再照下節建置同更新 GitHub Pages。請學員完成原分頁同步，關閉舊分頁後重新載入。檢查手機實機語音、舊備份還原、跨裝置續玩同斷線重試。
+5. 已經寫入新資料後，回退只可用兼容兩種格式嘅版本。保留新格式讀寫同防覆寫檢查。遇到舊版快取或相容問題，先暫停發佈，保留用戶資料同未同步副本，再修正前端或後端。唔好清空瀏覽器或刪除分項去繞過驗證。
+
 ## 維護者接駁 GitHub Pages
 
 1. 保存現有 `main`、`gh-pages` commit 同 Cloud Run revision。確認 `BACKEND` 係核實過嘅 Cloud Run HTTPS origin，冇路徑、尾斜線、參數、帳戶或密鑰。用選項 4 核實狀態。
@@ -112,4 +120,4 @@ HIYORI_COACH_MODE=live HIYORI_COACH_ORIGIN="$BACKEND" npm run build
 - [模型及定價](https://developers.openai.com/api/docs/models/gpt-5.4-mini) 預設 `gpt-5.4-mini-2026-03-17`，可用 `--model` 改做已確認支援 Responses 同 Structured Outputs 嘅型號。管理工具會明確設定 `COACH_QUOTA=unlimited`，移除個人同全體每日及每分鐘批改次數限制。保留重複請求防護，登入每分鐘全體 12 次，登入 30 分鐘有效。供應商速率同帳單限制仍然適用，取消或超時亦可能收費。Google 可能另計 Firestore 讀寫、TTL 刪除、映像、網絡同日誌等費用。
 - 帳戶同進度會保留至由授權管理員按資料保留政策處理。Firestore 儲存隨機 ID、登入名摘要、加鹽密碼驗證值、帳戶版本同獨立學習記錄。`invitations`、`sessions`、`requests`、`limits` 設 `expires_at` TTL，實際刪除有延遲，服務亦會即時檢查有效期。伺服器唔保存錄音、答案或批改原文。Google 可能保留請求元資料，限制日誌權限，唔開除錯或標頭日誌。OpenAI 資料處理按 [供應商政策](https://developers.openai.com/api/docs/guides/your-data)。
 - 只喺獲准用付費模型後，人手各試一筆虛構答案。青木 `phone-aoki-1` 嘅「日本時間の午後四時までにお願いします。」應分辨香港 16 時同日本 17 時。秋山 `phone-two-0` 嘅「不正が再発しました。」應分辨未核實同已發生舞弊。第 49 課 `bridge-49` 嘅「本日中に概要をお送りします。」應指出欠最終版條件。核對前後用量，唔好為補測而重送。
-- 異常時先用 6 暫停批改，同時撤銷有風險嘅密鑰或帳戶。需要回退時，由 Cloud Run「管理流量」切返上一個已確認嘅 revision。Pages 可重新發布上一個正常嘅 `docs/`，或 `HIYORI_COACH_MODE=off npm run build` 切回本機版。保留原資料庫同瀏覽器資料。刪除雲端資源前另行核實保留需要，停止批改唔會清除雲端資源或帳單。
+- 異常時先用 6 暫停批改，同時撤銷有風險嘅密鑰或帳戶。需要回退時，由 Cloud Run「管理流量」切返已確認兼容現有存檔嘅 revision。Pages 可重新發布兼容現有存檔嘅 `docs/`，或 `HIYORI_COACH_MODE=off npm run build` 切回本機版。保留原資料庫同瀏覽器資料。刪除雲端資源前另行核實保留需要，停止批改唔會清除雲端資源或帳單。

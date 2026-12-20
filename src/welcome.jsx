@@ -19,7 +19,7 @@ import { Art, Help } from './ui'
 import { members } from 'virtual:hiyori-coach'
 import { emptyProfile } from './study'
 import { cleanName, validName, validPassword, availableLegacy, legacySnapshot, speakers } from './progress'
-import { loginLocal, signupLocal, restoreFile, hasLocal, hasLocalFor } from './privateSave'
+import { download, loginLocal, signupLocal, restoreFile, hasLocal, hasLocalFor } from './privateSave'
 import { messages, LevelSelect, Plan, Portraits } from './profiles'
 import { groupLink, groupPrefix } from './groupLink'
 import { GroupNames } from './groupEntry'
@@ -67,6 +67,103 @@ export function ShareLink({ advanced = false }) {
         />
       )}
     </div>
+  )
+}
+
+function CloudRecovery({ person, resume, cancel }) {
+  useEffect(() => {
+    const expiry = Date.parse(person.ticket.expires_at)
+    const timer = setTimeout(cancel, Math.max(0, expiry - Date.now()))
+    window.addEventListener('pagehide', cancel)
+    return () => {
+      clearTimeout(timer)
+      window.removeEventListener('pagehide', cancel)
+    }
+  }, [person, cancel])
+  const [busy, wait] = useState(false)
+  const [error, warn] = useState('')
+  const [copies, setCopies] = useState(person.recovery.previous)
+  const [confirm, setConfirm] = useState(null)
+  async function restore(copy) {
+    if (busy || copy.revision !== person.revision) return
+    wait(true)
+    try {
+      await person.save(copy.profile)
+      person.profile = copy.profile
+      copy.remove()
+      resume(person, 'この端末の記録を同期しました。')
+    } catch (err) {
+      warn(err.message)
+      wait(false)
+    }
+  }
+  function remove(copy) {
+    try {
+      copy.remove()
+      setCopies(copies.filter((c) => c !== copy))
+      setConfirm(null)
+    } catch {
+      warn('storage')
+    }
+  }
+  return (
+    <main className="welcome accountWelcome">
+      <section className="panel startScreen gateBody cloudRecovery">
+        <h1>未同期の記録</h1>
+        <p>
+          {person.name} さんのクラウドの記録は {person.profile.xp} XP です。
+        </p>
+        {copies.map((copy, i) => {
+          const { xp, record } = copy.profile
+          const current = copy.revision === person.revision && error !== 'progress_changed'
+          return (
+            <section className="recoveryItem" key={i}>
+              <b>
+                この端末 · {xp} XP {record && ' · ' + (record.at + 1) + ' / ' + record.steps.length + ' 問'}
+              </b>
+              {current ? (
+                <button className="primary" disabled={busy} onClick={() => restore(copy)}>
+                  この端末の続きから
+                </button>
+              ) : (
+                <p>クラウドの記録が更新されています。上書きせず、この端末の控えを残します。</p>
+              )}
+              <button className="link" disabled={busy} onClick={() => download(copy.raw)}>
+                暗号化した控えを保存
+              </button>
+              <small>復元にはログイン時のパスワードが必要です。</small>
+              {confirm === copy ? (
+                <div className="row">
+                  <button className="link" onClick={() => setConfirm(null)}>
+                    キャンセル
+                  </button>
+                  <button className="gateTransfer" disabled={busy} onClick={() => remove(copy)}>
+                    削除する
+                  </button>
+                </div>
+              ) : (
+                <button className="gateTransfer" disabled={busy} onClick={() => setConfirm(copy)}>
+                  端末の控えを削除
+                </button>
+              )}
+            </section>
+          )
+        })}
+        {error && (
+          <p className="formProblem" role="alert">
+            {messages[error] || messages.network}
+          </p>
+        )}
+        {!['progress_changed', 'session_expired'].includes(error) && (
+          <button className="secondary" disabled={busy} onClick={() => resume(person)}>
+            クラウドの記録で続ける
+          </button>
+        )}
+        <button className="link" disabled={busy} onClick={cancel}>
+          ログイン画面へ戻る
+        </button>
+      </section>
+    </main>
   )
 }
 
@@ -204,6 +301,11 @@ export function Welcome({ path, open, guest, banner, pendingGuest, ordinary }) {
           return
         }
         if (person.profile) {
+          if (person.recovery?.previous.length) {
+            stage(person)
+            change('recover', true)
+            return
+          }
           open(person)
           return
         }
@@ -280,6 +382,17 @@ export function Welcome({ path, open, guest, banner, pendingGuest, ordinary }) {
       : 'このブラウザに暗号化して保存します。機種変更の前にバックアップを取ってください。'
   }
   const mainButton = returning ? 'ログイン' : '自分の記録を作る'
+  if (screen === 'recover')
+    return (
+      <CloudRecovery
+        person={draft}
+        resume={(person, message) => {
+          if (active.current) open(person, message)
+          else person.close().catch(() => {})
+        }}
+        cancel={() => change('welcome')}
+      />
+    )
   return (
     <main className="welcome accountWelcome">
       <section className={'panel startScreen ' + (screen === 'welcome' ? '' : 'accountSetup')}>

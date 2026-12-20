@@ -24,9 +24,20 @@ import { WorldLink } from './world'
 import { HoldingLink } from './branch'
 import { Help } from './ui'
 import { ClassroomLink } from './classroom'
-import { lessons, topics, stages, stageLabels, dayNumber } from './course'
+import { lessons, turns, topics, stages, stageLabels, dayNumber } from './course'
+import { caseLink } from './field'
 import { MyProfile, Plan, LevelSelect, SampleSpeaker, Backup } from './profiles'
-import { dailyTarget, claim, drills, reviewDeck, recommended, week, startRound } from './study'
+import {
+  dailyTarget,
+  claim,
+  drills,
+  dueSkills,
+  skillNames,
+  reviewDeck,
+  recommended,
+  week,
+  startRound,
+} from './study'
 
 export const pages = [
   ['home', 'ホーム', House],
@@ -131,10 +142,13 @@ function Profile({ close }) {
   )
 }
 function Hero() {
-  const { p, today, start } = useStudy()
+  const { p, today, start, go } = useStudy()
   const resume = p.record?.kind === 'lesson'
   const l = resume ? lessons[p.record.lesson - 1] : recommended(p, today)
-  const title = l.number === 1 ? 'はじめまして、よろしくお願いします。' : l.turns[0].reply
+  const preview = !resume && l.arc && l.level === 'N4' && !p.done.includes(l.number)
+  const question = l.arc || (resume && p.record.hard)
+  const title =
+    l.number === 1 ? 'はじめまして、よろしくお願いします。' : question ? l.turns[0].prompt : l.turns[0].reply
   const action = resume ? '続きから' : p.done.includes(l.number) ? 'もう一度挑戦' : '挑戦する'
   return (
     <section className="hero">
@@ -156,7 +170,10 @@ function Hero() {
         <h1>{l.title}</h1>
         <div className={'tagline ' + (title.length > 32 ? 'long' : '')}>
           <JP text={title} kana={false} />
-          <Play key={l.number} {...(l.number === 1 ? { id: 'intro' } : { t: l.turns[0] })} />
+          <Play
+            key={l.number}
+            {...(l.number === 1 ? { id: 'intro' } : { t: l.turns[0], part: question ? 'q' : 'a' })}
+          />
         </div>
         <div className="meta">
           <span>
@@ -174,7 +191,9 @@ function Hero() {
         </div>
         <button
           className="primary heroBtn"
-          onClick={() => start(resume ? p.record : startRound('lesson', l.turns, l.number))}
+          onClick={() =>
+            preview ? go(caseLink(l)) : start(resume ? p.record : startRound('lesson', l.turns, l.number))
+          }
         >
           <Triangle size={18} fill="currentColor" strokeWidth={2.7} />
           {action}
@@ -271,6 +290,8 @@ export function LearningCard() {
 }
 function Quick() {
   const { p, today, start } = useStudy()
+  const due = turns.filter((t) => dueSkills(p, t, today).length)
+  const pending = p.record && ['reply', 'order', 'ending'].includes(p.record.kind)
   return (
     <section>
       <h2>
@@ -296,6 +317,16 @@ function Quick() {
           )
         })}
       </div>
+      {pending && (
+        <button className="link" onClick={() => start(p.record)}>
+          続きから · {skillNames[p.record.kind]} <ChevronRight size={17} />
+        </button>
+      )}
+      {due.length > 0 && (
+        <a className="link" href="#library/due">
+          要復習 · {due.length} 会話 <ChevronRight size={17} />
+        </a>
+      )}
     </section>
   )
 }
@@ -324,7 +355,13 @@ export function TopicCard({ topic }) {
 function Sentence() {
   const { today, p, start } = useStudy()
   const l = recommended(p, today)
-  const t = l.turns[1]
+  // Don't give away today's challenge in the independent daily phrase.
+  const pool = lessons.filter(
+    (item) =>
+      item.level === l.level && item.topic !== 'travel' && item !== l && item.number !== p.record?.lesson,
+  )
+  const alternate = pool[Math.floor(Date.parse(today) / 86400000) % pool.length]
+  const t = (l.arc || (p.record?.hard && p.record.lesson === l.number) ? alternate : l).turns[1]
   return (
     <section className="panel sentence">
       <div className="row">

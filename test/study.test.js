@@ -2,6 +2,7 @@ import test from 'node:test'
 import assert from 'node:assert/strict'
 import { existsSync } from 'node:fs'
 import { lessons, turns, mainPath, electives } from '../src/course.js'
+import { advance, caseAction } from '../src/field.js'
 import {
   addDays,
   week,
@@ -211,4 +212,128 @@ test('two-speaker mediation drills preserve lesson progress and cap daily reward
   assert.equal(completeProposal(a, today, 1), a)
   assert.equal(completeProposal(a, today, 50).xp, 20)
   assert.equal(completeProposal(a, addDays(today, 1), 49).xp, 20)
+})
+
+import * as study from '../src/study.js'
+
+const fixed = '2026-12-20'
+const turn = lessons[54].turns[0]
+function drill(p, mode, ok, date = fixed, t = turn) {
+  const round = startRound(mode, [t])
+  return finish(p, { ...round, at: 1, answers: [ok] }, date)
+}
+
+test('55-0: flipping a card cannot clear a missed listening or speaking task', () => {
+  const r = startRound('lesson', lessons[54].turns, 55)
+  const before = finish(emptyProfile(), { ...r, answers: r.steps.map((_, i) => i !== 0 && i !== 2) }, fixed)
+  const saved = structuredClone(before)
+  const flashed = drill(before, 'flash', true)
+  const due = { rank: 0, due: fixed }
+  const tomorrow = { rank: 1, due: '2026-12-21' }
+  assert.deepEqual(flashed.memory[turn.id], due)
+  assert.deepEqual(flashed.skillMemory[turn.id], {
+    ...before.skillMemory[turn.id],
+    listen: due,
+    speak: due,
+    reply: tomorrow,
+    flash: tomorrow,
+  })
+  assert.deepEqual(before, saved)
+  assert.equal(reviewDeck(flashed, fixed, 'listen')[0], turn)
+  assert.deepEqual(study.dueSkills(flashed, turn, fixed), ['listen', 'speak'])
+  const heard = drill(flashed, 'listen', true)
+  assert.deepEqual(heard.skillMemory[turn.id], { ...flashed.skillMemory[turn.id], listen: tomorrow })
+  assert.deepEqual(study.dueSkills(heard, turn, fixed), ['speak'])
+  const spoken = drill(heard, 'speak', true)
+  assert.deepEqual(study.dueSkills(spoken, turn, fixed), [])
+  assert.deepEqual(spoken.memory[turn.id], tomorrow)
+  assert.deepEqual(spoken.files, before.files)
+  assert.equal(spoken.xp, before.xp + 30)
+})
+
+test('only the attempted skill changes, including the independently scored puzzle and ending', () => {
+  const failed = drill(drill(emptyProfile(), 'listen', false), 'reply', false)
+  const spoken = drill(failed, 'speak', true)
+  const solved = drill(spoken, 'order', true)
+  assert.deepEqual(study.dueSkills(solved, turn, fixed), ['listen', 'reply'])
+  assert.equal(solved.skillMemory[turn.id].order.rank, 1)
+  assert.deepEqual(solved.skillMemory[turn.id].listen, { rank: 0, due: fixed })
+  assert.equal(solved.skillMemory[turn.id].flash, undefined)
+  const grammar = turns.find((t) => endings[t.id])
+  const mixed = drill(drill(solved, 'ending', false, fixed, grammar), 'listen', true, fixed, grammar)
+  assert.deepEqual(study.dueSkills(mixed, grammar, fixed), ['ending'])
+  const order = startRound('order', [turn])
+  assert.equal(order.steps[0].order.length, turn.chunks.length)
+  const missed = finish(solved, { ...order, answers: [false] }, fixed)
+  assert.deepEqual(study.dueSkills(missed, turn, fixed), ['listen', 'reply', 'order'])
+  assert.deepEqual(missed.files, {})
+  assert.deepEqual(missed.done, [])
+})
+
+test('each skill keeps its own 1/3/7/14-day schedule, with no early postponement or double-counted badge', () => {
+  let p = emptyProfile(),
+    date = fixed
+  for (const [index, gap] of [1, 3, 7, 14, 14].entries()) {
+    for (const mode of ['listen', 'reply', 'speak', 'flash', 'order']) {
+      p = drill(p, mode, true, date)
+      const expected = { rank: Math.min(index + 1, 4), due: addDays(date, gap) }
+      assert.deepEqual(p.skillMemory[turn.id][mode], expected)
+      assert.deepEqual(drill(p, mode, true, date).skillMemory, p.skillMemory)
+      if (gap > 1) assert.deepEqual(drill(p, mode, true, addDays(date, 1)).skillMemory, p.skillMemory)
+    }
+    assert.equal(badges(p, date).find((b) => b[0] === 'flash')[3], index === 0 ? 0 : 1)
+    date = addDays(date, gap)
+  }
+  const reset = drill(p, 'reply', false, date)
+  assert.deepEqual(reset.skillMemory[turn.id].reply, { rank: 0, due: date })
+  assert.deepEqual(reset.skillMemory[turn.id].listen, p.skillMemory[turn.id].listen)
+  assert.equal(reviewDeck(reset, date, 'reply')[0], turn)
+})
+
+test('legacy aggregate can schedule a review, but is not proof of mastery of an untested skill', () => {
+  const old = { ...emptyProfile(), memory: { [turn.id]: { rank: 3, due: fixed } } }
+  delete old.skillMemory
+  const next = drill(old, 'flash', true)
+  assert.equal(next.skillMemory[turn.id].flash.rank, 1)
+  assert.ok(!next.skillMemory[turn.id].listen?.rank)
+  assert.ok(study.dueSkills(next, turn, fixed).includes('listen'))
+  assert.equal(badges(next, fixed).find((b) => b[0] === 'flash')[3], 1)
+  assert.deepEqual(old.memory[turn.id], { rank: 3, due: fixed })
+})
+
+test('a voluntary clue persists through a save and cannot become an unassisted correct answer', () => {
+  for (const mode of ['listen', 'speak', 'order']) {
+    const initial = startRound(mode, [turn])
+    const hinted = caseAction(initial, 'assist')
+    const completed = advance(structuredClone(hinted), true)
+    assert.deepEqual(completed.answers, [false], mode)
+    assert.deepEqual(finish(emptyProfile(), completed, fixed).skillMemory[turn.id], {
+      [mode]: { rank: 0, due: fixed },
+    })
+  }
+  const hard = startRound('lesson', lessons[54].turns, 55, true)
+  assert.equal(caseAction(hard, 'assist'), hard)
+})
+
+test('targeted mini sets put the due skill first without mixing in other skill priorities', () => {
+  const a = lessons[54].turns[0],
+    b = lessons[54].turns[1],
+    c = lessons[54].turns[2]
+  let p = drill(emptyProfile(), 'listen', false)
+  p = drill(p, 'speak', false, fixed, b)
+  p = drill(p, 'flash', false, fixed, c)
+  for (const [mode, t] of [
+    ['listen', a],
+    ['speak', b],
+    ['flash', c],
+  ]) {
+    assert.equal(reviewDeck(p, fixed, mode)[0], t)
+    assert.deepEqual(study.dueSkills(p, t, fixed), [mode])
+  }
+  const grammar = turns.find((t) => endings[t.id])
+  const g = drill(p, 'ending', false, fixed, grammar)
+  assert.ok(reviewDeck(g, fixed, 'grammar').slice(3).includes(grammar))
+  const both = startRound('listen', [a, a])
+  const missed = finish(emptyProfile(), { ...both, answers: [false, true] }, fixed)
+  assert.deepEqual(missed.skillMemory[a.id].listen, { rank: 0, due: fixed })
 })

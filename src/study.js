@@ -6,6 +6,14 @@ export const drills = [
   { id: 'speak', icon: 'talk', title: '話す練習', desc: '声で答える' },
   { id: 'flash', icon: 'flash', title: '復習カード', desc: '会話を復習' },
 ]
+export const skillNames = {
+  listen: '聞き取り',
+  reply: '返事を選ぶ',
+  speak: '話す練習',
+  order: '言葉を並べる',
+  ending: '動詞の聞き分け',
+  flash: '復習カード',
+}
 export const goal = 30
 export const dailyTargets = [10, 30, 50]
 export const studyTopics = {
@@ -61,6 +69,19 @@ export function emptyProfile() {
     record: null,
   }
 }
+// A legacy date is a reminder, not evidence of success in any one skill.
+// Materialize these reminders only when this conversation is next practised.
+function schedules(p, id) {
+  if (p.skillMemory?.[id]) return p.skillMemory[id]
+  const legacy = p.memory[id]
+  if (!legacy) return {}
+  const reminder = { rank: 0, due: legacy.due }
+  return { listen: reminder, reply: reminder, speak: reminder }
+}
+export function dueSkills(p, t, today) {
+  const cards = schedules(p, t.id)
+  return Object.keys(skillNames).filter((mode) => cards[mode]?.due <= today)
+}
 export function recommended(p, today) {
   const course = mainPath.filter((l) => stages.indexOf(l.level) >= stages.indexOf(p.level))
   const open = course.find((l) => !p.done.includes(l.number))
@@ -72,38 +93,50 @@ export function recommended(p, today) {
       open
     )
   }
-  const due = course.flatMap((l) => l.turns).find((t) => p.memory[t.id]?.due <= today)
+  const due = course.flatMap((l) => l.turns).find((t) => dueSkills(p, t, today).length)
   return due ? lessons[due.number - 1] : course[Math.floor(Date.parse(today) / 86400000) % course.length]
 }
 export function reviewDeck(p, today, kind) {
   const next = recommended(p, today)
-  const byPriority = (t) => {
-    const card = p.memory[t.id]
+  const byPriority = (t, mode) => {
+    const card = schedules(p, t.id)[mode]
     if (card?.due <= today) return card.rank === 0 ? 0 : 1
     if (card) return 5
     if (t.number === next.number) return 2
     if (t.level === next.level) return 3
     return 4
   }
-  const pool = turns.filter((t) =>
-    kind === 'grammar'
-      ? endings[t.id]
-      : t.topic !== 'travel' && (t.level === next.level || (p.level !== 'N1' && p.memory[t.id])),
-  )
-  const ordered = pool
-    .map((t) => ({ t, score: byPriority(t) + Math.random() }))
-    .sort((a, b) => a.score - b.score)
+  const ranked = (pool, mode) =>
+    pool
+      .map((t) => ({ t, score: byPriority(t, mode) + Math.random() }))
+      .sort((a, b) => a.score - b.score)
+      .map((x) => x.t)
   if (kind === 'grammar') {
-    const pairs = groups.slice(0, 3).map((focus) => ordered.filter((x) => x.t.focus === focus).slice(0, 2))
-    return [0, 1].flatMap((i) =>
-      pairs
-        .map((pair) => ({ t: pair[i].t, sort: Math.random() }))
-        .sort((a, b) => a.sort - b.sort)
-        .map((x) => x.t),
-    )
+    // Keep three voices and six different turns, with due endings in the ending half.
+    const pairs = groups.slice(0, 3).map((focus) => {
+      const pool = turns.filter((t) => endings[t.id] && t.focus === focus)
+      const listen = ranked(pool, 'listen')
+      const ending = ranked(pool, 'ending')
+      if (listen[0] !== ending[0]) return [listen[0], ending[0]]
+      return byPriority(listen[0], 'listen') <= byPriority(ending[0], 'ending')
+        ? [listen[0], ending[1]]
+        : [listen[1], ending[0]]
+    })
+    return [0, 1].flatMap((i) => shuffle(pairs.length).map((j) => pairs[j][i]))
   }
-  if (kind === 'speak') return lessons[ordered[0].t.number - 1].turns
-  return ordered.slice(0, kind === 'listen' ? 3 : 5).map((x) => x.t)
+  const pool = turns.filter(
+    (t) =>
+      t.topic !== 'travel' &&
+      (t.level === next.level || (p.level !== 'N1' && (p.memory[t.id] || p.skillMemory?.[t.id]))) &&
+      (kind !== 'order' || t.chunks) &&
+      (kind !== 'ending' || endings[t.id]),
+  )
+  const ordered = ranked(pool, kind)
+  if (kind === 'speak') {
+    const group = lessons[ordered[0].number - 1].turns
+    return [...group].sort((a, b) => byPriority(a, kind) - byPriority(b, kind))
+  }
+  return ordered.slice(0, kind === 'listen' ? 3 : 5)
 }
 export const meetings = lessons.filter((l) => l.meeting)
 export function dailyCase(today) {
@@ -145,7 +178,7 @@ export function startRound(kind, deck, lesson = null, challenge = false) {
   const steps = deck.flatMap((t, index) =>
     modes.map((m) => {
       const mode = kind === 'grammar' ? (index < 3 ? 'listen' : 'ending') : m
-      const order = shuffle(3)
+      const order = mode === 'order' ? shuffle(t.chunks.length, true) : shuffle(3)
       return { id: t.id, mode, order }
     }),
   )
@@ -164,7 +197,8 @@ export function meetingReward(p, r, today) {
   return { stars, starXP, daily, gold, bonus, stamp: best < 2 && stars >= 2 }
 }
 function recall(old, correct, today) {
-  const rank = !correct ? 0 : Math.min(4, (old?.rank || 0) + (old?.due > today ? 0 : 1))
+  if (correct && old?.rank && old.due > today) return { rank: old.rank, due: old.due }
+  const rank = correct ? Math.min(4, (old?.rank || 0) + 1) : 0
   return { rank, due: addDays(today, [0, 1, 3, 7, 14][rank]) }
 }
 
@@ -174,12 +208,29 @@ export function finish(p, r, today) {
   const xp = (r.kind === 'lesson' ? 30 : 10) + (reward?.bonus || field?.bonus || 0)
   const done = r.lesson ? [...new Set([...p.done, r.lesson])] : p.done
   const memory = { ...p.memory }
+  const skillMemory = { ...p.skillMemory }
   const readings = { ...p.readings }
   const usage = { ...p.usage }
-  const ids = new Set(r.steps.filter((s) => !written(s.mode)).map((s) => s.id))
-  for (const id of ids) {
-    const correct = r.steps.every((s, i) => written(s.mode) || s.id !== id || r.answers[i])
-    memory[id] = recall(memory[id], correct, today)
+  const attempts = new Map()
+  r.steps.forEach(({ id, mode }, i) => {
+    if (written(mode)) return
+    if (!attempts.has(id)) attempts.set(id, {})
+    const results = attempts.get(id)
+    results[mode] = results[mode] !== false && !!r.answers[i]
+  })
+  for (const [id, results] of attempts) {
+    const cards = { ...schedules(p, id) }
+    for (const [mode, correct] of Object.entries(results)) {
+      cards[mode] = recall(cards[mode], correct, today)
+    }
+    skillMemory[id] = cards
+    // Existing consumers still see one summary under the original turn ID.
+    const earliest = Object.values(cards).reduce((a, b) =>
+      a.due < b.due || (a.due === b.due && a.rank < b.rank) ? a : b,
+    )
+    const old = p.memory[id]
+    const earned = old?.solved || (!p.skillMemory?.[id] && old?.rank >= 2)
+    memory[id] = { ...earliest, ...(earned && { solved: true }) }
   }
   r.steps.forEach((step, i) => {
     if (!written(step.mode)) return
@@ -197,6 +248,7 @@ export function finish(p, r, today) {
       gold: reward.gold ? [...(p.gold || []), r.lesson] : p.gold || [],
     }),
     memory,
+    ...(attempts.size && { skillMemory }),
     readings,
     usage,
     done,
@@ -220,7 +272,12 @@ export function badges(p, today) {
       'flash',
       '記憶の達人',
       '10の会話で別の日に2回正解する',
-      Object.values(p.memory).filter((m) => m.rank >= 2).length,
+      turns.filter(
+        (t) =>
+          p.memory[t.id]?.solved ||
+          p.memory[t.id]?.rank >= 2 ||
+          Object.values(p.skillMemory?.[t.id] || {}).some((s) => s.rank >= 2),
+      ).length,
       10,
     ],
     [

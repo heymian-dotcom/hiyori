@@ -1072,6 +1072,35 @@ input[type='checkbox'] {
 .pair details p {
   margin-top: 8px;
 }
+.skillReview {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  margin: 12px 0;
+  text-align: left;
+}
+.skillReview > b {
+  width: 100%;
+  font-size: 14px;
+  color: #835936;
+}
+.skillReview .secondary {
+  min-height: 44px;
+  padding: 8px 12px;
+  font-size: 15px;
+  gap: 6px;
+}
+.pair > details > summary {
+  min-height: 44px;
+  border-top: 1px dashed var(--line);
+}
+.pair > details > summary::before {
+  content: '＋';
+}
+.pair > details[open] > summary::before {
+  content: '−';
+}
 .empty {
   text-align: center;
   padding: 45px 16px;

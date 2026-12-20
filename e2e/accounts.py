@@ -265,3 +265,90 @@ def mock_accounts(browser, label):
         expect(btn(p, "50 XP")).to_have_attribute("aria-pressed", "true")
         exit_profile(p)
         assert not p.evaluate("localStorage.length+sessionStorage.length")
+
+
+def interrupted_story(browser, label):
+    """A failed write remains recoverable under its own login, without touching newer cloud work."""
+    from story_regression import course, plain
+
+    secret = secrets.token_urlsafe(16)
+    t = course()[55]["turns"][0]
+    endpoint = API + "v1/progress"
+    with page_for(browser, width=360) as p, page_for(browser) as another:
+        go(p, "play")
+        btn(p, "招待コードで新規登録").click()
+        p.locator(".demoIssue").click()
+        p.wait_for_function("document.querySelector('[name=invite]').value.length===24")
+        create(p, "Recovery01", secret, invite=p.locator("[name=invite]").input_value())
+        register(p)
+        go(p, "cases/port/55")
+        btn(p, "実戦").click()
+        p.locator(".launchButton").click()
+        p.locator(".fieldChoices button").filter(has_text=t["choices"][0]).click()
+        btn(p, "話してみるへ").click()
+        p.locator(".sayIt").wait_for()
+        # Flush the successful speaking checkpoint before simulating an outage.
+        btn(p, "保存して戻る").click()
+        exit_profile(p)
+        sign_in(p, "Recovery01", secret)
+        go(p, "cases/port/55")
+        btn(p, "続きから").click()
+        p.locator(".sayIt").wait_for()
+        p.wait_for_function("localStorage.length===0")
+        p.route(endpoint, lambda route: route.abort() if route.request.method == "PUT" else route.continue_())
+        btn(p, "要復習").click()
+        expect(p.locator(".syncNotice")).to_contain_text("接続できません")
+        p.evaluate("window.firstCopy=JSON.stringify(localStorage)")
+        p.locator(".fieldChoices button").filter(has_text=t["alternatives"][0]).click()
+        p.wait_for_function("JSON.stringify(localStorage)!==window.firstCopy")
+        choices = p.locator(".fieldChoices [lang=ja]").all_text_contents()
+        stored = p.evaluate("JSON.stringify([localStorage,sessionStorage])")
+        assert all(s not in stored for s in [secret, "Recovery01", "55-0", "answers", "Bearer ", "token"])
+        p.unroute(endpoint)
+        p.on("dialog", lambda d: d.accept())
+        p.reload()
+        # The loopback demo opens guest mode on a deep link. Use the normal login entry.
+        go(p, "play")
+        sign_in(p, "Recovery01", secret)
+        expect(p.locator(".cloudRecovery")).to_contain_text("3 / 10")
+        fits(p)
+        with p.expect_response(lambda r: r.url == endpoint and r.request.method == "PUT") as resp:
+            btn(p, "この端末の続きから").click()
+        assert resp.value.status == 200
+        saved = resp.value.request.post_data_json["progress"]["record"]
+        assert saved["at"] == 2 and saved["answers"] == [True, False]
+        assert saved["misses"] == [1] and saved["selected"] == 1
+        p.locator(".profile").wait_for()
+        go(p, "practice")
+        expect(p.locator(".npcAnswer")).to_contain_text(plain(t["feedback"][0]))
+        assert choices == p.locator(".fieldChoices [lang=ja]").all_text_contents()
+        assert not p.evaluate("localStorage.length+sessionStorage.length")
+        # A second offline action followed by a newer remote edit cannot be blindly replayed.
+        p.route(endpoint, lambda route: route.abort() if route.request.method == "PUT" else route.continue_())
+        btn(p, "言い直す").click()
+        expect(p.locator(".syncNotice")).to_contain_text("接続できません")
+        p.unroute(endpoint)
+        go(another, "play")
+        sign_in(another, "Recovery01", secret)
+        another.locator(".profile").click()
+        btn(another, "50 XP").click()
+        exit_profile(another)
+        p.reload()
+        go(p, "play")
+        sign_in(p, "Recovery01", secret)
+        expect(p.locator(".cloudRecovery")).to_contain_text("クラウドの記録が更新されています")
+        assert not btn(p, "この端末の続きから").count()
+        with p.expect_download() as download:
+            btn(p, "暗号化した控えを保存").click()
+        raw = download.value.path().read_bytes()
+        assert b"55-0" not in raw and secret.encode() not in raw
+        btn(p, "クラウドの記録で続ける").click()
+        p.locator(".profile").wait_for()
+        go(p, "practice")
+        expect(p.locator(".npcAnswer")).to_contain_text(plain(t["feedback"][0]))
+        btn(p, "保存して戻る").click()
+        p.locator(".profile").click()
+        expect(btn(p, "50 XP")).to_have_attribute("aria-pressed", "true")
+        exit_profile(p)
+        assert p.evaluate("localStorage.length") == 1
+    print(label, "offline save, login, restore, conflict and encrypted download OK", flush=True)

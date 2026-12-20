@@ -36,9 +36,15 @@ Choice = Annotated[int, Field(ge=0, le=12)]
 Stars = Annotated[int, Field(ge=0, le=3)]
 
 
-class Memory(Strict):
+Skill = Literal["listen", "reply", "speak", "flash", "order", "ending"]
+
+
+class SkillMemory(Strict):
     rank: int = Field(ge=0, le=4)
     due: Day
+
+
+class Memory(SkillMemory):
     solved: bool = False
 
 
@@ -67,7 +73,9 @@ class Step(Strict):
 
 
 class Round(Strict):
-    kind: Literal["lesson", "listen", "speak", "flash", "grammar", "read", "usage"]
+    kind: Literal[
+        "lesson", "listen", "speak", "flash", "grammar", "read", "usage", "reply", "order", "ending"
+    ]
     lesson: Lesson | None
     hard: bool = False
     classroom: bool = False
@@ -108,6 +116,9 @@ class Progress(Strict):
     done: list[Lesson] = Field(max_length=MAP["lessons"])
     saved: list[Turn] = Field(max_length=len(TURNS))
     memory: dict[Turn, Memory]
+    skillMemory: dict[Turn, Annotated[dict[Skill, SkillMemory], Field(min_length=1)]] = Field(
+        default_factory=dict, max_length=len(TURNS)
+    )
     rewards: list[Day] = Field(max_length=5000)
     rounds: Count
     files: dict[LessonKey, Episode] = Field(default_factory=dict)
@@ -130,6 +141,9 @@ class Progress(Strict):
 
     @model_validator(mode="after")
     def check_preferences(self) -> Self:
+        for turn, cards in self.skillMemory.items():
+            if any(mode in cards and not TURNS[turn].get(mode) for mode in ("order", "ending")):
+                raise ValueError("Unavailable exercise for turn")
         if self.speed not in (0.9, 1, 1.15) or self.dailyTarget not in (10, 30, 50):
             raise ValueError("Unsupported study preferences")
         for values in (self.done, self.saved, self.gold, self.rewards):

@@ -1,4 +1,4 @@
-import { emptyProfile, studyTopics, dailyTargets } from './study.js'
+import { emptyProfile, studyTopics, dailyTargets, skillNames } from './study.js'
 import { stages, lessons, turns } from './course.js'
 import { calls } from './calls.js'
 import { endings } from './senpai.js'
@@ -39,6 +39,9 @@ function checkRound(r) {
     flash: ['flash'],
     speak: ['speak'],
     listen: ['listen'],
+    reply: ['reply'],
+    order: ['order'],
+    ending: ['ending'],
   }
   check(
     only(r, [
@@ -99,6 +102,7 @@ export function profileData(source) {
   for (const key of [
     ...Object.keys(p),
     'proposals',
+    'skillMemory',
     'speed',
     'studyTopic',
     'dailyTarget',
@@ -151,6 +155,21 @@ export function profileData(source) {
         date(v.due),
     )
   }
+  if (Object.hasOwn(p, 'skillMemory')) {
+    map(p.skillMemory, (id, cards) => {
+      if (!ids.has(id) || !isObject(cards) || !Object.keys(cards).length) return false
+      return Object.entries(cards).every(
+        ([mode, card]) =>
+          Object.hasOwn(skillNames, mode) &&
+          (mode !== 'order' || ids.get(id).chunks) &&
+          (mode !== 'ending' || endings[id]) &&
+          only(card, ['rank', 'due']) &&
+          integer(card.rank) &&
+          card.rank <= 4 &&
+          date(card.due),
+      )
+    })
+  }
   if (p.record !== null) checkRound(p.record)
   check(p.avatar === undefined || avatars.includes(p.avatar))
   check(p.speaker === undefined || speakers.includes(p.speaker))
@@ -194,17 +213,22 @@ export function legacySnapshot(name, storage = localStorage) {
 
 // Serialize changes to each account. Never advance a revision on a failed
 // request. A retry sends the unconfirmed snapshot first, then newer edits.
-export function saveQueue(writer, changed) {
+export function saveQueue(writer, changed, recovery) {
   let pending = null,
     next = null,
     running = null,
     failure = null,
     closed = false
+  let checkpoint
+  const keep = (profile) => {
+    if (recovery) checkpoint = recovery.save(profile).catch(() => {})
+  }
   async function drain() {
     while (!closed && (pending || next)) {
       if (!pending) {
         pending = next
         next = null
+        keep(pending)
       }
       await writer(pending)
       pending = null
@@ -214,31 +238,43 @@ export function saveQueue(writer, changed) {
     if (closed || failure || running || (!pending && !next)) return
     changed('saving')
     running = drain()
-      .catch((err) => {
+      .catch(async (err) => {
         failure = err?.message || 'network'
+        await checkpoint
       })
       .finally(() => {
         running = null
         if (closed) return
         if (failure) changed(failure)
         else if (pending || next) start()
-        else changed('saved')
+        else {
+          recovery?.clear()
+          changed('saved')
+        }
       })
   }
   return {
     put(profile) {
       if (closed) return
       next = profile
+      if (running || failure) keep(profile)
       start()
     },
     async flush(retry = false) {
       if (retry) failure = null
       start()
       while (running) await running
-      if (failure) throw Error(failure)
+      if (failure) {
+        await checkpoint
+        throw Error(failure)
+      }
     },
     dirty() {
       return !!(pending || next || running)
+    },
+    discard() {
+      recovery?.clear()
+      this.close()
     },
     close() {
       closed = true

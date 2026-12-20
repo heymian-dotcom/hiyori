@@ -1,6 +1,7 @@
 // Produce real saved games from the course engine for both JS and Python validators.
 import { calls, completeCall } from '../src/calls.js'
 import { lessons, stages, turns } from '../src/course.js'
+import { endings } from '../src/senpai.js'
 import { advance, caseAction, readingDeck, usageDeck } from '../src/field.js'
 import {
   claim,
@@ -48,6 +49,14 @@ export function* gameStates() {
     yield { ...p, callProgress: { [key]: [true, false] } }
   }
   p = claim({ ...p, saved: turns.map((t) => t.id) }, today)
+  for (const kind of ['listen', 'reply', 'speak', 'order', 'ending', 'flash']) {
+    const t = kind === 'ending' ? turns.find((item) => endings[item.id]) : lessons[54].turns[0]
+    const round = startRound(kind, [t])
+    yield { ...p, record: round }
+    if (kind === 'reply') yield { ...p, record: caseAction(round, 'choose', 2) }
+    if (kind === 'order') yield { ...p, record: caseAction(round, 'add', 1) }
+    yield finish(p, advance(round, false), today)
+  }
   for (const level of stages) {
     const base = { ...p, level }
     const drills = ['grammar', 'listen', 'flash', 'speak'].map((k) =>

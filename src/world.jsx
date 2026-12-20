@@ -1,4 +1,5 @@
 import React, { useState } from 'react'
+import { createPortal } from 'react-dom'
 import {
   ArrowRight,
   BookOpen,
@@ -23,8 +24,8 @@ import {
   Zap,
 } from 'lucide-react'
 import { ContactList, CallLink } from './phone'
-import { Art, Help, JP, Play, Star, useStudy, stopSound } from './ui'
-import { company, people } from './cases'
+import { Art, Help, JP, Play, Star, Modal, useStudy, stopSound } from './ui'
+import { company, firstScenes, people } from './cases'
 import { ReadingShortcut } from './reading'
 import { ShareLink } from './welcome'
 import {
@@ -42,7 +43,7 @@ import {
   routeNext,
   track,
 } from './field'
-import { pad, startRound } from './study'
+import { dueSkills, pad, startRound } from './study'
 
 const routes = [
   ['port', '物流', Truck],
@@ -189,7 +190,7 @@ function RouteTabs({ id }) {
   )
 }
 
-export function CaseWord({ t }) {
+export function CaseWord({ t, preview = false }) {
   const [term, explanation, cantonese] = t.word
   return (
     <div className="caseWord">
@@ -198,7 +199,7 @@ export function CaseWord({ t }) {
           <JP text={term} />
         </b>
         <div className="fieldAudio">
-          <Play t={t} part="v" label="発音" />
+          <Play t={t} part="v" normal={preview} label="発音" />
           <Play t={t} part="v" slow label="0.75×" />
         </div>
       </div>
@@ -246,10 +247,51 @@ export function DocumentCard({ l, brief = true }) {
 
 function Launch({ l, hard, setHard, active, explicit }) {
   const { start, p } = useStudy()
-  const resume = active?.number === l.number && p.record.hard === hard
+  const [preview, setPreview] = useState(false)
+  const resume = active === l && !!p.record.hard === hard
   const done = p.done.includes(l.number)
+  const showWords = l.level === 'N4' && !done && active !== l
+  function close() {
+    stopSound()
+    setPreview(false)
+  }
+  function begin() {
+    close()
+    start(resume ? p.record : startRound('lesson', l.turns, l.number, hard))
+  }
   return (
     <div className="launch">
+      {showWords && (
+        <button
+          className="secondary previewWords"
+          onClick={() => {
+            stopSound()
+            setPreview(true)
+          }}
+        >
+          <BookOpen size={18} />
+          先にことばを見る
+          <span aria-hidden="true">30〜60秒</span>
+        </button>
+      )}
+      {preview &&
+        createPortal(
+          <Modal title="この話のことば" close={close}>
+            <div className={'wordPreview world-' + l.arc}>
+              <p>目安は30〜60秒。聞いて、まねしてみましょう。</p>
+              <div className="previewList">
+                {l.turns.map((t) => (
+                  <CaseWord key={t.id} t={t} preview />
+                ))}
+              </div>
+              <button className="primary" onClick={begin}>
+                <Triangle size={16} fill="currentColor" />
+                すぐ始める
+              </button>
+            </div>
+          </Modal>,
+          document.body,
+        )}
       <div className="caseSwitch" role="group" aria-label="プレイモード">
         <button aria-pressed={!hard} onClick={() => setHard(false)}>
           <BookOpen size={17} />
@@ -260,23 +302,22 @@ function Launch({ l, hard, setHard, active, explicit }) {
           実戦
         </button>
       </div>
-      <button
-        className="primary launchButton"
-        onClick={() => start(resume ? p.record : startRound('lesson', l.turns, l.number, hard))}
-      >
+      <button className="primary launchButton" onClick={begin}>
         <Triangle size={16} fill="currentColor" />
         {resume
           ? '続きから'
-          : explicit
-            ? done
-              ? 'もう一度挑戦'
-              : '会話を始める'
-            : '第' + caseNumber(l) + '話を' + (done ? 'もう一度' : '始める')}
+          : showWords
+            ? 'すぐ始める'
+            : explicit
+              ? done
+                ? 'もう一度挑戦'
+                : '会話を始める'
+              : '第' + caseNumber(l) + '話を' + (done ? 'もう一度' : '始める')}
       </button>
       <small>
         {hard
-          ? '字幕なしで聞き、選択肢を見る前に話します。'
-          : '字幕を開けます。返事を選んでから声に出します。'}
+          ? '字幕なしで聞き、先に話します。お手本は返事を選んだ後に出ます。'
+          : '返事を選んでから声に出します。字幕を見た聞き取りは復習に残ります。'}
       </small>
     </div>
   )
@@ -285,6 +326,7 @@ function Launch({ l, hard, setHard, active, explicit }) {
 function ArcCard({ id, l, explicit, active, hard, setHard }) {
   const { p } = useStudy()
   const a = arcs[id]
+  const simple = firstScenes[l.number] && !p.done.includes(l.number) && active !== l
   const actors = explicit ? [...new Set(l.turns.map((t) => t.speaker))] : a.actors
   return (
     <section className="arcCard">
@@ -295,7 +337,20 @@ function ArcCard({ id, l, explicit, active, hard, setHard }) {
           {explicit ? a.badge + ' · 第' + caseNumber(l) + '話' : 'APAC地域統括 ・ ' + a.tag}
         </span>
         <h2>{explicit ? l.title : a.name}</h2>
-        <p>{explicit ? l.scene : a.intro}</p>
+        {simple ? (
+          <p>
+            <JP text="あなたは、グループの会社(かいしゃ)で仕事(しごと)の進(すす)め方(かた)を調(しら)べます。" />
+            <JP text={firstScenes[l.number]} />
+          </p>
+        ) : (
+          <p>{explicit ? l.scene : a.intro}</p>
+        )}
+        {simple && !explicit && (
+          <details className="caseBackground">
+            <summary>くわしい背景</summary>
+            <p>{a.intro}</p>
+          </details>
+        )}
         <Help text={explicit ? l.sceneZh : a.zh} />
         <div className="arcMeta">
           <span className={'level ' + l.level}>{l.level}</span>
@@ -496,7 +551,7 @@ function PeoplePage() {
 
 function Notebook() {
   const { p, today, start } = useStudy()
-  const due = allEpisodes.flatMap((l) => l.turns).filter((t) => p.memory[t.id]?.due <= today)
+  const due = allEpisodes.flatMap((l) => l.turns).filter((t) => dueSkills(p, t, today).length)
   return (
     <div className="notebook">
       <div className="row">
@@ -533,9 +588,14 @@ function Notebook() {
         </React.Fragment>
       ))}
       {due.length > 0 && (
-        <button className="primary" onClick={() => start(startRound('flash', due.slice(0, 5)))}>
-          復習する · {Math.min(due.length, 5)} 会話 <ArrowRight size={16} />
-        </button>
+        <>
+          <a className="primary" href="#library/due">
+            項目を選んで復習 · {due.length} 会話 <ArrowRight size={16} />
+          </a>
+          <button className="link" onClick={() => start(startRound('flash', due.slice(0, 5)))}>
+            カードで復習 · {Math.min(due.length, 5)} 会話 <ArrowRight size={16} />
+          </button>
+        </>
       )}
       <p>
         各話をクリアすると手帳に記録が残ります。星2つの目安は初回正解が7問中5問以上、N1では8問中6問以上。星3つは全問に一度で正解し、会話3回で「言えた」を選ぶと獲得できます。
@@ -629,7 +689,10 @@ export function World({ section, number }) {
                     </h2>
                     <small>練習中も開けます</small>
                   </div>
-                  <DocumentCard l={l} brief={false} />
+                  <DocumentCard
+                    l={l}
+                    brief={!!firstScenes[l.number] && !p.done.includes(l.number) && active !== l}
+                  />
                 </>
               )}
               <EpisodeList id={id} current={l} active={active} />

@@ -95,6 +95,7 @@ export function Play({
   withReactions = false,
   part = 'a',
   slow = false,
+  normal = false,
   id,
   src,
   label,
@@ -102,6 +103,7 @@ export function Play({
   className = '',
   disabled = false,
   onStart,
+  playOnMount = false,
 }) {
   const { user, notify, p } = useStudy()
   const [active, set] = useState(false)
@@ -120,12 +122,12 @@ export function Play({
     : [id || (t ? voiceKey(t, part) : null)]
   const key = keys[0]
   const setOff = useCallback(() => set(false), [])
-  useEffect(
-    () => () => {
+  useEffect(() => {
+    if (playOnMount) play()
+    return () => {
       if (player?.done === setOff) stopSound()
-    },
-    [key, src],
-  )
+    }
+  }, [key, src])
 
   const play = () => {
     stopSound()
@@ -134,7 +136,7 @@ export function Play({
     audio.onplaying = () => {
       if (player?.audio === audio) onStart?.()
     }
-    audio.defaultPlaybackRate = audio.playbackRate = src ? 1 : slow ? 0.75 : (p.speed ?? 1)
+    audio.defaultPlaybackRate = audio.playbackRate = src || normal ? 1 : slow ? 0.75 : (p.speed ?? 1)
     const finish = () => {
       if (player?.audio === audio) {
         set(false)

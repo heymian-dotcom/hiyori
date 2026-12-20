@@ -18,12 +18,23 @@ import { Art, Help, JP, Play, Save, Star, useStudy, stopSound } from './ui'
 import { Rating, Message } from './branch'
 import Recorder from './recorder'
 import { people as cast } from './cases'
-import { advance, caseReward, written } from './field'
+import { advance, caseAction, caseLink, caseReward, written } from './field'
+import { SkillReview } from './review'
 import { CasePlay, CaseResults } from './caseplay'
 import { ReadingResults } from './reading'
 import { endings } from './senpai'
 import { lessons, turns } from './course'
-import { drills, startRound, finish, meetingReward, badges, recommended, reviewDeck } from './study'
+import {
+  drills,
+  skillNames,
+  dueSkills,
+  startRound,
+  finish,
+  meetingReward,
+  badges,
+  recommended,
+  reviewDeck,
+} from './study'
 const types = {
   listen: ['聞き取り', Headphones],
   ending: ['動詞の聞き分け', Headphones],
@@ -32,7 +43,7 @@ const types = {
   flash: ['フレーズ復習', Layers],
 }
 
-function ListenBox({ t, reveal, ending, hard }) {
+function ListenBox({ t, reveal, ending, hard, assist }) {
   const [show, toggle] = useState(false)
   return (
     <div className="listenBox">
@@ -41,7 +52,13 @@ function ListenBox({ t, reveal, ending, hard }) {
         <Play part="q" t={t} label="0.75×" slow />
       </div>
       {!reveal && !ending && !hard && (
-        <button className="hint" onClick={() => toggle(!show)}>
+        <button
+          className="hint"
+          onClick={() => {
+            if (!show) assist()
+            toggle(!show)
+          }}
+        >
           {show ? <EyeOff /> : <Eye />}
           {show ? '原文を隠す' : '原文を見る'}
         </button>
@@ -100,7 +117,7 @@ function Answer({ t, note = true }) {
     </div>
   )
 }
-function Choices({ t, step, round, select, next }) {
+function Choices({ t, step, round, select, next, assist }) {
   const ending = step.mode === 'ending'
   const listening = step.mode === 'listen' || ending
   const opts = ending ? endings[t.id] : listening ? t.choices : [t.reply, ...t.alternatives]
@@ -113,7 +130,11 @@ function Choices({ t, step, round, select, next }) {
   }, [reveal])
   return (
     <>
-      {listening ? <ListenBox t={t} reveal={reveal} ending={ending} hard={round.hard} /> : <Partner t={t} />}
+      {listening ? (
+        <ListenBox t={t} reveal={reveal} ending={ending} hard={round.hard} assist={assist} />
+      ) : (
+        <Partner t={t} />
+      )}
       <h3>
         {ending
           ? '社長はどの形を使いましたか？'
@@ -167,7 +188,7 @@ function Choices({ t, step, round, select, next }) {
     </>
   )
 }
-function SpeakOrFlip({ t, flip, next, quick, hard }) {
+function SpeakOrFlip({ t, flip, next, quick, hard, assist }) {
   const [show, set] = useState(!flip && !quick && !hard)
   return (
     <>
@@ -176,7 +197,13 @@ function SpeakOrFlip({ t, flip, next, quick, hard }) {
       {!show && <p className="intent">{t.intent}</p>}
       {show && <Answer t={t} note={flip} />}
       {!hard && (
-        <button className={'hint ' + (!show ? 'reveal' : '')} onClick={() => set(!show)}>
+        <button
+          className={'hint ' + (!show ? 'reveal' : '')}
+          onClick={() => {
+            if (!show && quick && !flip) assist()
+            set(!show)
+          }}
+        >
           {show ? <EyeOff /> : flip ? <Repeat2 /> : <Eye />}
           {show ? 'お手本を隠す' : flip ? 'カードをめくる' : 'お手本を見る'}
         </button>
@@ -239,6 +266,10 @@ export function Practice({ onExit, onResult }) {
   const t = turns.find((t) => t.id === step.id)
   const l = lessons[t.number - 1]
   const [label, Icon] = types[step.mode] || []
+  function assist() {
+    if (!r.assist && (step.mode === 'listen' || r.kind === 'speak'))
+      update({ ...p, record: caseAction(r, 'assist') })
+  }
   function next(ok) {
     stopSound()
     const a = advance(r, ok)
@@ -256,7 +287,7 @@ export function Practice({ onExit, onResult }) {
     } else update({ ...p, record: a })
     window.scrollTo(0, 0)
   }
-  if (l.arc && (r.lesson || written(r.kind)))
+  if (l.arc && (r.lesson || written(r.kind) || r.kind === 'reply' || r.kind === 'order'))
     return <CasePlay l={l} t={t} step={step} next={next} onExit={onExit} />
   return (
     <main className="practice">
@@ -290,11 +321,13 @@ export function Practice({ onExit, onResult }) {
             {t.role} {t.speaker ? ' · ' + cast[t.speaker].label : r.kind !== 'grammar' && ' · ' + t.focus}
           </div>
         )}
+        {r.assist && <small>ヒントを見たので、この項目は今日の復習に残ります。</small>}
         {['listen', 'reply', 'ending'].includes(step.mode) ? (
           <Choices
             t={t}
             step={step}
             round={r}
+            assist={assist}
             select={(selected) => update({ ...p, record: { ...r, selected } })}
             next={next}
           />
@@ -303,6 +336,7 @@ export function Practice({ onExit, onResult }) {
             t={t}
             flip={step.mode === 'flash'}
             quick={r.kind !== 'lesson' || l.meeting}
+            assist={assist}
             hard={r.hard}
             next={next}
           />
@@ -322,6 +356,8 @@ export function Results({ result }) {
   if (written(r.kind)) return <ReadingResults result={result} />
   if (current?.arc) return <CaseResults l={current} result={result} />
   const misses = [...new Set(r.steps.filter((_, i) => !r.answers[i]).map((s) => s.id))]
+  const practiced = [...new Set(r.steps.map((s) => turns.find((t) => t.id === s.id)))]
+  const pending = practiced.filter((t) => dueSkills(p, t, today).length)
   const quiz = r.steps.flatMap((s, i) =>
     ['listen', 'reply', 'ending'].includes(s.mode) ? [r.answers[i]] : [],
   )
@@ -339,7 +375,9 @@ export function Results({ result }) {
         ),
       )
     else if (r.classroom && !next) go('courses/senpai')
+    else if (r.lesson && next.arc && next.level === 'N4' && !p.done.includes(next.number)) go(caseLink(next))
     else if (r.lesson) start({ ...startRound('lesson', next.turns, next.number), classroom: r.classroom })
+    else if (['reply', 'order', 'ending'].includes(r.kind)) start(startRound(r.kind, practiced))
     else start(startRound(r.kind, reviewDeck(p, today, r.kind)))
   }
   return (
@@ -352,7 +390,7 @@ export function Results({ result }) {
             ? lessons[r.lesson - 1].title
             : r.kind === 'grammar'
               ? '三兄弟の聞き分け'
-              : drills.find((d) => d.id === r.kind).title}{' '}
+              : drills.find((d) => d.id === r.kind)?.title || skillNames[r.kind]}{' '}
           · クリア
         </p>
         {r.lesson && <Play className="whole" sequence={lessons[r.lesson - 1].turns} label="通して聞く" />}
@@ -386,8 +424,16 @@ export function Results({ result }) {
         <p>
           {misses.length
             ? 'フレーズ帳に復習したい会話が ' + misses.length + ' 件あります。'
-            : 'また明日、復習しましょう！'}
+            : pending.length
+              ? 'この会話には、今日の復習が残っています。'
+              : 'また明日、復習しましょう！'}
         </p>
+        <SkillReview items={pending} />
+        {pending.length > 0 && (
+          <a className="link" href="#library/due">
+            要復習の一覧へ
+          </a>
+        )}
         {current?.holding && (
           <button className="primary" onClick={() => go('courses/holding')}>
             役員会議に戻る

@@ -230,3 +230,29 @@ def test_operator_invitation_lifecycle(service, tmp_path, capsys):
     revoke(service.ledger, private)
     assert not any(k.startswith("invitations/") for k in service.store.docs)
     assert not any(capsys.readouterr())
+
+
+async def test_skill_schedules_roundtrip_without_downgrade_by_legacy_client(stores):
+    api, members, _ = client(stores[0], Clock())
+    async with api as c:
+        authz = signin(await c.post("/v1/members/register", json=account(members, "Scheduler")))
+
+        async def put(revision, data):
+            return await c.put("/v1/progress", headers=authz, json={"revision": revision, "progress": data})
+
+        old = profile()
+        assert (await put(0, old)).json() == {"revision": 1}
+        due = {"rank": 0, "due": "2026-12-20"}
+        tomorrow = {"rank": 1, "due": "2026-12-21"}
+        skills = {"55-0": {"listen": due, "speak": due, "flash": tomorrow, "order": tomorrow}}
+        new = {**old, "skillMemory": skills, "memory": {**old["memory"], "55-0": due}}
+        assert (await put(1, new)).json() == {"revision": 2}
+        assert (await put(1, new)).json() == {"revision": 2}
+        # A legacy client knows the latest revision after login, but strips unfamiliar fields.
+        for lost in [old, {**old, "skillMemory": {}}, {**old, "skillMemory": {"55-0": {"flash": tomorrow}}}]:
+            result = await put(2, lost)
+            assert result.status_code == 409 and result.json()["code"] == "progress_changed"
+        assert (await c.get("/v1/progress", headers=authz)).json() == {"revision": 2, "progress": new}
+        updated = {**new, "skillMemory": {"55-0": {**skills["55-0"], "listen": tomorrow}}}
+        assert (await put(2, updated)).json() == {"revision": 3}
+        assert (await c.get("/v1/progress", headers=authz)).json()["progress"] == updated

@@ -6,11 +6,19 @@ import secrets
 from datetime import UTC, datetime, timedelta
 from uuid import UUID
 
-from accounts import device, exit_profile, legacy, mock_accounts, sign_in
+from accounts import (
+    device,
+    exit_profile,
+    interrupted_story,
+    legacy,
+    mock_accounts,
+    sign_in,
+)
 from group_invite import composer, invited
 from playwright.sync_api import Error, expect, sync_playwright
 from roundtrip import roundtrip
 from setup_guide import guide
+from story_regression import stories
 from support import (
     API,
     CATALOG,
@@ -572,6 +580,8 @@ def main():
                 with mock_server(name + "-users"):
                     mock_accounts(browser, name)
                     print(name, "independent accounts and concurrent saves OK", flush=True)
+                with mock_server(name + "-recovery"):
+                    interrupted_story(browser, name)
                 guide(browser)
                 print(name, "phone setup guide and clipboard fallback OK", flush=True)
                 composer(browser, name)
@@ -584,6 +594,7 @@ def main():
                 portable(browser)
                 intercepted_live(browser, name)
                 print(name, "intercepted HTTPS build OK", flush=True)
+                stories(browser, name)
                 roundtrip(browser)
                 roundtrip(browser, unlimited=True)
                 print(name, "React to FastAPI to intercepted Responses SDK OK", flush=True)

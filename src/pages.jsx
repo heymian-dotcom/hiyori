@@ -15,7 +15,8 @@ import { Help } from './ui'
 import { ClassroomLink, Classroom } from './classroom'
 import { topics, lessons, stages, turns, mainPath, electives } from './course'
 import { Art, JP, Play, Save, simple, useStudy, resolve, Star } from './ui'
-import { badges, startRound, pad } from './study'
+import { badges, dueSkills, startRound, pad } from './study'
+import { SkillReview } from './review'
 import { World, WorldLink, CaseSummary, CaseWord } from './world'
 import { caseLink } from './field'
 import { LearningCard } from './home'
@@ -137,11 +138,11 @@ export function Courses({ category, number }) {
 export function Library({ initialLevel }) {
   const { user, p, today, start } = useStudy()
   const [level, setLevel] = useState(stages.includes(initialLevel) ? initialLevel : '')
-  const [tab, setTab] = useState('all')
+  const [tab, setTab] = useState(initialLevel === 'DUE' ? 'due' : 'all')
   const [search, setSearch] = useState('')
   const [kana, toggle] = useState(true)
   const pool = level ? turns.filter((t) => t.level === level) : turns
-  const due = pool.filter((t) => p.memory[t.id]?.due <= today)
+  const due = pool.filter((t) => dueSkills(p, t, today).length)
   const saved = pool.filter((t) => p.saved.includes(t.id))
   const tabs = [
     ['all', '全部', pool],
@@ -220,7 +221,7 @@ export function Library({ initialLevel }) {
       </div>
       {tab === 'due' && (
         <p className="muted">
-          間違えた会話や苦手な会話がここに入ります。正解すると、1、3、7、14日後の順に復習します。
+          練習したい項目を選びましょう。聞き取り・返事・発話・カードなどは別々に、1、3、7、14日後に復習します。
         </p>
       )}
       {!list.length ? (
@@ -254,7 +255,7 @@ export function Library({ initialLevel }) {
       ) : (
         <div className="libraryList">
           {list.map((t) => (
-            <section key={t.id} className="panel pair">
+            <section key={t.id} className="panel pair" data-turn={t.id}>
               <div className="row">
                 <div className="caption">
                   <span className={'level ' + t.level}>{t.level}</span>
@@ -268,44 +269,63 @@ export function Library({ initialLevel }) {
                   {t.role} と練習 <ChevronRight size={14} />
                 </a>
               )}
-              <div className="speech">
-                <Play part="q" t={t} />
-                <div>
-                  <JP text={t.prompt} kana={kana} />
-                </div>
-              </div>
-              <div className="speech">
-                <Play t={t} />
-                <div>
-                  <JP text={t.reply} kana={kana} />
-                </div>
-              </div>
-              {t.arc && (
-                <div className="speech npcLine">
-                  <Play t={t} part="r" />
-                  <div>
-                    <JP text={t.reaction} kana={kana} />
-                  </div>
-                </div>
+              {tab === 'due' ? (
+                <>
+                  <SkillReview items={[t]} />
+                  <details>
+                    <summary>会話とお手本を確認する</summary>
+                    <Phrase t={t} kana={kana} />
+                  </details>
+                </>
+              ) : (
+                <Phrase t={t} kana={kana} />
               )}
-              <Help text={[t.meaning, t.zh, t.reactionZh, t.note]} />
-              <div className="row">
-                <details>
-                  <summary>
-                    <Lightbulb size={17} />
-                    ポイント
-                  </summary>
-                  <p>{t.tip}</p>
-                  {t.word && <CaseWord t={t} />}
-                </details>
-                <button className="link" onClick={() => start(startRound('speak', [t]))}>
-                  話す練習 <ChevronRight size={17} />
-                </button>
-              </div>
             </section>
           ))}
         </div>
       )}
+    </>
+  )
+}
+
+function Phrase({ t, kana }) {
+  const { start } = useStudy()
+  return (
+    <>
+      <div className="speech">
+        <Play part="q" t={t} />
+        <div>
+          <JP text={t.prompt} kana={kana} />
+        </div>
+      </div>
+      <div className="speech">
+        <Play t={t} />
+        <div>
+          <JP text={t.reply} kana={kana} />
+        </div>
+      </div>
+      {t.arc && (
+        <div className="speech npcLine">
+          <Play t={t} part="r" />
+          <div>
+            <JP text={t.reaction} kana={kana} />
+          </div>
+        </div>
+      )}
+      <Help text={[t.meaning, t.zh, t.reactionZh, t.note]} />
+      <div className="row">
+        <details>
+          <summary>
+            <Lightbulb size={17} />
+            ポイント
+          </summary>
+          <p>{t.tip}</p>
+          {t.word && <CaseWord t={t} />}
+        </details>
+        <button className="link" onClick={() => start(startRound('speak', [t]))}>
+          話す練習 <ChevronRight size={17} />
+        </button>
+      </div>
     </>
   )
 }

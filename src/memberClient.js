@@ -1,4 +1,5 @@
 import { cleanName, profileData } from './progress.js'
+import { openRecovery } from './privateSave.js'
 import { validBalance } from './coachClient.js'
 
 const errors = new Set([
@@ -92,11 +93,15 @@ export function memberClient(config) {
     }
     let revision = r.revision
     const token = r.token
+    const saved = profile(r)
+    // Private browsing can disable storage. In that case keep the normal queue and manual export.
+    const recovery = await openRecovery(name, password, config.origin, () => revision).catch(() => null)
     return {
       kind: 'cloud',
       name,
       ticket,
-      profile: profile(r),
+      profile: saved,
+      recovery,
       get revision() {
         return revision
       },

@@ -2922,3 +2922,71 @@ body:has(.backdrop) .toast {
 .caseWord .sound svg {
   width: 16px;
 }
+.caseBackground {
+  font-size: 14px;
+  margin-top: 6px;
+}
+.caseBackground summary {
+  color: var(--accent);
+  cursor: pointer;
+  font-weight: 700;
+}
+.launch .previewWords {
+  grid-column: 1 / -1;
+  background: #ffffffee;
+  color: var(--accent);
+  border-color: var(--edge);
+  padding: 10px;
+  font-size: 15px;
+  min-height: 46px;
+  flex-wrap: wrap;
+}
+.previewWords span {
+  color: var(--accent);
+  background: var(--soft);
+  border-radius: 10px;
+  font-size: 12px;
+  padding: 2px 7px;
+}
+.wordPreview > p {
+  font-size: 14px;
+  color: var(--accent);
+  margin: 8px 0;
+}
+.wordPreview .caseWord .sound {
+  min-height: 44px;
+}
+.wordPreview > .primary {
+  width: 100%;
+  margin-top: 14px;
+}
+@media (min-height: 420px) {
+  .modal:has(.wordPreview),
+  .wordPreview {
+    display: flex;
+    flex-direction: column;
+    min-height: 0;
+  }
+  .modal:has(.wordPreview) > .row,
+  .wordPreview > .primary,
+  .wordPreview > p {
+    flex-shrink: 0;
+  }
+  .previewList {
+    overflow-y: auto;
+    overscroll-behavior: contain;
+    scrollbar-width: thin;
+  }
+}
+@media (max-width: 420px) {
+  .modal:has(.wordPreview) {
+    padding: 16px;
+    min-width: 0;
+  }
+  .modal:has(.wordPreview) h2 {
+    font-size: 19px;
+  }
+  .wordPreview .caseWord > .row {
+    row-gap: 4px;
+  }
+}

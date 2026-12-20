@@ -307,6 +307,23 @@
 .gateForm h1:focus {
   outline: none;
 }
+.cloudRecovery,
+.recoveryItem {
+  display: grid;
+  gap: 12px;
+  overflow-wrap: anywhere;
+}
+.recoveryItem {
+  padding: 16px;
+  background: #f5f9f9;
+  border-radius: 16px;
+}
+.recoveryItem small {
+  color: #5d615e;
+}
+.cloudRecovery .row {
+  flex-wrap: wrap;
+}
 .gateForm h1 {
   margin-bottom: 6px;
 }

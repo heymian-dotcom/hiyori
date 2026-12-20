@@ -252,6 +252,13 @@ class Members:
                 return {"revision": rev}
             if rev != change.revision:
                 raise Problem(409, "progress_changed")
+            # An older client can fetch the latest revision while silently dropping
+            # unknown skills. Do this check inside the same transaction as the write.
+            if saved:
+                previous = json.loads(saved["data"]).get("skillMemory", {})
+                current = change.progress.skillMemory
+                if any(not cards.keys() <= current.get(turn, {}).keys() for turn, cards in previous.items()):
+                    raise Problem(409, "progress_changed")
             tx.set(key, {"revision": rev + 1, "updated_at": self.clock(), "data": value})
             return {"revision": rev + 1}
 

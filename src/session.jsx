@@ -134,7 +134,7 @@ export function useLearner(account, leave) {
   const [failure, show] = useState(false)
   const [closing, wait] = useState(false)
   const [soon, remind] = useState(false)
-  const [queue] = useState(() => saveQueue(account.save, report))
+  const [queue] = useState(() => saveQueue(account.save, report, account.recovery))
   const ended = useRef(false)
   const expire = () => {
     if (ended.current) return
@@ -163,7 +163,7 @@ export function useLearner(account, leave) {
   }
   function discard() {
     ended.current = true
-    queue.close()
+    queue.discard()
     leave('保存されている最後の記録から再開できます。')
   }
   useEffect(() => {
@@ -237,6 +237,7 @@ export function useLearner(account, leave) {
 export function SyncAlert() {
   const {
     status,
+    account,
     lock,
     flush,
     sync: { failure, show, closing, soon, discard },
@@ -261,6 +262,13 @@ export function SyncAlert() {
     return (
       <Modal title="まだ保存できていません" close={() => show(false)}>
         <p role="alert">{message}</p>
+        {account.kind === 'cloud' && (
+          <p>
+            {account.recovery?.cached
+              ? 'この端末に暗号化した控えがあります。同じブラウザで再ログインすると確認できます。'
+              : '画面を閉じずに、保存を再試行するか、暗号化した記録をダウンロードしてください。'}
+          </p>
+        )}
         {status !== 'progress_changed' && (
           <button className="secondary retrySave" onClick={retry} disabled={status === 'saving'}>
             <RotateCw size={17} /> 保存を再試行
