@@ -11,9 +11,9 @@
     />
     <meta name="theme-color" content="#fffbf5" />
     <title>日本語日和 · Google Cloud 安裝指引</title>
-    <link rel="stylesheet" href="guide.css?v=4" />
+    <link rel="stylesheet" href="guide.css?v=6" />
     <link rel="icon" href="../art/shiba.webp" />
-    <script defer src="guide.js?v=5"></script>
+    <script defer src="guide.js?v=6"></script>
   </head>
   <body>
     <main>
@@ -35,6 +35,11 @@
         <button type="button" data-step="ai">接駁 AI</button>
         <button type="button" data-step="invite">派邀請碼</button>
       </nav>
+      <nav id="teamSteps" hidden aria-label="團隊管理">
+        <button type="button" data-step="invite">派邀請碼</button>
+        <button type="button" data-step="ai">啟用 AI</button>
+      </nav>
+      <a class="action" id="manageLink" hidden href="#team">已經裝好，直接開管理指引 →</a>
       <section id="choose">
         <h2><span>1</span>確認項目同地區</h2>
         <select id="region" aria-label="Google Cloud 地區">
@@ -73,6 +78,10 @@
       <section>
         <h2 id="normalCopy"><span>2</span>複製指令，開 Cloud Shell</h2>
         <p id="copyHelp">先複製，再用同一個 Google 帳戶登入。</p>
+        <div id="teamStart" hidden>
+          <b id="teamRegion"></b>
+          <p>如果仲喺舊選單，打 <kbd>0</kbd> 再撳 <kbd>↩</kbd> 離開。見到 <kbd>$</kbd> 就直接貼指令。</p>
+        </div>
         <div id="repair" hidden>
           <b id="repairRegion"></b>
           <p id="checkAction" hidden>有選項 <kbd>12</kbd> 就直接揀佢，唔使更新。</p>
@@ -101,6 +110,14 @@
           <small>見到呢個位置先貼指令</small
           ><samp>(<span data-project></span>)$ <i aria-hidden="true"></i></samp>
         </div>
+        <div id="teamHelp" hidden class="note">
+          <b>見到「已通過」同「團隊管理」</b>
+          <p>
+            打 <kbd>3</kbd> 再撳 <kbd>↩</kbd> 下載一個邀請碼。每人一個，私下交付。未開 AI
+            都可以登入同儲存進度。
+          </p>
+          <p>準備好密鑰後揀 <kbd>2</kbd> 接駁 AI。揀 <kbd>4</kbd> 可以再查服務，揀 <kbd>0</kbd> 退出。</p>
+        </div>
         <div hidden id="checkResult">
           <div class="note">
             <b>睇「日語建置」嗰行同下一行</b>
@@ -122,7 +139,8 @@
           <p>
             指令會下載<a href="https://github.com/heymian-dotcom/hiyori/blob/main/scripts/hiyori_cloud.py"
               >公開嘅安裝程式</a
-            >，再打開管理選單。指令有 <b>--check-build</b> 就會先檢查最近一次日語建置。未確認前唔會建立服務。
+            >，再打開選單。<b>--manage</b> 只會先檢查已部署嘅服務，<b>--check-build</b>
+            就會先檢查最近一次日語建置。兩者都唔會自動安裝或者啟用 AI。
           </p>
         </details>
         <details>
@@ -232,7 +250,7 @@
         <p>拎到網址可以先停喺呢度。就算遲啲先開 AI，完成接駁後都可以用團隊帳戶同進度。</p>
       </section>
       <section id="ai" tabindex="-1">
-        <h2><span>5</span>啟用 AI 文字批改</h2>
+        <h2><span id="aiNumber">5</span>啟用 AI 文字批改</h2>
         <p class="warning">
           請先核對
           <a
@@ -241,7 +259,7 @@
             rel="noopener noreferrer"
             >OpenAI 支援地區</a
           >。日本喺名單內，香港目前未列入名單。要核對服務同同事嘅實際使用地區，單靠帳戶地區未足夠。
-          如果未符合條件，先跳到第 6 步。
+          如果未符合條件，可以先用帳戶同進度功能。
         </p>
         <p>
           先喺
@@ -264,7 +282,7 @@
           >打開 OpenAI API Keys ↗</a
         >
         <p>
-          確認第 3 步裝好後，將 API Key 放入下面嘅 Google Secret
+          確認帳戶服務裝好後，將 API Key 放入下面嘅 Google Secret
           Manager。揀「新しいバージョンを追加」或「新增版本」，貼喺密鑰值欄，儲存。
         </p>
         <a
@@ -283,19 +301,19 @@
         <details>
           <summary>已離開選單，或者 Secret Manager 顯示搵唔到</summary>
           <p>
-            先核對項目。開第 2 步重新入選單，揀 <kbd>4</kbd> 檢查。第 3 步完成後，系統會建立
+            先核對項目。用上面嘅指令重新入選單，揀 <kbd>4</kbd> 檢查。安裝時系統會建立
             <b>hiyori-coach-openai</b>，只需要為佢新增版本。唔使另外建立第二個 Secret。
           </p>
         </details>
       </section>
       <section id="invite" tabindex="-1">
-        <h2><span>6</span>逐位同事發邀請</h2>
+        <h2><span id="inviteNumber">6</span>逐位同事發邀請</h2>
         <p>
           返終端揀 <kbd>3</kbd> 再撳
           <kbd>↩</kbd>。確認下載私人檔案，打開拎出邀請碼，私下交畀一位同事。每人一個，用一次，七日內有效。
         </p>
         <p>
-          兩位同事就分開做兩次。等遊戲入口出現「招待コードで新規登録」，就可以傳同一條遊戲連結俾大家。邀請碼逐人私下交。之後用自己嘅登入名同密碼繼續。
+          兩位同事就分開做兩次。你自己想玩團隊版都要多一個碼。「招待コードで新規登録」用嚟首次登記，之後揀「ログイン」。遊戲連結可以轉發，邀請碼只限本人。
         </p>
         <a class="action" href="../#play">開啟遊戲入口 →</a>
         <p>
