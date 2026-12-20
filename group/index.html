@@ -1,0 +1,82 @@
+<!doctype html>
+<html lang="zh-HK">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+    <meta name="robots" content="noindex,nofollow" />
+    <meta name="referrer" content="no-referrer" />
+    <meta
+      http-equiv="Content-Security-Policy"
+      content="default-src 'none'; img-src 'self'; style-src 'self'; script-src 'self'; connect-src https://hiyori-coach-280226917634.asia-northeast1.run.app; base-uri 'none'; form-action 'none'"
+    />
+    <meta name="theme-color" content="#fffbf5" />
+    <title>日本語日和 · 群組邀請</title>
+    <link rel="stylesheet" href="../setup/guide.css?v=8" />
+    <link rel="stylesheet" href="group.css?v=8" />
+    <link rel="icon" href="../art/shiba.webp" />
+    <script defer src="group.js?v=8"></script>
+  </head>
+  <body>
+    <main>
+      <header>
+        <img src="../art/shiba.webp" alt="" width="50" height="50" /><b lang="ja">日本語日和</b>
+        <span>管理員專用</span>
+      </header>
+      <p id="invalid">請由原本嘅管理員連結打開呢頁。</p>
+      <div id="owner" hidden>
+        <h1>一條連結，邀請全組</h1>
+        <p>每人揀自己個名，自訂密碼，進度獨立保存。請只傳畀以下同事，收到連結嘅人都可以認領未用嘅名。</p>
+        <ul id="roster" aria-label="受邀同事"></ul>
+        <section id="send">
+          <h2>WhatsApp 群組邀請</h2>
+          <p id="delivery">同事可以即刻喺手機玩。開通雲端後，用同一個瀏覽器撳返原本連結就可以轉移進度。</p>
+          <button id="share" hidden>分享邀請，揀 WhatsApp 群組</button>
+          <button id="copyMessage">複製成段 WhatsApp 邀請</button>
+          <p class="notice" id="copied" role="status"></p>
+          <details id="preview">
+            <summary>預覽群組訊息</summary>
+            <p id="message" class="selectable"></p>
+          </details>
+        </section>
+        <section id="activation">
+          <h2>雲端存檔同 AI 批改</h2>
+          <p role="status" id="state">核對東京服務中…</p>
+          <div id="instructions">
+            <p>只需你用原本嘅 Google 帳戶做一次。同事唔使做。</p>
+            <button id="copyCommand" disabled>① 複製開通指令</button>
+            <p class="notice" id="commandStatus" role="status"></p>
+            <a
+              class="action"
+              id="shell"
+              href="https://shell.cloud.google.com/?show=terminal&amp;project=hiyori-learning"
+              target="_blank"
+              rel="noopener noreferrer"
+              >② 打開 Google Cloud Shell ↗</a
+            >
+            <div class="note">
+              <b>見到 <kbd>$</kbd> 就貼上，撳 <kbd>↩</kbd></b>
+              <p>
+                核對名單同費用，打 <kbd>y</kbd> 再撳
+                <kbd>↩</kbd>。等到見到「群組連結已開通」就得。斷線可重貼同一條指令。
+              </p>
+            </div>
+            <p class="caption">
+              遊戲唔限批改次數，OpenAI 同 Google Cloud
+              按用量收費。只限支援地區使用。舊邀請沿用原有期限，新邀請由開通起計七日有效。
+            </p>
+            <details id="commandBox">
+              <summary>睇完整指令</summary>
+              <code id="command"></code>
+              <p>
+                項目 hiyori-learning，東京 asia-northeast1。使用 Secret Manager 已啟用嘅版本。唔使再貼 API
+                Key。仲喺舊選單就先打 <kbd>0</kbd> 再撳 <kbd>↩</kbd>。
+              </p>
+            </details>
+          </div>
+          <button class="light" id="check">重新檢查開通狀態</button>
+        </section>
+        <footer>管理頁唔會傳入群組。登入時請用遊戲專用密碼。</footer>
+      </div>
+    </main>
+  </body>
+</html>
