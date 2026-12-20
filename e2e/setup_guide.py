@@ -30,10 +30,28 @@ def guide(browser):
                 value = p.evaluate("getSelection().toString()")
             assert value.endswith("python3 scripts/hiyori_cloud.py demo-hiyori")
             assert "https://github.com/heymian-dotcom/hiyori.git" in value
+            p.locator("#region").select_option("tokyo")
+            expect(p.locator("#selectedRegion")).to_contain_text("東京 asia-northeast1")
+            expect(p.locator("#status")).to_be_empty()
+            p.locator("#copy").click()
+            if enabled:
+                expect(p.locator("#status")).to_contain_text("已複製")
+            else:
+                expect(p.locator("#status")).to_contain_text("長按")
+            assert p.evaluate("window.line" if enabled else "getSelection().toString()") == (
+                value + " --region asia-northeast1"
+            )
+            p.reload()
+            expect(p.locator("#region")).to_have_value("tokyo")
+            p.locator("#region").select_option("hk")
+            expect(p.locator("#command")).to_have_text(value)
             p.evaluate("document.querySelectorAll('details').forEach(d=>d.open=true)")
             fits(p)
             p.evaluate("location.hash='demo-unsafe;extension'")
             expect(p.locator("#copy")).to_be_disabled()
             expect(p.locator("#command")).not_to_contain_text("unsafe")
+            p.evaluate("location.hash='demo-hiyori/tokyo;extension'")
+            expect(p.locator("#region")).to_be_disabled()
+            expect(p.locator("#command")).not_to_contain_text("extension")
             assert all(url.startswith(STATIC) and "demo-hiyori" not in url.split("#")[0] for url in requests)
             assert not p.evaluate("localStorage.length+sessionStorage.length")

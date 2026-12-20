@@ -16,6 +16,7 @@ import subprocess
 import sys
 import tempfile
 import time
+import unicodedata
 from datetime import datetime, timezone
 from pathlib import Path
 from urllib.error import HTTPError, URLError
@@ -32,6 +33,7 @@ SECRET = "hiyori-coach-openai"
 UI = "https://heymian-dotcom.github.io"
 LABEL = "hiyori=learning"
 REGION = "asia-east2"
+REGION_NAMES = {"asia-east2": "香港", "asia-northeast1": "東京"}
 MODEL = "gpt-5.4-mini-2026-03-17"
 API = ("iam", "cloudresourcemanager", "run", "artifactregistry", "firestore", "secretmanager")
 PERMISSIONS = {
@@ -52,8 +54,13 @@ def check(test, message):
         raise Stop(message)
 
 
+def menu_input(prompt):
+    # Japanese iPhone keyboards can produce full-width digits or Y.
+    return unicodedata.normalize("NFKC", input(prompt)).strip().lower()
+
+
 def confirm(what):
-    check(input(what + "  輸入 y 確認，其他鍵退出 > ").strip().lower() == "y", "已停止，冇繼續執行。")
+    check(menu_input(what + "  輸入 y 確認，其他鍵退出 > ") == "y", "已停止，冇繼續執行。")
 
 
 def private_directory(path):
@@ -124,7 +131,7 @@ def health(url, mode, attempts=12):
         except (URLError, TimeoutError, OSError, ValueError, AttributeError):
             if iteration + 1 < attempts:
                 time.sleep(min(15, 2**iteration))
-    raise Stop(stage + " 檢查未通過。IAM 授權可能仲生效緊，稍後用 status 再查。")
+    raise Stop(stage + " 檢查未通過。IAM 授權可能仲生效緊，稍後用選項 4 再查。")
 
 
 class Cloud:
@@ -165,15 +172,37 @@ class Cloud:
                 r"NOT_FOUND|not found|does not exist|Cannot find service|could not be found", err, re.I
             ):
                 return None
+            # Only show constant command words. The CLI error itself can include
+            # an email address, sensitive configuration or credential details.
             job = " ".join(args[:2])
-            if "billing" in args[:2] or "BILLING" in err:
-                raise Stop("請檢查項目嘅帳單連結，完成後再試。\n" + self.billing_url)
-            if "active account" in err or "reauthenticat" in err.lower():
+            if args[1] in (
+                "projects",
+                "repositories",
+                "roles",
+                "service-accounts",
+                "fields",
+                "databases",
+                "versions",
+                "services",
+            ):
+                job = " ".join(args[:3])
+            if "active account" in err or "reauthenticat" in err.lower() or "UNAUTHENTICATED" in err:
                 raise Stop("請喺 Google Cloud Shell 登入同授權 gcloud，然後再試。")
+            if "SERVICE_DISABLED" in err or "has not been used in project" in err:
+                name = re.search(r"\b([a-z][a-z0-9-]+\.googleapis\.com)\b", err)
+                allowed = {"cloudbilling", "serviceusage", *API}
+                if name and name[1].split(".")[0] in allowed:
+                    link = f"https://console.cloud.google.com/apis/library/{name[1]}?project={self.project}"
+                    raise Stop(
+                        f"{job} 需要先啟用 {name[1]}。核對項目同費用後撳「有効にする」，再重試。\n{link}"
+                    )
+                raise Stop(f"{job} 需要啟用相關服務。請核對 Google Cloud 項目嘅 API 設定後重試。")
+            if "BILLING" in err or "billing account" in err.lower():
+                raise Stop("請檢查項目嘅帳單連結，完成後再試。\n" + self.billing_url)
             if "PERMISSION_DENIED" in err or "permission" in err.lower():
                 raise Stop(f"Google 拒絕 {job}。請核對專案同登入身份，或搵項目管理員協助。")
             if "already exists" in err.lower() or "ALREADY_EXISTS" in err:
-                raise Stop(f"{job} 遇到同名資源，請用 status 核對再試。")
+                raise Stop(f"{job} 遇到同名資源，請用選項 4 核對再試。")
             hint = next(
                 (
                     term
@@ -199,7 +228,7 @@ class Cloud:
             data.get("projectId") == self.project and data.get("lifecycleState") == "ACTIVE",
             "項目 ID 或狀態唔符合，未建立資源。",
         )
-        print("已核對項目", self.project, "  地區", self.region)
+        print("已核對項目", self.project, "  地區", REGION_NAMES.get(self.region, ""), self.region)
         if billing:
             check(
                 self.g("billing", "projects", "describe", self.project).get("billingEnabled") is True,
@@ -240,7 +269,7 @@ class Cloud:
 
     def status(self):
         state = self.service()
-        check(state, "未搵到已安裝嘅日語服務。請執行 setup。")
+        check(state, f"{self.region} 未搵到日語服務。先核對安裝地區，未安裝就揀選項 1。")
         health(state["url"], state["mode"])
         print("已通過 Cloud Run、網頁來源同 Firestore 認證檢查。")
         print("部署模式", state["mode"], "  未執行任何付費模型測試。")
@@ -433,7 +462,8 @@ class Cloud:
         )
         print("呢個步驟會喺所選項目啟用服務，建立公開嘅 Cloud Run 入口、獨立 Firestore、")
         print("容器倉庫、一個空白 Secret 及專用權限。Google Cloud 可能收費。")
-        print("Firestore 位置建立後唔可以直接改。預設香港 asia-east2。AI 保持關閉。")
+        print("Firestore 位置建立後唔可以直接改。今次地區", REGION_NAMES.get(self.region, ""), self.region)
+        print("AI 保持關閉。")
         confirm("確認呢個係你嘅日文學習項目，並開始安裝？")
         if self.provision():
             image = self.build()
@@ -443,7 +473,7 @@ class Cloud:
         print("如適用，請喺下方 Google Secret Manager 頁面新增一個版本。")
         print(self.secret_url)
         print("只喺 Google 嘅 Secret 值欄輸入學習專用 OpenAI API Key，唔好貼入終端或對話。")
-        print("加好之後用 connect 接駁。未有密鑰亦可以先建立獨立帳戶。")
+        print("加好之後用選項 2 接駁。未有密鑰亦可以先建立獨立帳戶。")
 
     def operator(self, *args):
         # Use the person's existing Google Application Default Credentials.
@@ -566,7 +596,7 @@ class Cloud:
                 self.operator("disable")
                 print("已停止新嘅 AI 批改，登入同進度服務保留。")
             elif action == "resume":
-                check(self.status()["mode"] == "live", "請先用 connect 設定 OpenAI。")
+                check(self.status()["mode"] == "live", "請先用選項 2 設定 OpenAI。")
                 confirm("確認重新開放可能產生費用嘅 AI 批改？")
                 self.operator("enable")
             elif action == "block":
@@ -615,8 +645,8 @@ def main():
         print("\n日本語日和  ·  ", args.project, " / ", args.region)
         for i, description in enumerate(OPTIONS.values(), 1):
             print(f"{i:>2}   {description}")
-        choice = input(" 0   離開\n請輸入數字 > ").strip()
-        if choice in ("", "0"):
+        choice = menu_input(" 0   離開\n請輸入數字 > ")
+        if choice == "0":
             return
         if choice not in [str(i + 1) for i in range(len(OPTIONS))]:
             continue

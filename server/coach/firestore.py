@@ -1,5 +1,8 @@
 """Named learning database only. No default database or in-memory fallback."""
 
+import random
+import time
+
 from google.api_core.exceptions import Aborted
 from google.cloud import firestore
 
@@ -37,11 +40,15 @@ class Firestore:
         def execute(tx):
             return op(_FirestoreTransaction(self.client, tx))
 
-        # The Python SDK retries ABORTED during commit, but a read can also
-        # be aborted before commit when two clients need the same last slot.
-        # Only a definite rollback is safe to retry. Unknown outcomes go to
-        # the ledger's read-only reconciliation. No model call runs here.
+        # A read may be aborted before commit. For a contested commit the
+        # SDK retries immediately, then wraps the last Aborted in ValueError.
+        # Retry once with jitter only on a definite rollback. This lets two
+        # phones stop racing each other. Unknown outcomes stay with the
+        # ledger's read-only reconciliation. No model call runs here.
         try:
             return execute(self.client.transaction(max_attempts=3))
-        except Aborted:
-            return execute(self.client.transaction(max_attempts=3))
+        except (Aborted, ValueError) as exc:
+            if not isinstance(exc, Aborted) and not isinstance(exc.__cause__, Aborted):
+                raise
+        time.sleep(random.uniform(0.025, 0.225))
+        return execute(self.client.transaction(max_attempts=2))

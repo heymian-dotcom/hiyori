@@ -14,10 +14,10 @@
 4. 將下面指令嘅 `YOUR_PROJECT_ID` 換成實際 ID，整行貼落終端，按 Enter。指令只下載呢個公開 GitHub 倉庫同開啟選單，唔需要 GitHub 登入。可先 [睇安裝程式](../scripts/hiyori_cloud.py)。
 
 ```sh
-d=$(mktemp -d) && git clone -q --depth 1 https://github.com/heymian-dotcom/hiyori.git "$d" && cd "$d" && python3 scripts/hiyori_cloud.py YOUR_PROJECT_ID
+d=$(mktemp -d) && git clone --depth 1 https://github.com/heymian-dotcom/hiyori.git "$d" && cd "$d" && python3 scripts/hiyori_cloud.py YOUR_PROJECT_ID
 ```
 
-5. 輸入 **1** 再按 Enter。程式會核對項目 ID 同帳單。請先確認專案、權限、地區同費用，再輸入 `y`。預設香港 `asia-east2`，Firestore 位置建立後唔可以直接改。如果機構有其他要求，請喺建立前加 `--region` 指定獲准地區。
+5. 輸入 **1** 再按 Enter。程式會核對項目 ID 同帳單。請先確認專案、權限、地區同費用，再輸入 `y`。預設香港 `asia-east2`，可用獨立帳戶同存檔。設於日本嘅團隊如需要喺東京建立服務，請喺第 4 步指令最後加 ` --region asia-northeast1`。Firestore 位置建立後唔可以直接改。**日後管理要用返原本嘅地區**。亦可用[手機指引](https://heymian-dotcom.github.io/hiyori/setup/#YOUR_PROJECT_ID)揀地區，將網址入面嘅 `YOUR_PROJECT_ID` 換成自己嘅 ID。
 6. 等到出現「已通過 Cloud Run、網頁來源同 Firestore 認證檢查」。**只需回覆嗰一行以 `https://` 開始、以 `.run.app` 結尾嘅網址**，由維護者完成下面嘅 GitHub 接駁。未有 API Key 都可以先啟用帳戶同雲端進度。
 7. 想開批改，喺 [OpenAI Platform](https://platform.openai.com/settings/organization/projects) 使用獲准嘅學習專用 API 項目，確認有 API 帳單同模型權限，喺 [API Keys](https://platform.openai.com/api-keys) 建立專用密鑰。ChatGPT 訂閱同 API 用量分開。跟安裝畫面提供嘅 **Google Secret Manager** 連結，喺 `hiyori-coach-openai` 撳「新增版本」，只喺 Secret 值欄貼上密鑰，儲存。唔好寫入程式、環境設定檔、終端、對話、網址或 GitHub。
 8. 返 Cloud Shell 選 **2**。核對密鑰版本、模型、配額同費用，輸入 `y` 先會接駁同開放批改。程式只取版本號，唔會讀出密鑰或提交答案。

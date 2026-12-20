@@ -2,14 +2,19 @@
 const byId = (id) => document.getElementById(id)
 const button = byId('copy')
 function update() {
-  const id = location.hash.slice(1)
-  const ok = /^[a-z][a-z0-9-]{4,28}[a-z0-9]$/.test(id)
-  const project = ok ? id : 'YOUR_PROJECT_ID'
+  const parts = /^#([a-z][a-z0-9-]{4,28}[a-z0-9])(?:\/(tokyo|hk))?$/.exec(location.hash)
+  const ok = !!parts
+  const project = ok ? parts[1] : 'YOUR_PROJECT_ID'
+  const tokyo = parts?.[2] === 'tokyo'
+  byId('region').disabled = !ok
+  byId('region').value = tokyo ? 'tokyo' : 'hk'
+  byId('selectedRegion').textContent = tokyo ? '東京 asia-northeast1' : '香港 asia-east2'
   byId('noProject').hidden = ok
   byId('project').textContent = ok ? project : '未選擇'
   byId('command').textContent =
-    'd=$(mktemp -d) && git clone -q --depth 1 https://github.com/heymian-dotcom/hiyori.git "$d" && cd "$d" && python3 scripts/hiyori_cloud.py ' +
-    project
+    'd=$(mktemp -d) && git clone --depth 1 https://github.com/heymian-dotcom/hiyori.git "$d" && cd "$d" && python3 scripts/hiyori_cloud.py ' +
+    project +
+    (tokyo ? ' --region asia-northeast1' : '')
   button.disabled = !ok
   byId('status').textContent = ''
   byId('shell').href = 'https://shell.cloud.google.com/?show=terminal' + (ok ? '&project=' + project : '')
@@ -19,6 +24,9 @@ function update() {
     'https://console.cloud.google.com/security/secret-manager' +
     (ok ? '/secret/hiyori-coach-openai/versions?project=' + project : '')
 }
+byId('region').addEventListener('change', () => {
+  if (!button.disabled) location.hash = byId('project').textContent + '/' + byId('region').value
+})
 window.addEventListener('hashchange', update)
 update()
 button.addEventListener('click', async () => {

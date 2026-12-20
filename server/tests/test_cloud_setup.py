@@ -17,8 +17,8 @@ URL = "https://hiyori-coach-123456789012.asia-east2.run.app"
 
 
 class Fake(installer.Cloud):
-    def __init__(self):
-        super().__init__(PROJECT)
+    def __init__(self, region=installer.REGION):
+        super().__init__(PROJECT, region)
         self.calls = []
         self.admin = []
         self.created = None
@@ -219,3 +219,46 @@ def test_invite_file_outside_git(cloud, tmp_path):
     cmd, flag, path = cloud.admin[-1]
     assert cmd == "invite" and flag == "--out" and Path(path).suffix == ".secret"
     assert Path(path).parent.stat().st_mode & 0o077 == 0
+
+
+def test_tokyo_setup_is_consistent(cloud, capsys, monkeypatch):
+    monkeypatch.setattr("builtins.input", lambda _: " Ｙ ")
+    jp = Fake("asia-northeast1")
+    jp.setup()
+    assert "--location=asia-northeast1" in next(a for a in jp.calls if "databases" in a and "create" in a)
+    assert "--locations=asia-northeast1" in next(a for a in jp.calls if a[:2] == ("secrets", "create"))
+    deploy = next(a for a in jp.calls if a[:2] == ("run", "deploy"))
+    assert "--region=asia-northeast1" in deploy
+    assert "--image=" + jp.tag in deploy
+    assert jp.tag.startswith("asia-northeast1-docker.pkg.dev/")
+    output = capsys.readouterr().out
+    assert "東京 asia-northeast1" in output and "香港" not in output
+
+
+def test_menu_fullwidth_numbers_and_blank_line(monkeypatch):
+    answers = iter(["", "４", "０"])
+    selected = []
+    monkeypatch.setattr(installer.sys, "argv", ["hiyori_cloud.py", PROJECT, "--region", "asia-northeast1"])
+    monkeypatch.setattr(installer.os, "umask", lambda _: None)
+    monkeypatch.setattr("builtins.input", lambda _: next(answers))
+    monkeypatch.setattr(installer.Cloud, "command", lambda c, action, _: selected.append((c.region, action)))
+    installer.main()
+    assert selected == [("asia-northeast1", "status")]
+
+
+def test_api_activation_hint_only_links_to_known_service(monkeypatch):
+    app = installer.Cloud(PROJECT)
+    for service in ("cloudbilling", "firestore", "other"):
+        sample = f"SERVICE_DISABLED {service}.googleapis.com fakeprivate"
+        monkeypatch.setattr(
+            installer.subprocess,
+            "run",
+            lambda *a, msg=sample, **kw: SimpleNamespace(returncode=1, stderr=msg),
+        )
+        with pytest.raises(installer.Stop) as error:
+            app.g("billing", "projects", "describe", PROJECT)
+        msg = str(error.value)
+        assert "fakeprivate" not in msg
+        assert ("https://" in msg) is (service != "other")
+        if service != "other":
+            assert f"apis/library/{service}.googleapis.com?project={PROJECT}" in msg
