@@ -439,7 +439,8 @@ class Cloud:
             image = self.build()
             print("4 / 4　部署同檢查帳戶服務。")
             self.deploy(image)
-        print("如要接駁 AI，請喺下方 Google Secret Manager 頁面新增一個版本。")
+        print("只喺 OpenAI 支援嘅地區先接駁。未支援地區可以直接去選項 3 建立團隊帳戶。")
+        print("如適用，請喺下方 Google Secret Manager 頁面新增一個版本。")
         print(self.secret_url)
         print("只喺 Google 嘅 Secret 值欄輸入學習專用 OpenAI API Key，唔好貼入終端或對話。")
         print("加好之後用 connect 接駁。未有密鑰亦可以先建立獨立帳戶。")
@@ -497,6 +498,8 @@ class Cloud:
         check(result.returncode == 0, "操作未確認。請核對 Google Cloud Shell 授權、帳戶名稱同資料庫權限。")
 
     def connect(self, model=MODEL):
+        print("請確認服務同使用者都符合 OpenAI 地區要求。香港目前未列入支援名單。")
+        print("https://developers.openai.com/api/docs/supported-countries")
         self.verify(billing=True)
         service = self.status()
         meta = self.g("secrets", "describe", SECRET)

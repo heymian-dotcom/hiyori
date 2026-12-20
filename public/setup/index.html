@@ -1,0 +1,154 @@
+<!doctype html>
+<html lang="zh-HK">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+    <meta name="robots" content="noindex,nofollow" />
+    <meta name="referrer" content="no-referrer" />
+    <meta
+      http-equiv="Content-Security-Policy"
+      content="default-src 'none'; img-src 'self'; style-src 'self'; script-src 'self'; base-uri 'none'; form-action 'none'"
+    />
+    <meta name="theme-color" content="#fffbf5" />
+    <title>日本語日和 · Google Cloud 安裝指引</title>
+    <link rel="stylesheet" href="guide.css" />
+    <link rel="icon" href="../art/shiba.webp" />
+    <script defer src="guide.js"></script>
+  </head>
+  <body>
+    <main>
+      <header>
+        <img src="../art/shiba.webp" alt="" width="50" height="50" /><b lang="ja">日本語日和</b
+        ><span>管理員指引</span>
+      </header>
+      <h1>幫同事開通日語練習</h1>
+      <p>用你自己嘅 Google 帳戶安裝。呢頁只提供指引，唔會收集任何密碼或密鑰。</p>
+      <div class="project">Google Cloud 項目 <strong id="project"></strong></div>
+      <p hidden id="noProject">
+        如果未顯示項目，請先跟<a href="https://github.com/heymian-dotcom/hiyori/blob/main/server/DEPLOY.md"
+          >安裝手冊</a
+        >揀好 Project ID。
+      </p>
+      <section>
+        <h2><span>1</span>用 Cloud Shell 安裝</h2>
+        <p>已經見到「日本語日和」選單，就直接去第 2 步。未開始嘅話，用下面兩個掣。</p>
+        <button id="copy" disabled>複製安裝指令</button>
+        <p id="status" role="status"></p>
+        <a
+          class="action"
+          id="shell"
+          href="https://shell.cloud.google.com/?show=terminal"
+          target="_blank"
+          rel="noopener noreferrer"
+          >打開 Google Cloud Shell ↗</a
+        >
+        <p>
+          等黑色終端出現，長按游標位置，揀「貼上」或「ペースト」，再撳鍵盤右下角
+          <kbd>↩</kbd>。下載期間可能冇字出。
+        </p>
+        <details>
+          <summary>睇完整指令同用途</summary>
+          <code id="command"></code>
+          <p>
+            指令會下載<a href="https://github.com/heymian-dotcom/hiyori/blob/main/scripts/hiyori_cloud.py"
+              >公開嘅安裝程式</a
+            >，再打開管理選單。未確認前唔會建立服務。
+          </p>
+        </details>
+        <details>
+          <summary>iPhone 睇唔清楚畫面</summary>
+          <p>
+            試吓橫放手機，或者喺 Safari
+            網址列左邊嘅選單揀「要求桌面網站」。如果鍵盤擋住字，先撳鍵盤上方嘅剔號收起佢。輸入指令時用右下角嘅回車鍵。
+          </p>
+        </details>
+      </section>
+      <section>
+        <h2><span>2</span>開通個人帳戶同存檔</h2>
+        <p>
+          見到選單先輸入 <kbd>1</kbd> 再撳 <kbd>↩</kbd>。Google
+          如果要求授權，核對自己嘅帳戶同項目，再撳「承認」或「Authorize」。
+        </p>
+        <p>
+          核對地區係香港 <b>asia-east2</b>，Google Cloud 可能收費。確認先打 <kbd>y</kbd> 再撳
+          <kbd>↩</kbd>。等四個步驟完成，期間保持 Cloud Shell 開住。
+        </p>
+        <div class="note">
+          <b>要交畀開發者嘅只有服務網址</b>
+          <p>
+            見到「已通過」之後，複製畫面上
+            <strong>https://hiyori-coach-…run.app</strong> 嗰一行。唔需要貼其他資料。
+          </p>
+        </div>
+        <details>
+          <summary>仲未見到網址</summary>
+          <p>
+            如果返咗選單，揀 <kbd>4</kbd> 再撳 <kbd>↩</kbd> 檢查。安裝中斷時可以重新揀
+            <kbd>1</kbd>。如果顯示未連結帳單，先去<a
+              id="billing"
+              target="_blank"
+              rel="noopener noreferrer"
+              href="https://console.cloud.google.com/billing/linkedaccount"
+              >帳單設定</a
+            >確認。
+          </p>
+        </details>
+      </section>
+      <section>
+        <h2><span>3</span>啟用 AI 文字批改</h2>
+        <p class="warning">
+          請先核對
+          <a
+            href="https://developers.openai.com/api/docs/supported-countries"
+            target="_blank"
+            rel="noopener noreferrer"
+            >OpenAI 支援地區</a
+          >。 香港目前未列入名單。如果服務或同事喺未支援地區，先跳到第 4 步，唔好啟用 OpenAI。
+        </p>
+        <p>
+          先確認學習專用嘅
+          <a href="https://platform.openai.com/api-keys" target="_blank" rel="noopener noreferrer"
+            >OpenAI API 項目</a
+          >有額度同模型權限。API 費用同 Google Cloud 或 ChatGPT 訂閱分開。
+        </p>
+        <p>
+          將 API Key 放入下面嘅 Google Secret
+          Manager。揀「新しいバージョンを追加」或「新增版本」，貼喺密鑰值欄，儲存。
+        </p>
+        <a
+          class="action"
+          id="secret"
+          href="https://console.cloud.google.com/security/secret-manager"
+          rel="noopener noreferrer"
+          target="_blank"
+          >打開 Secret Manager ↗</a
+        >
+        <p>
+          返終端揀 <kbd>2</kbd> 再撳 <kbd>↩</kbd>。確認型號、版本同用量後，輸入 <kbd>y</kbd> 再撳
+          <kbd>↩</kbd>。只會喺學員主動提交時用模型。
+        </p>
+        <p class="warning">唔好將 API Key 貼入終端、對話或網址，亦唔好影低密鑰畫面。</p>
+      </section>
+      <section>
+        <h2><span>4</span>逐位同事發邀請</h2>
+        <p>
+          返終端揀 <kbd>3</kbd> 再撳
+          <kbd>↩</kbd>。確認下載私人檔案，打開拎出邀請碼，私下交畀一位同事。每人一個，用一次，七日內有效。
+        </p>
+        <p>等遊戲入口出現「招待コードで新規登録」，同事就可以登記。之後用自己嘅登入名同密碼繼續。</p>
+        <a class="action" href="../#play">開啟遊戲入口 →</a>
+        <details>
+          <summary>日後管理同用量</summary>
+          <p>
+            登入有效 30 分鐘。AI 每人每日上限 20 次，全體共 40 次。選單 <kbd>5</kbd> 睇全隊用量，<kbd>6</kbd>
+            暫停新批改，<kbd>7</kbd> 恢復。詳細步驟見<a
+              href="https://github.com/heymian-dotcom/hiyori/blob/main/server/DEPLOY.md"
+              >管理手冊</a
+            >。
+          </p>
+        </details>
+      </section>
+      <footer>日本語日和　·　Google Cloud 安裝指引</footer>
+    </main>
+  </body>
+</html>

@@ -203,7 +203,7 @@
 }
 .gateForm label,
 .backupBox label,
-.gateForm h3,
+.gateForm h2,
 .myPlan h3,
 .speakerSettings h3 {
   display: block;
@@ -229,7 +229,7 @@
 }
 .gateForm input::placeholder,
 .backupBox input::placeholder {
-  color: #988b7e;
+  color: #756557;
   font-size: 14px;
 }
 .gateForm input[type='file']::file-selector-button {
@@ -273,7 +273,7 @@
   flex-shrink: 0;
   accent-color: var(--teal);
 }
-.gateForm h3,
+.gateForm h2,
 .myPlan h3,
 .speakerSettings h3 {
   display: flex;
@@ -284,6 +284,10 @@
 .gateForm .levelSelector {
   margin-top: 10px;
 }
+.levelSelector button small {
+  color: #665448;
+}
+.modal .levels button.chosen,
 .gateForm .levelSelector .chosen {
   color: #b24825;
   background: #fff1e7;

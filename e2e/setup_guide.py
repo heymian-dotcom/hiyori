@@ -1,0 +1,39 @@
+"""Run the owner guide locally, including both iPhone clipboard outcomes."""
+
+from playwright.sync_api import expect
+from support import ROOT, STATIC, fits, page_for, serve
+
+
+def guide(browser):
+    for width, enabled in [(320, False), (390, True)]:
+        with page_for(browser, width=width) as p:
+            requests = []
+            p.route("**/*", lambda r: serve(r, ROOT))
+            p.on("request", lambda req, requests=requests: requests.append(req.url))
+            if enabled:
+                p.add_init_script(
+                    "Object.defineProperty(navigator,'clipboard',{value:{writeText: async s=>{window.line=s}}})"
+                )
+            else:
+                p.add_init_script("Object.defineProperty(navigator,'clipboard',{value:undefined})")
+            p.goto(STATIC + "setup/index.html#demo-hiyori")
+            expect(p.locator("#copy")).to_be_enabled()
+            expect(p.locator("#shell")).to_have_attribute(
+                "href", "https://shell.cloud.google.com/?show=terminal&project=demo-hiyori"
+            )
+            p.locator("#copy").click()
+            if enabled:
+                expect(p.locator("#status")).to_contain_text("已複製")
+                value = p.evaluate("window.line")
+            else:
+                expect(p.locator("#status")).to_contain_text("長按")
+                value = p.evaluate("getSelection().toString()")
+            assert value.endswith("python3 scripts/hiyori_cloud.py demo-hiyori")
+            assert "https://github.com/heymian-dotcom/hiyori.git" in value
+            p.evaluate("document.querySelectorAll('details').forEach(d=>d.open=true)")
+            fits(p)
+            p.evaluate("location.hash='demo-unsafe;extension'")
+            expect(p.locator("#copy")).to_be_disabled()
+            expect(p.locator("#command")).not_to_contain_text("unsafe")
+            assert all(url.startswith(STATIC) and "demo-hiyori" not in url.split("#")[0] for url in requests)
+            assert not p.evaluate("localStorage.length+sessionStorage.length")

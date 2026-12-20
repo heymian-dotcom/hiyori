@@ -435,11 +435,11 @@ export function Welcome({ path, open, guest, banner, pendingGuest }) {
                     )}
                     {source === 'new' && (
                       <>
-                        <h3>アイコン</h3>
+                        <h2>アイコン</h2>
                         <Portraits p={initial} update={setInitial} />
-                        <h3>学習レベル</h3>
+                        <h2>学習レベル</h2>
                         <LevelSelect p={initial} update={setInitial} />
-                        <Plan p={initial} update={setInitial} />
+                        <Plan Heading="h2" p={initial} update={setInitial} />
                       </>
                     )}
                     <p className="gateNote">

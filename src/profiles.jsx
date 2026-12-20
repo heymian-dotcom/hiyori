@@ -45,12 +45,12 @@ export function LevelSelect({ p, update }) {
   )
 }
 
-export function Plan({ p, update }) {
+export function Plan({ p, update, Heading = 'h3' }) {
   return (
     <div className="myPlan">
-      <h3>
+      <Heading>
         <SlidersHorizontal size={18} /> 優先するテーマ
-      </h3>
+      </Heading>
       <div className="planOptions" role="group" aria-label="優先するテーマ">
         {Object.entries(studyTopics).map(([key, title]) => (
           <button
@@ -63,7 +63,7 @@ export function Plan({ p, update }) {
           </button>
         ))}
       </div>
-      <h3>1日の目標</h3>
+      <Heading>1日の目標</Heading>
       <div className="planOptions targets" role="group" aria-label="1日の目標">
         {dailyTargets.map((value) => (
           <button

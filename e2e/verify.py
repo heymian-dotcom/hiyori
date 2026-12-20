@@ -9,6 +9,7 @@ from uuid import UUID
 from accounts import device, exit_profile, legacy, mock_accounts, sign_in
 from playwright.sync_api import Error, expect, sync_playwright
 from roundtrip import roundtrip
+from setup_guide import guide
 from support import (
     API,
     CATALOG,
@@ -570,6 +571,8 @@ def main():
                 with mock_server(name + "-users"):
                     mock_accounts(browser, name)
                     print(name, "independent accounts and concurrent saves OK", flush=True)
+                guide(browser)
+                print(name, "phone setup guide and clipboard fallback OK", flush=True)
                 device(browser, name)
                 print(name, "encrypted backups and restore OK", flush=True)
                 legacy(browser, db)

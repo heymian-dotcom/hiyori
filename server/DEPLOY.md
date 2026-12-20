@@ -4,6 +4,8 @@
 
 ## 第一次安裝
 
+請先核對 [OpenAI API 支援地區](https://developers.openai.com/api/docs/supported-countries)。如服務或學員喺未支援地區，包括目前未列入名單嘅香港，先跳過下文第 7、8 步。帳戶、存檔同邀請可以獨立運作。
+
 建議用電腦。每一步都喺自己嘅 Google 帳戶進行。請勿將 Google 驗證碼、帳單資料、OpenAI API Key、邀請碼或密碼傳畀開發者。
 
 1. 喺 [Google Cloud 首頁](https://console.cloud.google.com/home/dashboard) 揀日語學習專用嘅項目，抄低 **Project ID**。未有可以 [建立項目](https://console.cloud.google.com/projectcreate)。名稱可自訂，ID 可能有數字尾碼。
