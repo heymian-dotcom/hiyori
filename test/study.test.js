@@ -15,8 +15,8 @@ import {
 } from '../src/study.js'
 const today = '2026-01-01'
 test('course and audio references', () => {
-  assert.equal(lessons.length, 54)
-  assert.equal(new Set(turns.map((t) => t.id)).size, 114)
+  assert.equal(lessons.length, 66)
+  assert.equal(new Set(turns.map((t) => t.id)).size, 150)
   for (const t of turns) {
     assert.equal(new Set(t.choices).size, 3)
     assert.equal(new Set([t.reply, ...t.alternatives]).size, 3)
@@ -77,8 +77,8 @@ test('travel is elective and legacy IDs remain stable', () => {
     electives.map((l) => l.number),
     [3, 7, 12, 16, 19, 26],
   )
-  assert.equal(new Set([...mainPath, ...electives]).size, 54)
-  assert.equal(mainPath.length, 48)
+  assert.equal(new Set([...mainPath, ...electives]).size, 66)
+  assert.equal(mainPath.length, 60)
   assert.equal(mainPath[5].number, 31)
   assert.equal(lessons[29].title, '経営陣への進捗報告')
   const p = { ...emptyProfile(), done: [1, 2, 3, 4], memory: { '3-1': { rank: 0, due: today } } }
@@ -111,7 +111,7 @@ test('every voice quiz matches the recording script and covers all three forms',
 })
 
 import { dailyCase, meetings, meetingReward, badges } from '../src/study.js'
-import { cast, followUps } from '../src/bank.js'
+import { cast, followUps } from '../src/holding.js'
 
 test('all lessons support Japanese prompts and Cantonese help', () => {
   for (const l of lessons) {
@@ -126,11 +126,11 @@ test('all lessons support Japanese prompts and Cantonese help', () => {
     }
   }
 })
-test('bank episodes feature all three viewpoints, feedback and voice messages', () => {
+test('holding episodes feature all three viewpoints, feedback and voice messages', () => {
   assert.equal(meetings.length, 6)
   for (const id of Object.keys(cast)) {
     assert.ok(existsSync('public/art/' + id + '.webp'))
-    assert.equal(lessons.filter((l) => l.bank && !l.meeting && l.turns[0].speaker === id).length, 2)
+    assert.equal(lessons.filter((l) => l.holding && !l.meeting && l.turns[0].speaker === id).length, 2)
   }
   for (const l of meetings) {
     assert.equal(l.turns.length, 3)
@@ -188,7 +188,7 @@ test('legacy profiles can earn stars, stamps, daily XP and medals only once per 
   assert.equal(meetingReward(p, excellent, addDays(today, 6)).bonus, 15)
 })
 
-import { proposals } from '../src/bank.js'
+import { proposals } from '../src/holding.js'
 import { completeProposal } from '../src/study.js'
 test('two-speaker mediation drills preserve lesson progress and cap daily rewards', () => {
   const active = startRound('lesson', lessons[0].turns, 1)

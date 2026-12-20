@@ -1,5 +1,6 @@
+import {appendCases} from "./cases.js"
 import {localize} from "./japanese.js"
-import {appendBank} from "./bank.js"
+import {appendHolding} from "./holding.js"
 import { extend, senior } from "./senpai.js"
 // Each turn has a prompt, a meaning with two listening distractors,
 // a model reply, its meaning, a language note and two alternative replies.
@@ -42,7 +43,7 @@ add('travel','搭電車去東京站','你喺車站搵緊去東京站嘅班次。
  ['二番線(にばんせん)の電車(でんしゃ)に乗(の)ってください。','請搭二號月台嘅車。|請喺第二個站落車。|請搭兩點嗰班車。',
  'この電車(でんしゃ)は東京駅(とうきょうえき)に止(と)まりますか。','呢班車會停東京站嗎？',
  '「番線」係月台線號，唔係車廂。「～に止まりますか」可以確認快車停唔停你要去嘅站。','二枚ください。|何時に着きますか。'])
-add('audit','去前台搵受訪同事','到分公司做內部審計，喺接待處確認預約。','接待員',
+add('audit','去前台搵受訪同事','到子公司做內部審計，喺接待處確認預約。','接待員',
  ['いらっしゃいませ。どなたにご用(よう)ですか。','歡迎，你想搵邊位？|歡迎，你叫咩名？|歡迎，你有幾多人？',
  '内部監査部(ないぶかんさぶ)の{name}です。山田(やまだ)さんに会(あ)いに来(き)ました。','我係內部審計部嘅{name}，嚟搵山田先生。',
  '「動詞ます形去ます＋に来ました」表示嚟嘅目的。會面就用「会いに来ました」。','山田さんは今いません。|二人で来ました。'],
@@ -77,7 +78,7 @@ add('finance','核對發票金額','同財務同事核對一張供應商發票�
  ['それは税込(ぜいこ)みですか。','呢個數包唔包稅？|呢個數係稅額嗎？|呢個數打咗折未？',
  'はい、消費税(しょうひぜい)も入(はい)っています。','係，已經包括消費稅。',
  '「税込み」係含稅，「税抜き（ぜいぬき）」係未含稅。核對報價時要分清楚。','いいえ、税抜きです。|来月払います。'])
-add('audit','講清楚審計範圍','同分公司負責人開首次會議，交代今次會查邊啲項目。','山田',
+add('audit','講清楚審計範圍','同子公司負責人開首次會議，交代今次會查邊啲項目。','山田',
  ['今回(こんかい)の監査(かんさ)では、何(なに)を確認(かくにん)しますか。','今次審計會查啲咩？|今次審計要幾多日？|上次審計查咗啲咩？',
  '今回(こんかい)は、経費(けいひ)の承認手続(しょうにんてつづ)きを確認(かくにん)します。','今次我哋會核查開支審批程序。',
  '「今回は」先限定今次嘅範圍。將「経費」換成「購買（こうばい）」就可以講採購審批。','前回は売上を確認しました。|三日間の予定です。'],
@@ -238,14 +239,15 @@ extend((topic,level,focus,title,scene,...turns)=>{
   lesson.turns.forEach(turn=>Object.assign(turn,{focus,level}))
 })
 localize(route)
-appendBank(route)
+appendHolding(route)
+appendCases(route)
 export const lessons = route
 export const turns = lessons.flatMap(l=>l.turns)
 // Keep persisted lesson numbers independent from the suggested order.
 export const mainPath = [
-  1,43,44,2,45,31,32,33,4,5,6,35,8,
-  9,49,46,34,10,11,47,36,50,13,37,14,48,15,38,17,51,39,18,20,
-  21,52,40,22,23,53,41,24,25,42,27,28,29,30,54
+  1,43,44,2,45,31,32,33,4,5,6,35,8,55,62,64,
+  9,49,46,34,10,11,47,36,50,13,37,14,48,15,38,17,51,39,18,20,56,57,58,60,63,65,
+  21,52,40,22,23,53,41,24,25,42,27,28,29,30,54,59,61,66
 ].map(n=>lessons[n-1])
 export const electives = lessons.filter(l=>l.topic==='travel')
 export const dayNumber = l => l.topic==='travel' ? '選択 '+(electives.indexOf(l)+1) : 'DAY '+String(mainPath.indexOf(l)+1).padStart(2,'0')

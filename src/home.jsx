@@ -1,6 +1,7 @@
 import React, { useState } from 'react'
 import {
   House,
+  BriefcaseBusiness,
   Map,
   BookMarked,
   Trophy,
@@ -18,7 +19,9 @@ import {
   Settings2,
 } from 'lucide-react'
 import { useStudy, Fire, Star, Art, Play, JP, Save, Modal } from './ui'
-import { BankLink } from './branch'
+import { ShareLink } from './welcome'
+import { WorldLink } from './world'
+import { HoldingLink } from './branch'
 import { Help } from './ui'
 import { ClassroomLink } from './classroom'
 import { lessons, topics, stages, stageLabels, dayNumber } from './course'
@@ -27,6 +30,7 @@ import { goal, claim, drills, reviewDeck, recommended, week, startRound } from '
 export const pages = [
   ['home', 'ホーム', House],
   ['courses', 'レッスン', Map],
+  ['cases', '海外監査', BriefcaseBusiness],
   ['library', 'フレーズ帳', BookMarked],
   ['achievements', '学習記録', Trophy],
 ]
@@ -124,6 +128,7 @@ function Profile({ close }) {
       <p className="muted">
         学習記録はこのブラウザに一人ずつ保存されます。録音はその場で聞くだけで、送信も保存もされません。
       </p>
+      <ShareLink />
     </Modal>
   )
 }
@@ -162,14 +167,17 @@ function Hero() {
           </span>
           <i />
           <span>
-            <Clock3 size={17} strokeWidth={2.4} /> 約 {l.meeting ? 8 : 5} 分
+            <Clock3 size={17} strokeWidth={2.4} /> 約 {l.meeting || l.arc ? 8 : 5} 分
           </span>
           <i />
           <span>
             <Star size={19} /> +30 XP
           </span>
         </div>
-        <button className="primary heroBtn" onClick={() => start(startRound('lesson', l.turns, l.number))}>
+        <button
+          className="primary heroBtn"
+          onClick={() => start(resume ? p.record : startRound('lesson', l.turns, l.number))}
+        >
           <Triangle size={18} fill="currentColor" strokeWidth={2.7} />
           {action}
         </button>
@@ -344,8 +352,9 @@ export default function Home() {
   return (
     <>
       <Hero />
+      <WorldLink />
       <div className="storyLinks">
-        <BankLink />
+        <HoldingLink />
         <ClassroomLink />
       </div>
       <div className="homeGrid">

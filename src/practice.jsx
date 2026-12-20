@@ -17,7 +17,9 @@ import {
 import { Art, Help, JP, Play, Save, Star, useStudy, stopSound } from './ui'
 import { Rating, Message } from './branch'
 import Recorder from './recorder'
-import { cast } from './bank'
+import { people as cast } from './cases'
+import { advance, caseReward } from './field'
+import { CasePlay, CaseResults } from './caseplay'
 import { endings } from './senpai'
 import { lessons, turns } from './course'
 import { drills, startRound, finish, meetingReward, badges, recommended, reviewDeck } from './study'
@@ -55,7 +57,7 @@ function ListenBox({ t, reveal, ending, hard }) {
 function Partner({ t, hidden = false }) {
   return (
     <div className="partner">
-      <Art id={t.speaker || (t.focus ? 'senpai' : 'shiba')} />
+      <Art id={t.speaker || (t.focus ? 'wasureta' : 'shiba')} />
       <div>
         <small>
           {t.role}
@@ -113,7 +115,7 @@ function Choices({ t, step, round, select, next }) {
       {listening ? <ListenBox t={t} reveal={reveal} ending={ending} hard={round.hard} /> : <Partner t={t} />}
       <h3>
         {ending
-          ? '先輩はどの形を使いましたか？'
+          ? '社長はどの形を使いましたか？'
           : listening
             ? '話の内容と合うのはどれですか？'
             : 'どう答えますか？'}
@@ -235,19 +237,25 @@ export function Practice({ onExit, onResult }) {
   const step = r.steps[r.at]
   const t = turns.find((t) => t.id === step.id)
   const l = lessons[t.number - 1]
-  const [label, Icon] = types[step.mode]
+  const [label, Icon] = types[step.mode] || []
   function next(ok) {
     stopSound()
-    const a = { ...r, at: r.at + 1, answers: [...r.answers, ok], selected: null }
+    const a = advance(r, ok)
     if (a.at === a.steps.length) {
       const done = finish(p, a, today)
       const before = badges(p, today)
       const awards = badges(done, today).filter((b, i) => b[3] >= b[4] && before[i][3] < b[4])
       update(done)
-      onResult({ round: a, awards, reward: meetingReward(p, a, today), xp: done.xp - p.xp })
+      onResult({
+        round: a,
+        awards,
+        reward: caseReward(p, a, today) || meetingReward(p, a, today),
+        xp: done.xp - p.xp,
+      })
     } else update({ ...p, record: a })
     window.scrollTo(0, 0)
   }
+  if (l.arc && r.lesson) return <CasePlay l={l} t={t} step={step} next={next} onExit={onExit} />
   return (
     <main className="practice">
       <div className="practiceTop">
@@ -276,7 +284,7 @@ export function Practice({ onExit, onResult }) {
         {l.meeting && r.lesson && <MeetingProgress lesson={l} t={t} hard={r.hard} />}
         {(t.focus || t.speaker) && ['listen', 'ending'].includes(step.mode) && (
           <div className="seniorTip">
-            <Art id={t.speaker || 'senpai'} />
+            <Art id={t.speaker || 'wasureta'} />
             {t.role} {t.speaker ? ' · ' + cast[t.speaker].label : r.kind !== 'grammar' && ' · ' + t.focus}
           </div>
         )}
@@ -309,6 +317,7 @@ export function Results({ result }) {
   const { p, today, start, go } = useStudy()
   const { round: r, awards, reward, xp } = result
   const current = lessons[r.lesson - 1]
+  if (current?.arc) return <CaseResults l={current} result={result} />
   const misses = [...new Set(r.steps.filter((_, i) => !r.answers[i]).map((s) => s.id))]
   const quiz = r.steps.flatMap((s, i) =>
     ['listen', 'reply', 'ending'].includes(s.mode) ? [r.answers[i]] : [],
@@ -376,9 +385,9 @@ export function Results({ result }) {
             ? 'フレーズ帳に復習したい会話が ' + misses.length + ' 件あります。'
             : 'また明日、復習しましょう！'}
         </p>
-        {current?.bank && (
-          <button className="primary" onClick={() => go('courses/bank')}>
-            ひより銀行に戻る
+        {current?.holding && (
+          <button className="primary" onClick={() => go('courses/holding')}>
+            役員会議に戻る
           </button>
         )}
         {reward && (
@@ -396,7 +405,7 @@ export function Results({ result }) {
             {!r.hard && reward.stars === 3 ? '実戦で挑戦' : 'もう一度挑戦'}
           </button>
         )}
-        <button className={current?.bank ? 'link' : 'primary'} onClick={more}>
+        <button className={current?.holding ? 'link' : 'primary'} onClick={more}>
           {misses.length
             ? '苦手な会話を復習'
             : !next

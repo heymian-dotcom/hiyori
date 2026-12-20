@@ -10,12 +10,14 @@ import {
   Lock,
   Lightbulb,
 } from 'lucide-react'
-import { BankLink, Bank, Stamps, Bridge } from './branch'
+import { HoldingLink, Holding, Stamps, Bridge } from './branch'
 import { Help } from './ui'
 import { ClassroomLink, Classroom } from './classroom'
 import { topics, lessons, stages, turns, mainPath, electives } from './course'
 import { Art, JP, Play, Save, simple, useStudy, resolve, Star } from './ui'
 import { badges, startRound, pad } from './study'
+import { WorldLink, CaseSummary, CaseWord } from './world'
+import { caseLink } from './field'
 import { LearningCard } from './home'
 function PageTitle({ icon: Icon, title, children }) {
   return (
@@ -29,11 +31,12 @@ function PageTitle({ icon: Icon, title, children }) {
   )
 }
 export function Courses({ category, number }) {
-  const { p, start } = useStudy()
+  const { p, start, go } = useStudy()
   const [level, set] = useState('')
   const selected = topics.find((t) => t.id === category)
   if (category === 'bridge') return <Bridge key={number} number={number} />
-  if (category === 'bank') return <Bank />
+  // Keep previously shared WhatsApp links working.
+  if (category === 'holding' || category === 'bank') return <Holding />
   if (category === 'senpai') return <Classroom />
   const list = [...mainPath, ...electives].filter(
     (l) => (!selected || selected.id === l.topic) && (!level || l.level === level),
@@ -45,8 +48,9 @@ export function Courses({ category, number }) {
           クリア {p.done.length} / {lessons.length} 課
         </b>
       </PageTitle>
+      <WorldLink />
       <div className="storyLinks">
-        <BankLink />
+        <HoldingLink />
         <ClassroomLink />
       </div>
       <div className="topicNav">
@@ -87,7 +91,7 @@ export function Courses({ category, number }) {
             <button
               key={l.number}
               className="panel lessonRow"
-              onClick={() => start(startRound('lesson', l.turns, l.number))}
+              onClick={() => (l.arc ? go(caseLink(l)) : start(startRound('lesson', l.turns, l.number)))}
             >
               <div className={'lessonNum ' + (done ? 'done' : '')}>
                 {done ? (
@@ -125,6 +129,7 @@ export function Library() {
   const tabs = [
     ['all', '全部', turns],
     ['saved', '保存済み', saved],
+    ['files', '海外監査', turns.filter((t) => t.arc)],
     ['due', '要復習', due],
   ]
   const list = tabs
@@ -142,12 +147,16 @@ export function Library() {
             t.tip,
             t.focus,
             t.role,
+            t.reaction,
+            t.reactionZh,
+            ...(t.word || []),
           ].join(' '),
           user,
         )
           .replaceAll('{name}', user)
           .toLowerCase()
-          .includes(search.trim().toLowerCase()) || simple(t.reply + t.prompt).includes(search.trim()),
+          .includes(search.trim().toLowerCase()) ||
+        simple(t.reply + t.prompt + (t.reaction || '') + (t.word?.[0] || '')).includes(search.trim()),
     )
   return (
     <>
@@ -223,6 +232,12 @@ export function Library() {
                 </div>
                 <Save t={t} />
               </div>
+              {t.arc && (
+                <a className="roleLink" href={'#' + caseLink(lessons[t.number - 1])}>
+                  <Art id={t.speaker} />
+                  {t.role} と練習 <ChevronRight size={14} />
+                </a>
+              )}
               <div className="speech">
                 <Play part="q" t={t} />
                 <div>
@@ -235,7 +250,15 @@ export function Library() {
                   <JP text={t.reply} kana={kana} />
                 </div>
               </div>
-              <Help text={[t.meaning, t.zh, t.note]} />
+              {t.arc && (
+                <div className="speech npcLine">
+                  <Play t={t} part="r" />
+                  <div>
+                    <JP text={t.reaction} kana={kana} />
+                  </div>
+                </div>
+              )}
+              <Help text={[t.meaning, t.zh, t.reactionZh, t.note]} />
               <div className="row">
                 <details>
                   <summary>
@@ -243,6 +266,7 @@ export function Library() {
                     ポイント
                   </summary>
                   <p>{t.tip}</p>
+                  {t.word && <CaseWord t={t} />}
                 </details>
                 <button className="link" onClick={() => start(startRound('speak', [t]))}>
                   話す練習 <ChevronRight size={17} />
@@ -296,6 +320,7 @@ export function Achievements() {
         </section>
         <LearningCard />
       </div>
+      <CaseSummary />
       <Stamps />
       <h2>
         バッジ{' '}

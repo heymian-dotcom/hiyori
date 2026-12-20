@@ -11,8 +11,9 @@ import {
   BriefcaseBusiness,
   BadgeCheck,
 } from 'lucide-react'
+import { WorldLink } from './world'
 import Recorder from './recorder'
-import { cast, followUps, proposals } from './bank'
+import { cast, followUps, proposals } from './holding'
 import { lessons } from './course'
 import { dailyCase, meetings, completeProposal, pad, startRound } from './study'
 import { useStudy, Art, Star, Play, Help, Modal, JP, stopSound } from './ui'
@@ -26,13 +27,13 @@ function Trio() {
     </div>
   )
 }
-export function BankLink() {
+export function HoldingLink() {
   const { p, today } = useStudy()
   return (
-    <a className="bankLink" href="#courses/bank">
+    <a className="holdingLink" href="#courses/holding">
       <Trio />
       <div>
-        <h2>ひより銀行の役員会議</h2>
+        <h2>地域統括の役員会議</h2>
         <span>{p.dailyCases?.includes(today) ? '本日のボーナス獲得！' : '日替わり会議 +15 XP'} ・ 雑談</span>
       </div>
       <ChevronRight size={21} />
@@ -109,9 +110,9 @@ function Profiles() {
     <section className="people">
       <h2>役員と雑談してみよう</h2>
       <p>
-        「総行長」「1号」「2号」は物語の中の呼び名です。本人には「頭取」「秋山取締役」など、役職や名前で話しかけましょう。
+        「1号」「2号」は物語の中だけの呼び名です。本人には「神田社長」「森さん」「秋山取締役」と呼びかけましょう。
       </p>
-      <Help text="「總行長」「1號」「2號」係故事入面嘅代號。當面用職銜或者姓氏，例如「頭取」「秋山取締役」「森さん」。每人有兩段閒聊可以練。" />
+      <Help text="「1號」「2號」係故事入面嘅代號。當面用職銜或者姓氏，例如「社長」「秋山取締役」「森さん」。每人有兩段閒聊可以練。" />
       <div className="profiles">
         {Object.entries(cast).map(([id, c]) => (
           <article className={'panel dossier ' + id} key={id}>
@@ -130,7 +131,7 @@ function Profiles() {
             <Help text={c.zh} />
             <div className="talkButtons">
               {lessons
-                .filter((l) => l.bank && !l.meeting && l.turns[0].speaker === id)
+                .filter((l) => l.holding && !l.meeting && l.turns[0].speaker === id)
                 .map((l) => (
                   <button key={l.number} onClick={() => start(startRound('lesson', l.turns, l.number))}>
                     <span className={'level ' + l.level}>{l.level}</span>
@@ -154,7 +155,7 @@ const tabs = [
   ['人物と雑談', Users],
   ['スタンプ', Award],
 ]
-export function Bank() {
+export function Holding() {
   const { p, start, today } = useStudy()
   const [tab, setTab] = useState(0)
   const [hard, setHard] = useState(!!p.record?.hard)
@@ -163,7 +164,7 @@ export function Bank() {
   const launch = (l) => start(startRound('lesson', l.turns, l.number, hard))
   const resume = lessons[p.record?.lesson - 1]
   return (
-    <div className="bank">
+    <div className="holding">
       <div className="row returnBar">
         <a className="link" href="#courses">
           <ChevronLeft size={16} />
@@ -171,7 +172,7 @@ export function Bank() {
         </a>
         <span>獲得した星　{Object.values(p.marks || {}).reduce((a, b) => a + b, 0)} / 18</span>
       </div>
-      <section className="bankHero">
+      <section className="holdingHero">
         <div className="skyline" aria-hidden="true">
           <i />
           <i />
@@ -181,20 +182,21 @@ export function Bank() {
           <i />
         </div>
         <Trio />
-        <div className="bankIntro">
+        <div className="holdingIntro">
           <span>
-            <BriefcaseBusiness size={15} /> ひより銀行　・　内部監査室
+            <BriefcaseBusiness size={15} /> ひよりAPACホールディングス
           </span>
           <h1>役員会議で腕試し</h1>
           <p>
-            慎重な神田頭取と、決断を急ぐ秋山取締役。
+            慎重な神田社長と、決断を急ぐ秋山取締役。
             <br className="desktopBreak" />
             二人の話を聞き、納得してもらえる案を出そう。
           </p>
-          <Help text="你係虛構嘅日和銀行內部審計員。總行長做事審慎，想接任嘅2號行長就想快啲拍板，兩人成日意見不合。先聽清楚各自要求，再提折衷方案，最後同1號行長確認負責人同限期。" />
+          <Help text="你喺日和亞太區控股公司做內審，負責同日本總部及區內子公司溝通。社長做事審慎，想接任嘅2號就想快啲拍板，兩人成日意見不合。先聽清楚各自要求，再提折衷方案，最後同1號確認負責人同限期。" />
         </div>
       </section>
-      <div className="bankTabs" role="group" aria-label="ひより銀行">
+      <WorldLink compact />
+      <div className="holdingTabs" role="group" aria-label="役員会議">
         {tabs.map(([name, Icon], i) => (
           <button key={name} onClick={() => setTab(i)} aria-pressed={tab === i}>
             <Icon size={18} />
@@ -202,8 +204,8 @@ export function Bank() {
           </button>
         ))}
       </div>
-      {resume?.bank && (
-        <button className="resumeBank row" onClick={() => start(p.record)}>
+      {resume?.holding && (
+        <button className="resumeHolding row" onClick={() => start(p.record)}>
           <span>続きから　{resume.title}</span>
           <b>
             {p.record.at + 1} / {p.record.steps.length} <ChevronRight size={17} />
@@ -298,7 +300,7 @@ export function Bank() {
           </details>
         </>
       )}
-      <small className="fiction">ひより銀行と登場人物は架空の設定です。</small>
+      <small className="fiction">この物語の会社と登場人物は架空の設定です。</small>
     </div>
   )
 }
@@ -308,11 +310,11 @@ export function Bridge({ number }) {
   const l = meetings.find((item) => item.number === number)
   if (l) return <Proposal l={l} />
   return (
-    <section className="bank">
+    <section className="holding">
       <div className="row returnBar">
-        <a className="link" href="#courses/bank">
+        <a className="link" href="#courses/holding">
           <ChevronLeft size={16} />
-          ひより銀行
+          役員会議
         </a>
         <span>達成　{Object.keys(p.proposals || {}).length} / 6</span>
       </div>
@@ -329,7 +331,7 @@ export function Bridge({ number }) {
       <p className="gameHint">
         選択肢はありません。話した後、お手本と比べて自己評価します。各場面で1日1回 +10 XP。
       </p>
-      <Help text="聽完總行長同2號嘅要求，試吓用30秒講一個兼顧雙方嘅方案。可以錄低自己把聲，再同示範比較。自評兩項都做到，每個場景每日可獲10 XP。" />
+      <Help text="聽完社長同2號嘅要求，試吓用30秒講一個兼顧雙方嘅方案。可以錄低自己把聲，再同示範比較。自評兩項都做到，每個場景每日可獲10 XP。" />
       <div className="meetings">
         {meetings.map((m, i) => (
           <a key={m.number} className="panel case" href={'#courses/bridge/' + m.number}>

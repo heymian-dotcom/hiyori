@@ -1,3 +1,4 @@
+import { caseBadges, caseReward, caseSteps, shuffle } from './field.js'
 import { groups, endings } from './senpai.js'
 import { lessons, turns, stages, mainPath } from './course.js'
 export const drills = [
@@ -38,6 +39,10 @@ export function emptyProfile() {
     memory: {},
     rewards: [],
     rounds: 0,
+    files: {},
+    calls: {},
+    callProgress: {},
+    fileDays: [],
     marks: {},
     gold: [],
     dailyCases: [],
@@ -84,7 +89,18 @@ export function dailyCase(today) {
   return meetings[Math.floor(Date.parse(today) / 86400000) % meetings.length]
 }
 export function startRound(kind, deck, lesson = null, challenge = false) {
-  const hard = !!(kind === 'lesson' && lessons[lesson - 1]?.meeting && challenge)
+  const scene = kind === 'lesson' && lessons[lesson - 1]
+  if (scene?.arc)
+    return {
+      kind,
+      lesson,
+      hard: !!challenge,
+      steps: caseSteps(scene, challenge),
+      at: 0,
+      answers: [],
+      selected: null,
+    }
+  const hard = !!(scene?.meeting && challenge)
   const modes = hard
     ? ['listen', 'speak', 'reply']
     : kind === 'lesson'
@@ -93,11 +109,7 @@ export function startRound(kind, deck, lesson = null, challenge = false) {
   const steps = deck.flatMap((t, index) =>
     modes.map((m) => {
       const mode = kind === 'grammar' ? (index < 3 ? 'listen' : 'ending') : m
-      const order = [0, 1, 2]
-      for (let i = 2; i > 0; i--) {
-        const j = Math.floor(Math.random() * (i + 1))
-        ;[order[i], order[j]] = [order[j], order[i]]
-      }
+      const order = shuffle(3)
       return { id: t.id, mode, order }
     }),
   )
@@ -116,8 +128,9 @@ export function meetingReward(p, r, today) {
   return { stars, starXP, daily, gold, bonus, stamp: best < 2 && stars >= 2 }
 }
 export function finish(p, r, today) {
+  const field = caseReward(p, r, today)
   const reward = meetingReward(p, r, today)
-  const xp = (r.kind === 'lesson' ? 30 : 10) + (reward?.bonus || 0)
+  const xp = (r.kind === 'lesson' ? 30 : 10) + (reward?.bonus || field?.bonus || 0)
   const done = r.lesson ? [...new Set([...p.done, r.lesson])] : p.done
   const memory = { ...p.memory }
   const ids = new Set(r.steps.map((s) => s.id))
@@ -129,6 +142,7 @@ export function finish(p, r, today) {
   }
   return {
     ...p,
+    ...(field && { files: field.files, fileDays: field.fileDays }),
     ...(reward && {
       marks: { ...p.marks, [r.lesson]: Math.max(p.marks?.[r.lesson] || 0, reward.stars) },
       dailyCases: reward.daily ? [...(p.dailyCases || []), today] : p.dailyCases || [],
@@ -167,7 +181,7 @@ export function badges(p, today) {
       6,
     ],
     [
-      'senpai',
+      'wasureta',
       '先輩の相棒',
       '使役・受身・使役受身を各1課クリア',
       groups.slice(0, 3).filter((f) => p.done.some((n) => lessons[n - 1].focus === f)).length,
@@ -177,7 +191,7 @@ export function badges(p, today) {
       'president',
       '役員の顔なじみ',
       '役員との雑談を6つクリア',
-      p.done.filter((n) => lessons[n - 1].bank && !lessons[n - 1].meeting).length,
+      p.done.filter((n) => lessons[n - 1].holding && !lessons[n - 1].meeting).length,
       6,
     ],
     [
@@ -190,6 +204,14 @@ export function badges(p, today) {
     ['two', '頼れる調整役', '日替わり会議のボーナスを7日分獲得', p.dailyCases?.length || 0, 7],
     ['talk', '二人の橋渡し', '6つの場面で二人の要望に応える', Object.keys(p.proposals || {}).length, 6],
     ['medal', '交渉の達人', '実戦で金メダルを6つ集める', p.gold?.length || 0, 6],
+    ...caseBadges(p),
+    [
+      'headphones',
+      '電話の達人',
+      '5人との電話で一度ずつ、3回とも「言えた」を達成',
+      Object.values(p.calls || {}).filter((c) => c.best === 3).length,
+      5,
+    ],
     ['star', '日本語の達人', '30レッスンをクリア', p.done.length, 30],
   ]
 }

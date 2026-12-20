@@ -29,6 +29,13 @@ export default function Recorder() {
     },
     [clip],
   )
+  useEffect(() => {
+    function pauseOnHide() {
+      if (document.hidden) stop()
+    }
+    document.addEventListener('visibilitychange', pauseOnHide)
+    return () => document.removeEventListener('visibilitychange', pauseOnHide)
+  }, [])
   async function begin() {
     stopSound()
     set('pending')
@@ -37,7 +44,8 @@ export default function Recorder() {
     try {
       if (!navigator.mediaDevices?.getUserMedia || !window.MediaRecorder) throw Error('unsupp')
       stream = await navigator.mediaDevices.getUserMedia({ audio: true })
-      if (!alive.current) {
+      if (!alive.current || document.hidden) {
+        if (alive.current) set('idle')
         stream.getTracks().forEach((t) => t.stop())
         return
       }

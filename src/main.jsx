@@ -8,6 +8,11 @@ import { Practice, Results } from './practice'
 import './style.css'
 import './classroom.css'
 import './branch.css'
+import './cases.css'
+import { Welcome } from './welcome'
+import { PhoneSession } from './phone'
+import { calls } from './calls'
+import { World } from './world'
 import { lessons } from './course'
 
 const key = 'hiyori-v1'
@@ -55,6 +60,8 @@ function App() {
     }
     const check = () => setToday(dayKey())
     window.addEventListener('hashchange', hash)
+    // Handle a shared fragment applied while the first frame was rendering.
+    if (route() !== path) hash()
     window.addEventListener('focus', check)
     const t = setInterval(check, 20000)
     return () => {
@@ -73,10 +80,24 @@ function App() {
   function update(profile) {
     setDB((current) => ({ ...current, [user]: profile }))
   }
+  function join(who) {
+    stopSound()
+    setDB((current) => ({ ...current, user: who }))
+    setResult(null)
+    ask(null)
+    try {
+      history.replaceState(null, '', '#cases')
+    } catch {
+      location.hash = 'cases'
+    }
+    setPath('cases')
+    window.scrollTo(0, 0)
+    notify('こんにちは、' + who + '！')
+  }
   function switchUser(who) {
     setDB((current) => ({ ...current, user: who }))
     setResult(null)
-    if (page !== 'courses') go('home')
+    if (page !== 'courses' && page !== 'cases') go('home')
     notify('こんにちは、' + who + '！')
   }
   function enter(record) {
@@ -92,6 +113,7 @@ function App() {
         !!p.record.hard === !!round.hard &&
         p.record.lesson === round.lesson &&
         (round.kind === 'grammar' ||
+          (round.kind === 'lesson' && !!lessons[round.lesson - 1]?.arc) ||
           (round.steps.length === p.record.steps.length &&
             round.steps.every((s, i) => s.id === p.record.steps[i].id)))
       )
@@ -103,15 +125,22 @@ function App() {
   const regular = pages.some(([id]) => id === page) ? page : 'home'
   return (
     <Context.Provider value={value}>
-      {inPractice ? (
+      {page === 'play' ? (
+        <Welcome profile={category} onPick={join} />
+      ) : page === 'call' && Object.hasOwn(calls, category) ? (
+        <PhoneSession key={user + category} who={category} />
+      ) : inPractice ? (
         <Practice
           onExit={() => {
+            const lesson = lessons[p.record.lesson - 1]
             go(
-              lessons[p.record.lesson - 1]?.bank
-                ? 'courses/bank'
-                : p.record.classroom || p.record.kind === 'grammar'
-                  ? 'courses/senpai'
-                  : 'home',
+              lesson?.arc
+                ? 'cases/' + lesson.arc
+                : lesson?.holding
+                  ? 'courses/holding'
+                  : p.record.classroom || p.record.kind === 'grammar'
+                    ? 'courses/senpai'
+                    : 'home',
             )
             notify('途中から再開できます。')
           }}
@@ -126,7 +155,9 @@ function App() {
         <>
           <Header page={regular} />
           <main className={'container ' + regular} key={user + regular}>
-            {regular === 'courses' ? (
+            {regular === 'cases' ? (
+              <World section={category} number={Number(number)} key={path} />
+            ) : regular === 'courses' ? (
               <Courses category={category} number={Number(number)} />
             ) : regular === 'library' ? (
               <Library />

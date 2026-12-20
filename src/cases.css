@@ -1,0 +1,2924 @@
+/* The three stories keep the warm paper of Hiyori, with a colour for each destination. */
+.world-port,
+.cases {
+  --accent: #23647d;
+  --soft: #eaf6fc;
+  --edge: #bddfeb;
+  --fade: 233, 247, 252;
+}
+.world-visit {
+  --accent: #9e4754;
+  --soft: #fff1ee;
+  --edge: #f4c6bf;
+  --fade: 255, 241, 238;
+}
+.world-press {
+  --accent: #32675a;
+  --soft: #eaf6ef;
+  --edge: #b6dece;
+  --fade: 234, 246, 239;
+}
+.worldLink,
+.caseHub,
+.caseGame,
+.report,
+.peoplePage,
+.notebook,
+.fieldPractice {
+  line-break: strict;
+  overflow-wrap: anywhere;
+}
+.worldLink,
+.worldLinkCopy > div,
+.worldTitle,
+.worldTitle h1 a,
+.fieldNav,
+.fieldNav a,
+.routeTabs a,
+.arcLabel,
+.arcMeta,
+.arcMeta > span,
+.caseSwitch,
+.caseSwitch button,
+.fileStars,
+.episode,
+.resumeFile,
+.dailyFile,
+.caseSummary .row b,
+.pinShelf,
+.orgTeaser > span,
+.orgTeaser strong,
+.identity,
+.rapport,
+.pinBoard span,
+.docButton,
+.fieldLocation,
+.fieldLocation span,
+.fieldAudio,
+.transcript,
+.fieldTask b,
+.fieldChoices button,
+.resultSpeech,
+.npcAnswer,
+.docPerson,
+.gradeHead,
+.earnedPin,
+.roleLink,
+.buildTools button,
+.assistLink {
+  display: flex;
+  align-items: center;
+}
+.caseView {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+.castArt {
+  overflow: hidden;
+  position: relative;
+  isolation: isolate;
+  align-self: stretch;
+}
+.drawnCast {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  align-items: flex-end;
+  justify-content: center;
+  isolation: isolate;
+}
+.drawnCast img {
+  object-fit: contain;
+  object-position: center bottom;
+  filter: drop-shadow(0px 5px 3px #452f2138);
+  position: relative;
+  flex: none;
+  max-width: none;
+}
+.cast3 img {
+  height: 76%;
+  width: 42%;
+  margin: 0 -6% -1%;
+}
+.cast3 img:first-child {
+  height: 92%;
+  width: 49%;
+  order: 1;
+  z-index: 1;
+}
+.cast3 img:last-child {
+  order: 2;
+}
+.cast1 img {
+  height: 91%;
+  width: 83%;
+  margin-bottom: -1.5%;
+}
+.cast2 img {
+  height: 87%;
+  width: 57%;
+  margin: 0 -5% -1%;
+}
+.cast2 img:first-child {
+  height: 79%;
+}
+.worldLink {
+  position: relative;
+  isolation: isolate;
+  border-radius: 22px;
+  margin-top: 19px;
+  min-height: 112px;
+  background: var(--soft);
+  border: 1px solid var(--edge);
+  color: var(--accent);
+  overflow: hidden;
+  padding: 0 23px 0 0;
+  gap: 22px;
+}
+.worldLink:hover,
+.orgTeaser:hover,
+.caseSummary:hover,
+.entry:hover,
+.episode:hover,
+.dailyFile:hover {
+  box-shadow: 0 5px 0 #815b3510;
+  transform: translateY(-2px);
+}
+.worldLink .castArt {
+  width: 36%;
+  flex-shrink: 0;
+}
+.worldLink .caseView {
+  mask-image: linear-gradient(90deg, black 66%, transparent 100%);
+}
+.worldLink .drawnCast {
+  width: 85%;
+}
+.worldLink .cast3 img {
+  margin-inline: -9%;
+  height: 92%;
+}
+.worldLink .cast3 img:first-child {
+  height: 103%;
+}
+.worldLink .cast1 img {
+  height: 101%;
+}
+.worldLinkCopy {
+  flex: 1;
+  padding: 14px 0;
+}
+.worldLinkCopy > div {
+  gap: 12px;
+}
+.worldLinkCopy b {
+  font-size: clamp(20px, 2vw, 24px);
+  font-weight: 850;
+}
+.worldLinkCopy > div span {
+  padding: 4px 10px;
+  border-radius: 18px;
+  background: var(--accent);
+  color: white;
+  font-size: 14px;
+  font-weight: 750;
+}
+.worldLinkCopy p {
+  font-size: 16px;
+  font-weight: 600;
+  color: var(--accent);
+  margin-top: 4px;
+}
+.caseShort {
+  text-align: center;
+}
+.caseShort span {
+  display: block;
+  font-size: 13px;
+  margin-top: 2px;
+}
+.caseShort strong {
+  font-size: 18px;
+}
+.worldLink.reduced {
+  min-height: 80px;
+  margin-top: 16px;
+}
+.worldLink.reduced .castArt {
+  width: 27%;
+}
+.worldLink.reduced .worldLinkCopy > div {
+  display: inline-flex;
+}
+.worldLink.reduced .worldLinkCopy b {
+  font-size: 20px;
+}
+.worldLink.reduced .worldLinkCopy p {
+  display: inline-block;
+  margin: 0 0 0 14px;
+  font-size: 14px;
+}
+.worldTitle {
+  justify-content: space-between;
+  gap: 12px;
+  margin: 0 0 19px;
+}
+.worldTitle h1 a {
+  gap: 10px;
+  font-size: 29px;
+  font-weight: 875;
+}
+.worldTitle h1 svg {
+  color: var(--rust);
+}
+.fieldNav {
+  gap: 9px;
+}
+.fieldNav a {
+  border: 1px solid #e9dccd;
+  min-height: 42px;
+  padding: 0 15px;
+  font-size: 15px;
+  font-weight: 700;
+  color: #705445;
+  background: white;
+  border-radius: 14px;
+  box-shadow: 0 2px #f0e4d9;
+}
+.fieldNav a svg {
+  margin-right: 6px;
+  color: var(--rust);
+}
+.fieldNav a:hover,
+.fieldNav a[aria-current] {
+  background: #fff0df;
+  border-color: #ffba96;
+  color: #b44a24;
+}
+.routeTabs {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 12px;
+  margin-bottom: 16px;
+}
+.routeTabs a {
+  gap: 8px;
+  justify-content: center;
+  min-height: 51px;
+  border: 1.5px solid var(--edge);
+  color: var(--accent);
+  background: #fff;
+  font-weight: 780;
+  border-radius: 16px;
+  font-size: 17px;
+}
+.routeTabs small {
+  color: inherit;
+  font-size: 14px;
+  font-weight: 700;
+  padding: 0 8px;
+  background: var(--soft);
+  border-radius: 20px;
+}
+.routeTabs a:hover {
+  background: var(--soft);
+}
+.routeTabs a[aria-current] {
+  background: var(--accent);
+  border-color: var(--accent);
+  color: white;
+  box-shadow: 0 3px 0 #45302118;
+}
+.routeTabs a[aria-current] small {
+  background: #ffffff24;
+}
+.backStory {
+  margin: 8px 0 16px;
+  width: max-content;
+}
+.resumeFile {
+  color: #a63e22;
+  padding: 12px 15px;
+  border: 1px solid #ffd0b6;
+  border-radius: 14px;
+  margin: 0 0 14px;
+  gap: 7px;
+  background: #fff0db;
+  font-size: 15px;
+  font-weight: 700;
+}
+.arcCard {
+  border: 1px solid var(--edge);
+  background: var(--soft);
+  display: grid;
+  grid-template-columns: 49% 51%;
+  border-radius: 26px;
+  isolation: isolate;
+  overflow: hidden;
+  box-shadow: 0 4px #77573908;
+}
+.arcCard .castArt {
+  grid-column: 2;
+  grid-row: 1;
+  min-height: 315px;
+  margin-left: -16%;
+  z-index: -1;
+}
+.arcCard .caseView {
+  mask-image: linear-gradient(90deg, transparent 14%, #000 40%);
+}
+.arcCard .drawnCast {
+  left: 16%;
+  bottom: -1%;
+  justify-content: center;
+}
+.arcIntro {
+  padding: 28px 0 25px clamp(18px, 3vw, 36px);
+  grid-column: 1;
+  grid-row: 1;
+}
+.arcLabel {
+  font-size: 14px;
+  font-weight: 750;
+  gap: 4px;
+  color: var(--accent);
+}
+.arcIntro h2 {
+  font-size: clamp(25px, 3vw, 37px);
+  color: #2e312e;
+  margin: 6px 0 7px;
+}
+.arcIntro > p {
+  font-size: 16px;
+  line-height: 1.75;
+  font-weight: 500;
+  color: #4b514e;
+}
+.arcIntro .help button {
+  background: #ffffffd9;
+  color: var(--accent);
+  border-color: var(--edge);
+}
+.arcMeta {
+  gap: 17px;
+  margin: 6px 0 16px;
+}
+.arcMeta > span {
+  gap: 5px;
+  font-size: 14px;
+  font-weight: 700;
+  color: #63574c;
+}
+.arcMeta > .level {
+  font-size: 13px;
+  color: var(--accent);
+  padding: 3px 8px;
+  background: #fffd;
+  border: 1px solid var(--edge);
+}
+.launch {
+  display: grid;
+  grid-template-columns: 1fr 1.1fr;
+  gap: 12px 15px;
+}
+.caseSwitch {
+  padding: 4px;
+  gap: 3px;
+  background: #ffffffbf;
+  border: 1px solid var(--edge);
+  border-radius: 15px;
+}
+.caseSwitch button {
+  flex: 1;
+  gap: 4px;
+  font-size: 15px;
+  justify-content: center;
+  color: var(--accent);
+  height: 100%;
+  border-radius: 11px;
+  font-weight: 720;
+  white-space: nowrap;
+  min-height: 39px;
+}
+.caseSwitch button[aria-pressed='true'] {
+  background: var(--accent);
+  color: white;
+}
+.launchButton {
+  white-space: nowrap;
+  padding: 0 13px;
+  font-size: 16px;
+  gap: 6px;
+}
+.launch small {
+  grid-column: 1/-1;
+  color: #5c635c;
+  font-weight: 500;
+  font-size: 13px;
+}
+.fieldColumns {
+  display: grid;
+  grid-template-columns: minmax(0, 1.83fr) minmax(295px, 1fr);
+  gap: 27px;
+  margin-top: 26px;
+}
+.fieldColumns aside {
+  display: flex;
+  flex-direction: column;
+  gap: 18px;
+}
+.episodeList > .row,
+.docTitle {
+  margin: 5px 0 16px;
+}
+.episodeList h2 svg,
+.docTitle h2 svg,
+.caseSummary h2 svg {
+  color: var(--accent);
+}
+.episode {
+  position: relative;
+  gap: 20px;
+  padding: 12px 22px;
+  border-radius: 19px;
+  margin-bottom: 12px;
+  min-height: 112px;
+}
+.episode.highlighted {
+  border-color: var(--edge);
+  background: linear-gradient(110deg, #fff 18%, var(--soft));
+}
+.episodeIndex {
+  font-size: 16px;
+  background: var(--soft);
+  color: var(--accent);
+  width: 43px;
+  height: 43px;
+  display: grid;
+  place-items: center;
+  border-radius: 15px;
+  flex: none;
+  font-weight: 780;
+}
+.highlighted .episodeIndex {
+  background: var(--accent);
+  color: white;
+}
+.episode small {
+  font-size: 14px;
+  color: #796454;
+}
+.episode h3 {
+  margin: 4px 0 6px;
+}
+.episode > img {
+  margin-left: auto;
+  width: 78px;
+}
+.episode > svg {
+  color: var(--accent);
+}
+.fileStars {
+  gap: 3px;
+}
+.fileStars i {
+  display: flex;
+}
+.fileStars i.missing {
+  filter: grayscale(1);
+  opacity: 0.27;
+}
+.fileStars i.missing svg path:first-child {
+  stroke-width: 1.5px;
+}
+.dailyFile {
+  background: linear-gradient(105deg, #fff4d4, #fff6e6);
+  border: 1px solid #ffdead;
+  color: #784112;
+  border-radius: 21px;
+  padding: 18px 16px;
+  gap: 16px;
+}
+.dailyFile > img {
+  width: 25%;
+}
+.dailyFile > div {
+  flex: 1;
+}
+.dailyFile b,
+.dailyFile span,
+.dailyFile strong {
+  display: block;
+}
+.dailyFile b {
+  font-size: 16px;
+  color: #a14623;
+}
+.dailyFile span,
+.dailyFile small {
+  font-size: 13px;
+  color: #8d5e38;
+}
+.dailyFile span {
+  margin: 6px 0 2px;
+}
+.dailyFile strong {
+  font-size: 16px;
+}
+.caseSummary,
+.orgTeaser {
+  display: block;
+  padding: 20px;
+}
+.caseSummary .row b {
+  gap: 4px;
+  font-size: 14px;
+  color: #997443;
+}
+.caseSummary h2 {
+  font-size: 20px;
+  gap: 6px;
+}
+.pinShelf {
+  gap: 8px;
+  justify-content: space-around;
+  margin: 16px auto 10px;
+  max-width: 420px;
+}
+.pinShelf img {
+  width: 23%;
+  max-width: 94px;
+}
+.unearned {
+  filter: grayscale(0.6);
+  opacity: 0.51;
+}
+.caseSummary p,
+.orgTeaser p {
+  font-size: 14px;
+  font-weight: 510;
+}
+.orgTeaser > span {
+  font-size: 16px;
+  color: var(--accent);
+  gap: 7px;
+  font-weight: 750;
+}
+.orgTeaser p {
+  margin: 9px 0 13px;
+}
+.orgTeaser strong {
+  font-size: 14px;
+  gap: 4px;
+  color: #b84724;
+}
+.achievements > .caseSummary {
+  display: grid;
+  align-items: center;
+  grid-template-columns: 1fr 1fr;
+  gap: 4px 50px;
+  margin: 22px 0;
+  padding: 22px 27px;
+}
+.achievements .pinShelf {
+  margin: 0 0 0 auto;
+  grid-column: 2;
+  grid-row: 1/3;
+  width: 100%;
+}
+.fictionNote {
+  text-align: center;
+  font-size: 13px;
+  color: #806e5f;
+  margin: 25px 0 4px;
+}
+.company {
+  display: grid;
+  grid-template-columns: 1.25fr 1fr;
+  align-items: center;
+  gap: 32px;
+  padding: 28px;
+  margin-bottom: 28px;
+  background: linear-gradient(120deg, #e9f5fb, #f8fcff);
+  border-color: #c4e1ee;
+}
+.company h2 {
+  color: var(--accent);
+  margin: 4px 0 8px;
+}
+.company p {
+  color: #425964;
+}
+.orgMap {
+  text-align: center;
+  font-size: 13px;
+  color: #477b94;
+  margin: 15px 0 0;
+}
+.orgMap strong,
+.orgMap strong small {
+  display: block;
+  color: #30596d;
+}
+.orgMap strong {
+  border-radius: 13px;
+  background: white;
+  padding: 6px 10px;
+  font-size: 14px;
+  border: 1px solid #c4e1ee;
+}
+.orgMap strong:nth-of-type(2) {
+  background: var(--accent);
+  color: white;
+  border-color: var(--accent);
+}
+.orgMap strong small {
+  font-size: 12px;
+}
+.orgRoles > div:not(.help) {
+  padding: 11px 0;
+}
+.orgRoles b {
+  display: block;
+  color: var(--accent);
+  margin-bottom: 3px;
+}
+.peoplePage > .row,
+.notebook > .row {
+  margin-bottom: 8px;
+}
+.roleGrid {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 16px;
+  margin: 20px 0;
+}
+.roleCard {
+  padding: 18px 22px;
+  display: flex;
+  flex-direction: column;
+}
+.identity {
+  gap: 18px;
+  margin: 0 0 12px;
+}
+.identity img {
+  width: 98px;
+}
+.identity h3 {
+  font-size: 22px;
+  margin: 3px 0;
+}
+.identity span {
+  font-size: 13px;
+  color: var(--accent);
+  font-weight: 670;
+}
+.roleCard > p {
+  font-size: 15px;
+  line-height: 1.8;
+}
+.rapport {
+  gap: 8px;
+  align-items: baseline;
+  font-size: 14px;
+  background: var(--soft);
+  color: #27566b;
+  border-radius: 12px;
+  padding: 12px 14px;
+  margin: 11px 0 3px;
+  line-height: 1.65;
+  font-weight: 550;
+}
+.rapport svg {
+  align-self: flex-start;
+  margin-top: 4px;
+}
+.roleCard > .link {
+  margin-top: auto;
+  padding: 8px 0 4px;
+}
+.pinBoard {
+  display: grid;
+  grid-template-columns: repeat(4, 1fr);
+  gap: 14px;
+  margin: 18px 0;
+}
+.pinBoard section {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  text-align: center;
+  padding: 20px 12px;
+}
+.pinBoard img {
+  width: 60%;
+  max-width: 134px;
+  margin-bottom: 12px;
+}
+.pinBoard small {
+  margin: 5px 0 8px;
+  font-size: 13px;
+}
+.pinBoard span {
+  color: var(--accent);
+  font-weight: 760;
+  gap: 4px;
+  margin-top: auto;
+}
+.notebook > p {
+  font-size: 14px;
+  margin: 16px 0 27px;
+}
+.entries {
+  margin: 22px 0;
+}
+.entries h2,
+.entry.earned h3 {
+  color: var(--accent);
+}
+.entryList {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 13px;
+  margin: 14px 0 22px;
+}
+.entry {
+  border-radius: 18px;
+  padding: 17px 20px;
+}
+.entry h3 {
+  font-size: 17px;
+  margin: 4px 0;
+}
+.entry p {
+  font-size: 14px;
+}
+.entry.earned {
+  background: linear-gradient(125deg, #fff, var(--soft));
+  border-color: var(--edge);
+}
+.roleLink {
+  color: var(--accent, #205875);
+  gap: 5px;
+  font-size: 14px;
+  font-weight: 690;
+  margin-top: 6px;
+}
+.roleLink img {
+  width: 34px;
+}
+.library .npcLine .sound {
+  background: #eaf5fb;
+  color: #246585;
+}
+.caseDoc > p {
+  font-size: 15px;
+  margin-top: 15px;
+}
+.fileSheet {
+  position: relative;
+  margin: 12px 0 3px;
+  background: #fffaf0;
+  box-shadow: 0 3px 0 #f2e4ce;
+  border: 1px solid #f1e2c8;
+  padding: 18px 22px;
+  border-radius: 5px 14px 8px 5px;
+}
+.fileSheet h3 {
+  font-size: 17px;
+  margin-bottom: 4px;
+  color: #93562d;
+}
+.fileSheet div {
+  font-size: 16px;
+  font-weight: 540;
+  line-height: 1.6;
+  padding: 7px 0;
+  border-bottom: 1px dashed #dacdb9;
+}
+.fileSheet:before {
+  content: '';
+  position: absolute;
+  right: 17px;
+  top: -6px;
+  height: 23px;
+  width: 9px;
+  border-radius: 7px;
+  border: 3px solid #ad8f7e;
+  border-bottom-color: #ded0be;
+}
+.fieldColumns .caseDoc {
+  margin-bottom: 20px;
+}
+/* A conversation always keeps its document one touch away. */
+.fieldPractice {
+  width: min(650px, 93%);
+  padding-top: 18px;
+}
+.fieldPractice .practiceTop {
+  margin-bottom: 12px;
+}
+.fieldPractice .track div {
+  background: var(--accent);
+}
+.docButton {
+  border: 1px solid var(--edge);
+  border-radius: 12px;
+  color: var(--accent);
+  font-weight: 750;
+  background: var(--soft);
+  padding: 8px 11px;
+  gap: 4px;
+  font-size: 14px;
+}
+.fieldLocation {
+  font-size: 15px;
+  gap: 12px;
+  flex-wrap: wrap;
+  margin: 8px 0 14px;
+}
+.fieldLocation span {
+  color: var(--accent);
+  font-weight: 750;
+  gap: 3px;
+}
+.fieldLocation span:nth-of-type(2) {
+  margin-left: auto;
+  font-size: 13px;
+}
+.caseGame {
+  overflow: hidden;
+  border-color: var(--edge);
+  box-shadow: 0 5px 0 #73583808;
+}
+.fieldSpeaker {
+  height: 164px;
+  position: relative;
+  isolation: isolate;
+  overflow: hidden;
+  background: var(--soft);
+}
+.fieldSpeaker .caseView {
+  object-position: 50% 56%;
+  z-index: -1;
+}
+.fieldSpeaker:before {
+  content: '';
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(90deg, rgba(var(--fade), 0.96), rgba(var(--fade), 0.69) 33%, transparent 66%);
+}
+.speakerName {
+  position: relative;
+  display: inline-flex;
+  flex-direction: column;
+  margin: 0 0 0 6%;
+  top: 50%;
+  transform: translateY(-50%);
+  color: var(--accent);
+  max-width: 55%;
+}
+.speakerName b {
+  font-size: 27px;
+  font-weight: 840;
+  text-shadow: 0 1px 1px white;
+}
+.speakerName span {
+  font-size: 14px;
+  line-height: 1.45;
+  font-weight: 660;
+  margin-top: 5px;
+}
+.actorBust {
+  position: absolute;
+  bottom: -11%;
+  height: 109%;
+  right: 9%;
+  filter: drop-shadow(1px 5px 4px #5833094d);
+}
+.fieldSpeech {
+  background: var(--soft);
+  padding: 16px 28px;
+  border-bottom: 1px solid var(--edge);
+  position: relative;
+}
+.fieldSpeech:before {
+  content: '';
+  position: absolute;
+  right: 23%;
+  top: -12px;
+  border-style: solid;
+  border-width: 0 12px 13px;
+  border-color: transparent transparent var(--soft);
+}
+.fieldAudio {
+  gap: 9px;
+  flex-wrap: wrap;
+}
+.fieldAudio .sound,
+.npcAnswer .sound,
+.resultSpeech .sound {
+  color: var(--accent);
+  background: white;
+  border: 1px solid var(--edge);
+  min-height: 40px;
+}
+.fieldSpeech .sound:first-child {
+  background: var(--accent);
+  border-color: var(--accent);
+  color: white;
+  padding: 11px 22px;
+  font-size: 16px;
+}
+.fieldSpeech .sound:hover,
+.fieldAudio .playing,
+.npcAnswer .sound:hover,
+.npcAnswer .playing,
+.resultSpeech .sound:hover {
+  filter: brightness(0.94);
+}
+.transcript {
+  gap: 5px;
+  font-size: 14px;
+  margin-left: auto;
+  color: var(--accent);
+  font-weight: 680;
+  min-height: 38px;
+  padding-inline: 4px;
+}
+.promptText,
+.npcAnswer span[lang],
+.modelLine span[lang],
+.resultSpeech span[lang] {
+  font-size: 18px;
+  font-weight: 540;
+}
+.promptText {
+  margin-top: 12px;
+}
+.promptText .help button,
+.npcAnswer .help button,
+.modelLine .help button,
+.consequence .help button {
+  margin-bottom: 0;
+}
+.fieldSpeech > small {
+  display: block;
+  margin-top: 9px;
+  color: var(--accent);
+}
+.fieldBody {
+  padding: 15px 28px 26px;
+}
+.fieldTask {
+  margin-bottom: 10px;
+  justify-content: flex-start;
+  gap: 10px;
+}
+.fieldTask b {
+  gap: 7px;
+  font-size: 16px;
+  color: var(--accent);
+}
+.fieldTask small {
+  font-size: 13px;
+}
+.fieldTask .save {
+  margin-left: auto;
+}
+.intent,
+.rebuild > strong {
+  font-size: 18px;
+  line-height: 1.6;
+  color: var(--ink);
+  font-weight: 700;
+  margin-bottom: 14px;
+  display: block;
+}
+.fieldChoices {
+  display: grid;
+  gap: 11px;
+}
+.fieldChoices button {
+  width: 100%;
+  text-align: left;
+  padding: 12px 16px;
+  gap: 12px;
+  border-radius: 15px;
+  border: 1.5px solid #e9dfd5;
+  box-shadow: 0 3px #efe8de;
+  background: #fff;
+  min-height: 58px;
+  font-weight: 560;
+  font-size: 17px;
+}
+.fieldChoices button span:first-child {
+  width: 28px;
+  height: 28px;
+  border-radius: 10px;
+  display: grid;
+  place-items: center;
+  background: #f7f1e8;
+  flex: none;
+  font-size: 14px;
+  color: #856a56;
+  font-weight: 800;
+}
+.fieldChoices button.previous {
+  opacity: 0.46;
+  box-shadow: none;
+}
+.fieldChoices button.correct,
+.consequence.success {
+  background: #edfbf1;
+  border-color: #9ed9ba;
+  box-shadow: 0 3px #c4ead1;
+}
+.fieldChoices button.incorrect,
+.consequence.again {
+  background: #fff4e9;
+  border-color: #ffbb96;
+  box-shadow: 0 3px #ffd8bb;
+}
+.fieldChoices button.correct span:first-child {
+  background: #3a9162;
+  color: white;
+}
+.fieldChoices button.incorrect span:first-child {
+  background: #e07242;
+  color: white;
+}
+.consequence {
+  margin-top: 20px;
+  padding: 18px 20px 21px;
+  border: 1px solid;
+  border-radius: 18px;
+  scroll-margin-bottom: 22px;
+}
+.success h3 {
+  color: #24724d;
+}
+.again h3 {
+  color: #a84924;
+}
+.consequence h3 {
+  font-size: 18px;
+  margin-bottom: 12px;
+}
+.resultSpeech,
+.npcAnswer {
+  align-items: flex-start;
+  gap: 10px;
+}
+.resultSpeech .sound {
+  margin-top: 3px;
+}
+.explain {
+  display: flex;
+  gap: 7px;
+  line-height: 1.6;
+  color: #684f28;
+  font-size: 15px;
+  margin-top: 10px;
+}
+.explain svg {
+  margin-top: 3px;
+  color: #cc8914;
+}
+.npcAnswer img {
+  width: 66px;
+}
+.npcAnswer > div {
+  flex: 1;
+}
+.npcAnswer .row {
+  margin-bottom: 9px;
+}
+.npcAnswer .row small {
+  color: #65523e;
+  font-weight: 750;
+}
+.consequence > button,
+.closeDoc {
+  width: 100%;
+  margin-top: 16px;
+}
+.modelLine {
+  background: #fffc;
+  border-radius: 13px;
+  padding: 16px;
+  margin: 14px 0 0;
+}
+.modelLine > .row {
+  margin-bottom: 9px;
+  flex-wrap: wrap;
+}
+.modelLine b {
+  color: var(--accent);
+  font-size: 15px;
+}
+.sayIt .recorder {
+  padding: 5px 0 14px;
+}
+.sayIt .mic {
+  min-height: 47px;
+  font-size: 16px;
+}
+.sayIt .modelLine {
+  margin: 8px 0 16px;
+  background: var(--soft);
+}
+.sayIt > small {
+  display: block;
+  text-align: center;
+}
+.revealModel {
+  width: 100%;
+}
+.selfChoice {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 12px;
+  margin-top: 11px;
+}
+.selfChoice button {
+  padding: 0 9px;
+}
+.rebuild .intent {
+  font-size: 15px;
+  font-weight: 500;
+  color: #765d4c;
+}
+.assembled,
+.tiles {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+.assembled {
+  background: var(--soft);
+  border: 1px dashed var(--edge);
+  border-radius: 14px;
+  min-height: 76px;
+  padding: 13px;
+  align-items: center;
+}
+.assembled small {
+  margin: auto;
+  color: var(--accent);
+}
+.assembled button,
+.tiles button {
+  min-height: 43px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 3px;
+  border-radius: 12px;
+  font-size: 16px;
+  color: #453629;
+  font-weight: 590;
+  padding: 6px 12px;
+  border: 1px solid var(--edge);
+  background: white;
+  box-shadow: 0 2px var(--edge);
+}
+.assembled button {
+  background: var(--accent);
+  color: white;
+  border-color: var(--accent);
+  text-align: left;
+}
+.tiles {
+  margin: 18px 0 19px;
+  justify-content: center;
+}
+.tiles button.used {
+  box-shadow: none;
+  color: transparent;
+  background: #f3eee9;
+  border-color: #f3eee9;
+}
+.buildTools button {
+  gap: 6px;
+}
+.buildTools button:first-child {
+  color: #705c50;
+  font-size: 14px;
+  font-weight: 680;
+  min-height: 42px;
+}
+.buildTools button:disabled {
+  opacity: 0.43;
+}
+.assistLink {
+  gap: 4px;
+  margin: 13px auto 0;
+  min-height: 35px;
+  font-size: 13px;
+  font-weight: 600;
+  color: #795a37;
+}
+.docPerson {
+  gap: 14px;
+  margin: 10px 0;
+  background: #f5f9f8;
+  padding: 12px;
+  border-radius: 14px;
+}
+.docPerson img {
+  width: 74px;
+}
+.docPerson p {
+  font-size: 14px;
+}
+.gradeCard {
+  padding: 26px 37px;
+}
+.gradeHead {
+  gap: 20px;
+  justify-content: center;
+}
+.gradeHead img {
+  width: 28%;
+  max-width: 140px;
+}
+.gradeHead h1 {
+  margin: 4px 0 7px;
+  color: var(--accent);
+  font-size: clamp(23px, 4vw, 30px);
+}
+.gradeHead small {
+  color: #745f4e;
+  font-weight: 640;
+}
+.gradeHead .fileStars {
+  gap: 6px;
+}
+.tally {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  margin-top: 20px;
+  text-align: center;
+  background: var(--soft);
+  border-radius: 16px;
+  padding: 15px 0;
+  font-size: 14px;
+  font-weight: 620;
+  color: var(--accent);
+}
+.tally > div + div {
+  border-left: 1px solid var(--edge);
+}
+.tally b {
+  display: block;
+  font-size: 22px;
+}
+.breakdown,
+.selfNote {
+  margin-top: 8px;
+  font-size: 13px;
+  text-align: center;
+}
+.newEntry {
+  padding: 15px 20px;
+  margin: 19px 0;
+  background: #fffaec;
+  border-radius: 16px;
+  border: 1px solid #f2e2c2;
+}
+.newEntry h3 {
+  font-size: 18px;
+  margin-bottom: 7px;
+  color: #8f5524;
+}
+.newEntry p {
+  font-size: 15px;
+  margin-bottom: 8px;
+}
+.earnedPin {
+  justify-content: center;
+  gap: 12px;
+  margin: 12px 0;
+  color: #a75525;
+  text-align: left;
+}
+.earnedPin img {
+  width: 72px;
+}
+.earnedPin small {
+  display: block;
+  color: #aa6129;
+}
+.gradeActions {
+  display: grid;
+  gap: 14px;
+  margin: 19px 0 0;
+}
+.gradeActions .link {
+  justify-self: center;
+}
+.gradeActions .primary {
+  padding: 0 10px;
+}
+@media (hover: hover) {
+  .fieldChoices button:enabled:hover,
+  .tiles button:enabled:hover,
+  .docButton:hover {
+    background: var(--soft);
+    border-color: var(--edge);
+    box-shadow: 0 3px var(--edge);
+  }
+  .assembled button:enabled:hover {
+    filter: brightness(1.13);
+  }
+}
+@media (prefers-reduced-motion: no-preference) {
+  .gradeHead .fileStars i:not(.missing),
+  .gradeHead img,
+  .earnedPin img {
+    animation: rewardPop 0.39s cubic-bezier(0.18, 0.91, 0.45, 1.42) backwards;
+  }
+  .gradeHead .fileStars i:nth-child(2) {
+    animation-delay: 0.13s;
+  }
+  .gradeHead .fileStars i:nth-child(3) {
+    animation-delay: 0.25s;
+  }
+  @keyframes rewardPop {
+    from {
+      opacity: 0;
+      transform: scale(0.2) rotate(-12deg);
+    }
+    to {
+      opacity: 1;
+      transform: scale(1);
+    }
+  }
+}
+/* Fit five areas in the existing navigation and keep controls reachable on small phones. */
+@media (min-width: 841px) {
+  nav {
+    gap: clamp(15px, 2vw, 28px);
+  }
+  nav a {
+    font-size: clamp(14px, 1.25vw, 16px);
+    gap: 6px;
+  }
+  .headerInner {
+    gap: 13px;
+  }
+  .stat {
+    white-space: nowrap;
+  }
+}
+@media (min-width: 841px) and (max-width: 1150px) {
+  .profile span {
+    display: none;
+  }
+  nav {
+    gap: 1.45vw;
+  }
+  nav a {
+    gap: 4px;
+  }
+  nav a svg {
+    width: 18px;
+  }
+  .rightNav {
+    gap: 10px;
+  }
+  .brand {
+    font-size: 21px;
+    gap: 4px;
+  }
+  .brand img {
+    width: 43px;
+  }
+}
+@media (min-width: 841px) and (max-width: 950px) {
+  nav a {
+    flex-direction: column;
+    gap: 2px;
+    justify-content: center;
+    font-size: 13px;
+  }
+  nav {
+    gap: 2.4vw;
+  }
+}
+@media (max-width: 1060px) {
+  .worldLink.reduced .worldLinkCopy p {
+    display: block;
+    margin-left: 0;
+  }
+  .episode {
+    gap: 12px;
+    padding: 12px 14px;
+  }
+  .episode > img {
+    width: 63px;
+  }
+  .episodeIndex {
+    font-size: 14px;
+    width: 38px;
+    height: 38px;
+  }
+  .fieldColumns {
+    gap: 20px;
+    grid-template-columns: minmax(0, 1.45fr) minmax(285px, 1fr);
+  }
+  .dailyFile {
+    gap: 11px;
+  }
+  .dailyFile b,
+  .dailyFile strong {
+    font-size: 15px;
+  }
+  .arcCard {
+    grid-template-columns: 52% 48%;
+  }
+  .arcIntro {
+    padding: 22px 0 22px 24px;
+  }
+  .arcCard .castArt {
+    margin-left: -12%;
+  }
+  .arcCard .drawnCast {
+    left: 13%;
+  }
+  .arcCard .cast3 img {
+    width: 46%;
+    margin-inline: -9%;
+  }
+  .arcCard .cast3 img:first-child {
+    width: 53%;
+  }
+  .launch {
+    gap: 12px;
+  }
+  .arcIntro > p {
+    font-size: 15px;
+  }
+  .launchButton,
+  .caseSwitch button {
+    font-size: 15px;
+  }
+  .roleCard {
+    padding: 15px 16px;
+  }
+  .company {
+    gap: 20px;
+  }
+  .episode h3 {
+    font-size: 17px;
+  }
+}
+@media (max-width: 840px) {
+  .worldLink {
+    min-height: 97px;
+    gap: 14px;
+    padding-right: 17px;
+  }
+  .worldLinkCopy p {
+    font-size: 14px;
+  }
+  .worldLink .castArt {
+    width: 34%;
+  }
+  .worldLinkCopy > div {
+    gap: 8px;
+  }
+  .worldLinkCopy > div span {
+    font-size: 12px;
+    padding: 4px 8px;
+  }
+  .worldTitle h1 a {
+    font-size: 25px;
+  }
+  .worldTitle h1 a svg {
+    width: 23px;
+  }
+  .fieldNav a {
+    padding-inline: 11px;
+    font-size: 14px;
+  }
+  .arcCard {
+    grid-template-columns: 56% 44%;
+  }
+  .arcCard .castArt {
+    margin-left: -11%;
+  }
+  .arcIntro {
+    padding: 19px 0 17px 18px;
+  }
+  .arcCard .drawnCast {
+    left: 12%;
+  }
+  .arcCard .cast3 img {
+    width: 49%;
+    margin-inline: -10%;
+  }
+  .arcCard .cast3 img:first-child {
+    width: 57%;
+  }
+  .launch {
+    gap: 10px 8px;
+  }
+  .launchButton {
+    font-size: 14px;
+    gap: 5px;
+    padding: 0 9px;
+  }
+  .caseSwitch button {
+    font-size: 14px;
+  }
+  .fieldColumns {
+    grid-template-columns: 1fr;
+  }
+  .fieldColumns aside {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 14px;
+    align-items: center;
+  }
+  .fieldColumns aside > :is(.orgTeaser, .link) {
+    grid-column: 1/-1;
+  }
+  .fieldColumns aside > .link {
+    justify-self: center;
+  }
+  .dailyFile {
+    align-self: stretch;
+    flex-direction: column;
+    position: relative;
+    text-align: center;
+    padding: 12px 15px;
+    gap: 4px;
+    justify-content: center;
+  }
+  .dailyFile > div {
+    flex: none;
+  }
+  .dailyFile img {
+    width: 66px;
+  }
+  .dailyFile > svg {
+    position: absolute;
+    right: 12px;
+    top: 44%;
+  }
+  .episode {
+    gap: 16px;
+    padding: 11px 20px;
+  }
+  .episode > img {
+    width: 72px;
+  }
+  .roleGrid {
+    grid-template-columns: 1fr;
+  }
+  .company {
+    grid-template-columns: 1fr;
+    padding: 21px;
+    gap: 8px;
+  }
+  .orgRoles > div:not(.help) {
+    padding: 7px 0;
+    font-size: 15px;
+  }
+  .pinBoard {
+    grid-template-columns: 1fr 1fr;
+  }
+  .entryList {
+    grid-template-columns: 1fr 1fr;
+  }
+  .achievements > .caseSummary {
+    display: block;
+  }
+  .achievements .pinShelf {
+    margin: 12px auto;
+  }
+  .library .tabs button {
+    padding-inline: 11px;
+  }
+}
+@media (max-width: 700px) {
+  .caseShort {
+    display: none;
+  }
+  .worldLink,
+  .worldLink.reduced {
+    margin-top: 14px;
+    padding: 0 12px 0 0;
+    min-height: 82px;
+    gap: 10px;
+    border-radius: 18px;
+  }
+  .worldLink .castArt,
+  .worldLink.reduced .castArt {
+    width: 35%;
+  }
+  .worldLink .drawnCast {
+    width: 98%;
+  }
+  .worldLink .cast3 img {
+    width: 49%;
+    margin: 0 -11% -1%;
+  }
+  .worldLink .cast3 img:first-child {
+    width: 56%;
+  }
+  .worldLinkCopy {
+    padding: 11px 0;
+  }
+  .worldLinkCopy b,
+  .worldLink.reduced .worldLinkCopy b {
+    font-size: 18px;
+  }
+  .worldLinkCopy p,
+  .worldLink.reduced .worldLinkCopy p {
+    font-size: 13px;
+    margin: 3px 0 0;
+  }
+  .worldLink > svg {
+    width: 17px;
+  }
+  .worldTitle {
+    gap: 5px;
+    margin-bottom: 13px;
+  }
+  .worldTitle h1 a {
+    font-size: 22px;
+    gap: 7px;
+  }
+  .worldTitle h1 a svg {
+    width: 20px;
+  }
+  .fieldNav {
+    gap: 6px;
+  }
+  .fieldNav a {
+    font-size: 13px;
+    padding: 0 10px;
+    min-height: 38px;
+    border-radius: 13px;
+  }
+  .fieldNav a svg {
+    width: 16px;
+    margin-right: 4px;
+  }
+  .fieldNav a span {
+    display: none;
+  }
+  .routeTabs {
+    gap: 7px;
+    margin-bottom: 13px;
+  }
+  .routeTabs a {
+    font-size: 15px;
+    gap: 5px;
+    min-height: 45px;
+    border-radius: 13px;
+  }
+  .routeTabs small {
+    font-size: 12px;
+    padding: 0 4px;
+  }
+  .arcCard {
+    display: flex;
+    flex-direction: column;
+    border-radius: 21px;
+  }
+  .arcCard .castArt {
+    margin: 0;
+    height: clamp(166px, 44vw, 252px);
+    min-height: 0;
+  }
+  .arcCard .drawnCast {
+    left: 0;
+  }
+  .arcCard .caseView {
+    mask-image: none;
+    object-position: 50% 52%;
+  }
+  .arcCard .cast3 img {
+    height: 82%;
+    width: 40%;
+    margin: 0 -6% -1%;
+  }
+  .arcCard .cast3 img:first-child {
+    height: 98%;
+    width: 45%;
+  }
+  .arcCard .cast2 img {
+    width: 48%;
+  }
+  .arcCard .cast1 img {
+    height: 98%;
+  }
+  .arcIntro {
+    padding: 15px 19px 17px;
+  }
+  .arcLabel {
+    font-size: 13px;
+  }
+  .arcIntro h2 {
+    font-size: 25px;
+    margin: 4px 0 6px;
+  }
+  .arcIntro > p {
+    font-size: 15px;
+    line-height: 1.65;
+  }
+  .arcMeta {
+    gap: 12px;
+    margin: 4px 0 12px;
+  }
+  .arcMeta > span {
+    font-size: 13px;
+  }
+  .launch {
+    gap: 12px;
+  }
+  .launchButton,
+  .caseSwitch button {
+    font-size: 15px;
+  }
+  .launch small {
+    font-size: 12px;
+  }
+  .fieldColumns {
+    gap: 12px;
+    margin-top: 20px;
+  }
+  .fieldColumns aside {
+    display: flex;
+    align-items: stretch;
+  }
+  .dailyFile {
+    text-align: left;
+    flex-direction: row;
+    justify-content: flex-start;
+    gap: 17px;
+    padding: 16px 18px;
+  }
+  .dailyFile > div {
+    flex: 1;
+  }
+  .dailyFile > svg {
+    position: static;
+  }
+  .fieldColumns aside > .link {
+    align-self: center;
+  }
+  .episodeList > .row,
+  .docTitle {
+    margin: 3px 0 12px;
+  }
+  .episodeList h2,
+  .docTitle h2,
+  .caseSummary h2 {
+    font-size: 19px;
+    gap: 6px;
+  }
+  .episodeList .row > small,
+  .docTitle small {
+    font-size: 12px;
+  }
+  .episode {
+    gap: 11px;
+    min-height: 95px;
+    padding: 12px 14px;
+  }
+  .episode small {
+    font-size: 12px;
+    line-height: 1.5;
+    display: block;
+  }
+  .episode h3 {
+    font-size: 16px;
+    margin: 4px 0;
+  }
+  .episode > img {
+    width: 58px;
+  }
+  .episodeIndex {
+    width: 35px;
+    height: 35px;
+    border-radius: 11px;
+  }
+  .episode > svg {
+    width: 15px;
+  }
+  .achievements > .caseSummary {
+    padding: 18px;
+  }
+  .company h2 {
+    font-size: 19px;
+  }
+  .company > div > p,
+  .peoplePage > p {
+    font-size: 14px;
+  }
+  .pinBoard {
+    gap: 10px;
+  }
+  .pinBoard section {
+    padding: 15px 10px;
+  }
+  .pinBoard b {
+    font-size: 15px;
+  }
+  .pinBoard small {
+    font-size: 12px;
+  }
+  .notebook h2,
+  .peoplePage h2 {
+    font-size: 19px;
+  }
+  .entryList {
+    grid-template-columns: 1fr;
+    gap: 9px;
+  }
+  .entry {
+    padding: 12px 15px;
+  }
+  .roleCard {
+    border-radius: 18px;
+  }
+  .identity {
+    gap: 12px;
+    margin-bottom: 9px;
+  }
+  .identity img {
+    width: 87px;
+  }
+  .identity small,
+  .identity span {
+    font-size: 12px;
+  }
+  .fileSheet {
+    padding: 15px 14px;
+  }
+  .fileSheet div {
+    font-size: 15px;
+  }
+  .fileSheet h3 {
+    font-size: 16px;
+    padding-right: 15px;
+  }
+  .library .tabs {
+    gap: 6px;
+  }
+  .library .tabs button {
+    padding: 9px 2px;
+    font-size: 13px;
+    line-height: 1.45;
+  }
+  .fieldPractice,
+  .report {
+    padding: 10px 0 34px;
+    width: 93%;
+  }
+  .fieldPractice .practiceTop {
+    gap: 10px;
+    margin-bottom: 11px;
+  }
+  .fieldLocation {
+    font-size: 14px;
+    gap: 5px 10px;
+    margin-bottom: 11px;
+  }
+  .fieldLocation span {
+    font-size: 13px;
+  }
+  .caseGame {
+    border-radius: 19px;
+  }
+  .fieldSpeaker {
+    height: clamp(115px, 31vw, 150px);
+  }
+  .speakerName {
+    margin-left: 5%;
+  }
+  .speakerName b {
+    font-size: 23px;
+  }
+  .speakerName span {
+    font-size: 12px;
+  }
+  .actorBust {
+    right: 4%;
+    bottom: -10%;
+  }
+  .fieldSpeech {
+    padding: 12px 16px;
+  }
+  .fieldSpeech:before {
+    right: 21%;
+  }
+  .fieldAudio {
+    gap: 6px;
+  }
+  .fieldSpeech .sound:first-child {
+    padding: 10px 15px;
+    font-size: 15px;
+  }
+  .fieldAudio .sound,
+  .npcAnswer .sound,
+  .resultSpeech .sound {
+    padding: 8px 11px;
+    font-size: 13px;
+  }
+  .fieldBody {
+    padding: 11px 16px 21px;
+  }
+  .fieldTask {
+    margin-bottom: 6px;
+  }
+  .promptText {
+    margin-top: 10px;
+  }
+  .promptText,
+  .npcAnswer span[lang],
+  .modelLine span[lang],
+  .resultSpeech span[lang],
+  .intent,
+  .rebuild > strong {
+    font-size: 17px;
+  }
+  .fieldChoices button {
+    padding: 10px 12px;
+    min-height: 53px;
+    gap: 10px;
+    font-size: 16px;
+    line-height: 1.5;
+  }
+  .consequence {
+    padding: 14px 12px 17px;
+    margin-top: 16px;
+  }
+  .npcAnswer {
+    gap: 7px;
+  }
+  .npcAnswer img {
+    width: 44px;
+  }
+  .npcAnswer .row {
+    gap: 4px;
+    flex-wrap: wrap;
+  }
+  .npcAnswer .row small {
+    font-size: 13px;
+  }
+  .modelLine {
+    padding: 12px;
+  }
+  .modelLine > .row {
+    gap: 6px;
+  }
+  .modelLine .fieldAudio .sound {
+    padding: 6px 9px;
+  }
+  .modelLine .fieldAudio svg {
+    width: 16px;
+  }
+  .resultSpeech {
+    flex-direction: column;
+    gap: 6px;
+  }
+  .explain {
+    font-size: 14px;
+  }
+  .gradeCard {
+    padding: 18px 16px;
+  }
+  .gradeHead {
+    gap: 14px;
+  }
+  .gradeHead .fileStars svg {
+    width: 27px;
+    height: 27px;
+  }
+  .tally {
+    font-size: 13px;
+  }
+  .tally b {
+    font-size: 19px;
+  }
+  .newEntry {
+    padding: 14px;
+  }
+  .gradeActions .secondary,
+  .gradeActions .primary {
+    font-size: 16px;
+    padding: 0 10px;
+  }
+}
+@media (max-width: 500px) {
+  nav a {
+    font-size: 12px;
+  }
+  .worldTitle h1 a {
+    font-size: 20px;
+  }
+  .worldTitle h1 a svg {
+    display: none;
+  }
+  .fieldNav a {
+    padding: 0 9px;
+  }
+  .worldLinkCopy > div span {
+    display: none;
+  }
+  .worldLinkCopy b,
+  .worldLink.reduced .worldLinkCopy b {
+    font-size: 17px;
+  }
+  .worldLinkCopy p,
+  .worldLink.reduced .worldLinkCopy p {
+    font-size: 12px;
+  }
+  .worldLink,
+  .worldLink.reduced {
+    gap: 7px;
+    min-height: 74px;
+  }
+  .arcIntro {
+    padding: 14px 16px 15px;
+  }
+  .routeTabs a {
+    font-size: 14px;
+    gap: 4px;
+  }
+  .routeTabs a svg {
+    width: 16px;
+  }
+  .routeTabs small {
+    display: none;
+  }
+  .launch {
+    gap: 11px 9px;
+  }
+  .launchButton {
+    font-size: 14px;
+    padding: 0 7px;
+  }
+  .caseSwitch button {
+    font-size: 14px;
+  }
+  .caseSwitch button svg {
+    width: 15px;
+  }
+  .episode {
+    gap: 9px;
+    padding: 10px 12px;
+  }
+  .episode > img {
+    width: 48px;
+  }
+  .episode > svg {
+    width: 14px;
+  }
+  .fictionNote {
+    font-size: 12px;
+  }
+}
+@media (max-width: 380px) {
+  nav a {
+    font-size: 11px;
+  }
+  .fieldNav a {
+    padding: 0 7px;
+  }
+  .fieldNav {
+    gap: 4px;
+  }
+  .worldTitle h1 a {
+    font-size: 18px;
+  }
+  .routeTabs {
+    gap: 5px;
+  }
+  .routeTabs a {
+    font-size: 13px;
+  }
+  .worldLink,
+  .worldLink.reduced {
+    padding-right: 7px;
+    gap: 5px;
+  }
+  .worldLinkCopy p,
+  .worldLink.reduced .worldLinkCopy p {
+    font-size: 11px;
+  }
+  .worldLinkCopy b,
+  .worldLink.reduced .worldLinkCopy b {
+    font-size: 16px;
+  }
+  .launchButton {
+    font-size: 13px;
+  }
+  .caseSwitch button svg {
+    display: none;
+  }
+  .arcIntro {
+    padding: 13px 14px;
+  }
+  .arcIntro h2 {
+    font-size: 23px;
+  }
+  .arcIntro > p {
+    font-size: 14px;
+  }
+  .arcMeta {
+    gap: 9px;
+  }
+  .arcMeta .fileStars svg {
+    width: 15px;
+  }
+  .episodeIndex {
+    display: none;
+  }
+  .episodeList .row {
+    gap: 4px;
+  }
+  .episodeList h2 {
+    font-size: 17px;
+  }
+  .library .tabs button {
+    font-size: 12px;
+  }
+  .library .tabs {
+    gap: 4px;
+  }
+  .fieldSpeech {
+    padding: 11px 12px;
+  }
+  .fieldBody {
+    padding: 10px 12px 19px;
+  }
+  .fieldSpeech .sound:first-child {
+    padding: 9px 12px;
+    font-size: 14px;
+  }
+  .fieldAudio .sound {
+    padding-inline: 9px;
+  }
+  .transcript {
+    font-size: 13px;
+    gap: 2px;
+  }
+  .fieldChoices button {
+    font-size: 15px;
+  }
+  .fieldLocation {
+    font-size: 13px;
+  }
+  .fieldLocation span {
+    font-size: 12px;
+  }
+  .npcAnswer img {
+    display: none;
+  }
+  .buildTools .primary {
+    padding-inline: 13px;
+  }
+  .gradeActions .secondary,
+  .gradeActions .primary {
+    font-size: 15px;
+  }
+}
+@media (min-width: 381px) and (max-width: 450px) {
+  .library .tabs button {
+    font-size: 12px;
+  }
+}
+/* Simulated callbacks; the device microphone only supplies a temporary recording. */
+.phoneBook {
+  margin-top: 25px;
+}
+.phoneBook h2 svg,
+.callTop a {
+  color: #227665;
+}
+.phoneBook > .row {
+  margin-bottom: 10px;
+}
+.phoneBook > p {
+  max-width: 820px;
+}
+.contactGrid {
+  display: grid;
+  grid-template-columns: repeat(2, 1fr);
+  gap: 16px;
+  margin: 17px 0 20px;
+}
+.contact {
+  overflow: hidden;
+  padding: 16px 22px 21px;
+  display: flex;
+  flex-direction: column;
+}
+.contact .identity {
+  background: linear-gradient(102deg, var(--soft), #fff);
+  margin: -16px -22px 11px;
+  padding: 8px 18px 0 10px;
+  gap: 12px;
+}
+.contact h3 {
+  color: var(--accent);
+  font-size: 20px;
+}
+.contact small {
+  color: #726051;
+}
+.contact p {
+  margin-bottom: 15px;
+  font-size: 15px;
+}
+.contact .row {
+  margin-top: auto;
+  flex-wrap: wrap;
+}
+.contact .row span {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  background: #227765;
+  color: white;
+  font-weight: 720;
+  padding: 10px 18px;
+  border-radius: 30px;
+  font-size: 15px;
+  box-shadow: 0 3px #125346;
+}
+.contact:hover {
+  border-color: var(--edge);
+  transform: translateY(-2px);
+}
+.phoneLink {
+  padding: 17px 18px;
+}
+.phoneLink a:first-child {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+.phoneLink a:first-child > div {
+  flex: 1;
+}
+.phoneLink a > img {
+  width: 23%;
+}
+.phoneLink small,
+.phoneLink span,
+.phoneLink b {
+  display: block;
+}
+.phoneLink b {
+  margin: 4px 0 3px;
+  font-size: 17px;
+}
+.phoneLink small {
+  font-size: 13px;
+  font-weight: 750;
+  color: #23755f;
+}
+.phoneLink span {
+  font-size: 14px;
+  color: #795e49;
+}
+.phoneLink .link {
+  border-top: 1px solid #f0e8de;
+  margin-top: 12px;
+  padding-top: 14px;
+  justify-content: center;
+}
+.callSession {
+  max-width: 610px;
+  padding-top: 18px;
+}
+.callTop {
+  margin-bottom: 13px;
+  min-height: 40px;
+}
+.callTop a {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  font-weight: 720;
+  color: var(--accent);
+  font-size: 15px;
+}
+.phoneBody {
+  overflow: hidden;
+}
+.phoneScene {
+  position: relative;
+  isolation: isolate;
+  min-height: 170px;
+  display: flex;
+  align-items: center;
+  background: #143e37;
+  overflow: hidden;
+}
+.phoneScene .caseView {
+  opacity: 0.24;
+  filter: blur(1px);
+  z-index: -2;
+}
+.phoneScene:after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(105deg, #193b39, #10221c66 65%, transparent);
+  z-index: -1;
+}
+.phoneScene > div {
+  padding: 20px 0 23px 6%;
+  width: 66%;
+  color: white;
+}
+.phoneScene span {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  font-size: 14px;
+  font-weight: 670;
+  color: #acffda;
+}
+.phoneScene h1 {
+  margin: 7px 0;
+  font-size: 30px;
+}
+.phoneScene p {
+  color: white;
+  font-weight: 580;
+  line-height: 1.5;
+}
+.phoneScene .caller {
+  width: 33%;
+  position: absolute;
+  right: 4%;
+  bottom: -5%;
+}
+.firstBrief {
+  padding: 16px 28px 9px;
+  background: var(--soft);
+  border-bottom: 1px solid var(--edge);
+}
+.firstBrief p {
+  font-size: 15px;
+  color: #424941;
+}
+.modal .firstBrief {
+  border-radius: 12px;
+  margin: 14px 0;
+  padding: 14px;
+}
+.modal .firstBrief h3 {
+  font-size: 18px;
+  margin-bottom: 7px;
+}
+.liveCall,
+.callReport {
+  padding: 20px 28px 25px;
+}
+.liveCall > .fieldAudio .sound:first-child {
+  color: white;
+  background: var(--accent);
+  font-size: 15px;
+  padding: 11px 18px;
+}
+.liveCall .transcript {
+  margin-left: auto;
+}
+.callSay {
+  margin-top: 22px;
+  padding: 15px 0;
+  border-top: 1px solid var(--line);
+}
+.callSay h3 {
+  justify-content: center;
+  color: #715440;
+  font-size: 17px;
+}
+.callSay .recorder {
+  margin: 14px 0 8px;
+}
+.liveCall > .secondary:disabled {
+  opacity: 0.55;
+}
+.compareCall .modelLine,
+.closingLine {
+  background: var(--soft);
+}
+.compareCall {
+  scroll-margin-bottom: 30px;
+}
+.callCheck {
+  margin-top: 15px;
+}
+.callCheck p {
+  margin-top: 4px;
+  font-weight: 670;
+  color: #54382b;
+}
+.callReport h2 {
+  justify-content: center;
+  color: var(--accent);
+}
+.closingLine {
+  border-radius: 16px;
+  margin-top: 15px;
+  padding: 14px 18px;
+}
+.closingLine .row {
+  color: var(--accent);
+  margin-bottom: 9px;
+}
+.closingLine .sound {
+  background: white;
+  color: var(--accent);
+}
+.callReport > h3 {
+  font-size: 18px;
+  margin: 20px 0 6px;
+}
+.callReview {
+  font-size: 15px;
+  padding: 12px 0;
+  border-bottom: 1px solid var(--line);
+}
+.callReview summary {
+  font-weight: 610;
+  display: list-item;
+  cursor: pointer;
+  line-height: 1.5;
+  color: #674c39;
+}
+.callReview .speech {
+  margin: 12px 0 0;
+  font-size: 16px;
+}
+.callReview .speech:first-of-type .sound {
+  background: #e6f6ff;
+  color: #1e6888;
+}
+body:has(.backdrop) .toast {
+  display: none;
+}
+.selfChoice {
+  scroll-margin-bottom: 38px;
+}
+@media (max-width: 820px) {
+  .contactGrid {
+    grid-template-columns: 1fr;
+  }
+  .contact {
+    padding: 12px 16px 16px;
+  }
+  .contact .identity {
+    margin: -12px -16px 12px;
+  }
+  .contact .row {
+    gap: 8px;
+  }
+  .contact .row span {
+    font-size: 14px;
+    padding: 10px 14px;
+  }
+  .contact .row small {
+    font-size: 13px;
+  }
+  .contact h3 {
+    font-size: 18px;
+  }
+  .contact p {
+    margin: 0 0 12px;
+  }
+}
+@media (max-width: 570px) {
+  .phoneBook h2 {
+    font-size: 19px;
+  }
+  .phoneBook > p {
+    font-size: 15px;
+  }
+  .phoneBook .selfNote {
+    font-size: 12px;
+  }
+  .callSession {
+    padding-top: 10px;
+  }
+  .liveCall,
+  .callReport {
+    padding: 16px 15px 20px;
+  }
+  .firstBrief {
+    padding: 14px 16px 8px;
+  }
+  .firstBrief p {
+    font-size: 14px;
+  }
+  .phoneScene {
+    min-height: 123px;
+  }
+  .phoneScene > div {
+    padding: 14px 0 16px 5%;
+    width: 63%;
+  }
+  .phoneScene span {
+    font-size: 13px;
+  }
+  .phoneScene h1 {
+    font-size: 23px;
+    margin: 3px 0;
+  }
+  .phoneScene p {
+    font-size: 14px;
+  }
+  .phoneScene .caller {
+    width: 36%;
+    right: 2%;
+    bottom: -5%;
+  }
+  .liveCall > .fieldAudio .sound:first-child {
+    font-size: 14px;
+    padding: 10px 12px;
+  }
+  .liveCall .fieldAudio {
+    gap: 7px;
+  }
+  .liveCall .transcript {
+    font-size: 13px;
+    gap: 3px;
+  }
+  .liveCall .compareCall .fieldAudio {
+    gap: 5px;
+  }
+  .phoneLink {
+    padding: 15px 19px;
+  }
+}
+@media (max-width: 470px) {
+  .fieldNav {
+    gap: 5px;
+  }
+  .fieldNav a {
+    padding: 0 8px;
+  }
+  .worldTitle h1 a {
+    font-size: 18px;
+  }
+  .fieldNav a svg {
+    width: 15px;
+    margin-right: 3px;
+  }
+}
+@media (max-width: 399px) {
+  .fieldNav a {
+    font-size: 12px;
+    padding: 0 7px;
+  }
+}
+@media (max-width: 374px) {
+  .fieldNav a {
+    padding: 0 7px;
+    font-size: 13px;
+  }
+  .fieldNav a svg {
+    display: none;
+  }
+  .phoneBook h2 {
+    font-size: 17px;
+  }
+  .phoneBook .row small {
+    font-size: 12px;
+  }
+  .contact .identity img {
+    width: 68px;
+  }
+  .contact h3 {
+    font-size: 17px;
+  }
+  .liveCall > .fieldAudio .sound:first-child {
+    font-size: 13px;
+    padding: 9px;
+  }
+  .liveCall .transcript {
+    padding: 0;
+  }
+  .liveCall .transcript svg {
+    display: none;
+  }
+  .liveCall .selfChoice button {
+    font-size: 15px;
+    padding: 0 5px;
+  }
+}
+
+.welcome {
+  width: min(610px, 92%);
+  margin: clamp(16px, 6vh, 65px) auto 24px;
+}
+.startScreen {
+  overflow: hidden;
+  border-radius: 26px;
+}
+.cover {
+  width: 100%;
+  height: auto;
+}
+.welcomeCopy {
+  padding: 24px 30px 18px;
+  text-align: center;
+}
+.welcomeMeta,
+.welcomeMeta span,
+.playerSelect,
+.playerSelect button {
+  display: flex;
+  align-items: center;
+}
+.welcomeMeta {
+  gap: 22px;
+  justify-content: center;
+}
+.welcomeMeta span {
+  gap: 5px;
+  font-size: 14px;
+  font-weight: 700;
+  color: #24657b;
+}
+.welcome h1 {
+  font-size: 27px;
+  margin: 16px 0 20px;
+}
+.playerSelect {
+  gap: 14px;
+}
+.playerSelect button {
+  flex: 1;
+  gap: 11px;
+  justify-content: flex-start;
+  border-radius: 20px;
+  border: 1px solid #ffb58c;
+  background: linear-gradient(145deg, #fff5ea, #ffeee3);
+  box-shadow: 0 4px #ffc9ac;
+  padding: 12px 15px;
+  font-size: 21px;
+  color: #874528;
+}
+.playerSelect button:nth-child(2) {
+  background: linear-gradient(145deg, #ffeff7, #fff3f6);
+  border-color: #efb4c9;
+  box-shadow: 0 4px #f8c2d6;
+  color: #853f5a;
+}
+.playerSelect button > svg {
+  margin-left: auto;
+}
+.playerSelect .avatar {
+  width: 30%;
+  max-width: 66px;
+}
+.playerSelect button:hover {
+  filter: saturate(1.3);
+  transform: translateY(-2px);
+}
+.welcomeCopy > p {
+  font-size: 15px;
+  font-weight: 510;
+  margin: 22px auto 5px;
+}
+.welcome > .link {
+  width: max-content;
+  margin: 20px auto 0;
+}
+.shareLink {
+  margin-top: 17px;
+  text-align: center;
+}
+.shareLink .link {
+  margin: auto;
+  gap: 7px;
+  min-height: 40px;
+}
+.shareLink input {
+  margin: 8px auto;
+  padding: 8px 12px;
+  width: 100%;
+  border-radius: 8px;
+  border: 1px solid var(--line);
+  font-size: 16px;
+}
+@media (max-width: 540px) {
+  .welcome {
+    margin-top: clamp(15px, 7vh, 58px);
+  }
+  .welcomeCopy {
+    padding: 19px 17px 15px;
+  }
+  .welcome h1 {
+    font-size: 22px;
+    margin: 18px 0 16px;
+  }
+  .welcomeMeta {
+    gap: 12px;
+  }
+  .welcomeMeta span {
+    font-size: 12px;
+    gap: 3px;
+  }
+  .playerSelect {
+    gap: 12px;
+  }
+  .playerSelect button {
+    flex-direction: column;
+    gap: 6px;
+    padding: 11px 9px;
+    font-size: 18px;
+  }
+  .playerSelect img.avatar {
+    width: 70px;
+    max-width: 68%;
+  }
+  .playerSelect button > svg {
+    display: none;
+  }
+  .welcomeCopy > p {
+    font-size: 14px;
+  }
+}
+@media (max-width: 380px) {
+  .welcomeMeta {
+    gap: 9px;
+  }
+  .welcomeMeta span {
+    font-size: 11px;
+  }
+  .headerInner {
+    gap: 5px;
+  }
+  .rightNav {
+    gap: 6px;
+  }
+  .brand {
+    font-size: 17px;
+    gap: 1px;
+  }
+  .brand img {
+    width: 32px;
+  }
+  .rightNav .stat {
+    white-space: nowrap;
+    font-size: 12px;
+    gap: 2px;
+  }
+  .stat svg {
+    width: 17px;
+  }
+  .profile .avatar {
+    width: 29px;
+  }
+}
+@media (max-width: 350px) {
+  .brand {
+    font-size: 16px;
+  }
+  .rightNav .stat {
+    font-size: 11px;
+  }
+  .rightNav {
+    gap: 5px;
+  }
+  .profile svg {
+    display: none;
+  }
+  .welcomeMeta span svg {
+    width: 14px;
+  }
+}
+
+.modal:focus {
+  outline: none;
+}
+.modal {
+  overscroll-behavior: contain;
+}
+.glossary {
+  padding: 12px 15px;
+  background: var(--soft);
+  border-radius: 14px;
+  margin-top: 7px;
+}
+.glossary summary {
+  color: var(--accent);
+  cursor: pointer;
+  display: list-item;
+  font-size: 15px;
+  font-weight: 720;
+  min-height: 24px;
+}
+.glossary summary svg {
+  margin: 0 7px 2px 3px;
+}
+.caseWord {
+  margin-top: 13px;
+  padding-top: 8px;
+  border-top: 1px solid var(--edge);
+}
+.caseWord b {
+  font-size: 17px;
+}
+.caseWord .sound {
+  font-size: 13px;
+  padding: 8px 11px;
+  background: white;
+  color: var(--accent);
+  border: 1px solid var(--edge);
+}
+.caseWord .playing {
+  background: var(--accent);
+  color: white;
+}
+.caseWord > p {
+  font-size: 14px;
+  line-height: 1.6;
+  margin: 5px 0 0;
+}
+.pair .caseWord {
+  --accent: #20637b;
+  --edge: #bfdeec;
+  padding: 10px 13px;
+  margin: 12px 0 0;
+  border: 0;
+  border-radius: 13px;
+  background: #eff8fc;
+}
+.pair .caseWord p {
+  margin: 5px 0;
+}
+.pair:has(.caseWord) > .row:last-child {
+  flex-wrap: wrap;
+}
+.pair details[open]:has(.caseWord) {
+  flex: 1 1 100%;
+}
+@media (max-width: 700px) {
+  .caseHub:not(:has(.backStory)) .fieldColumns aside {
+    display: contents;
+  }
+  .caseHub:not(:has(.backStory)) .dailyFile {
+    grid-row: 1;
+    display: grid;
+    grid-template-columns: 48px 1fr auto;
+    padding: 11px 13px;
+    gap: 11px;
+    border-radius: 17px;
+  }
+  .caseHub:not(:has(.backStory)) .dailyFile img {
+    width: 100%;
+  }
+  .caseHub:not(:has(.backStory)) .dailyFile b {
+    font-size: 14px;
+    margin-bottom: 3px;
+  }
+  .caseHub:not(:has(.backStory)) .dailyFile :is(span, strong) {
+    display: inline;
+    font-size: 12px;
+  }
+  .caseHub:not(:has(.backStory)) .dailyFile span {
+    margin-right: 6px;
+  }
+  .caseHub:not(:has(.backStory)) .dailyFile small {
+    display: block;
+    font-size: 12px;
+    margin-top: 2px;
+  }
+  .caseHub:not(:has(.backStory)) .fieldColumns {
+    gap: 15px;
+    margin-top: 15px;
+  }
+}
+.caseWord > .row {
+  flex-wrap: wrap;
+  gap: 7px;
+}
+.caseWord .fieldAudio {
+  gap: 6px;
+}
+.caseWord .sound {
+  padding: 6px 10px;
+  min-height: 37px;
+}
+.caseWord .sound svg {
+  width: 16px;
+}

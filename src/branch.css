@@ -58,8 +58,8 @@ footer a {
 .storyLinks .mentorLink b {
   margin-left: auto;
 }
-.bankLink,
-.bankHero {
+.holdingLink,
+.holdingHero {
   overflow: hidden;
   position: relative;
   color: #234c49;
@@ -69,24 +69,24 @@ footer a {
   display: flex;
   align-items: center;
 }
-.bankLink {
+.holdingLink {
   padding: 0 23px 0 10px;
   gap: 16px;
 }
-.bankLink > svg {
+.holdingLink > svg {
   margin-left: auto;
   color: #277969;
 }
-.bankLink h2 {
+.holdingLink h2 {
   font-size: 21px;
   margin-bottom: 4px;
 }
-.bankLink span {
+.holdingLink span {
   font-size: 15px;
   color: #366f63;
   font-weight: 600;
 }
-.bankLink:hover {
+.holdingLink:hover {
   border-color: #82c6b1;
   box-shadow: 0 3px #c9eee2;
 }
@@ -109,25 +109,25 @@ footer a {
   position: relative;
   z-index: 1;
 }
-.bankLink .trio {
+.holdingLink .trio {
   align-self: flex-end;
   margin-top: 10px;
 }
-.bankHero {
+.holdingHero {
   background: linear-gradient(124deg, #e2f5ed 39%, #cfeeea 66%, #abdcd8);
   padding: 34px 4% 28px;
   min-height: 241px;
   isolation: isolate;
   overflow: hidden;
 }
-.bankHero .trio {
+.holdingHero .trio {
   position: absolute;
   right: 5%;
   bottom: -5%;
   width: min(40%, 468px);
   z-index: -1;
 }
-.bankHero .trio:before {
+.holdingHero .trio:before {
   content: '';
   position: absolute;
   width: 95%;
@@ -171,10 +171,10 @@ footer a {
   height: 74%;
   flex: 0.8;
 }
-.bankIntro {
+.holdingIntro {
   width: 53%;
 }
-.bankIntro > span {
+.holdingIntro > span {
   font-size: 13px;
   display: inline-flex;
   align-items: center;
@@ -185,24 +185,24 @@ footer a {
   padding: 6px 13px;
   border-radius: 30px;
 }
-.bankIntro h1 {
+.holdingIntro h1 {
   font-size: clamp(28px, 3.4vw, 41px);
   margin: 9px 0 8px;
   color: #213e3c;
 }
-.bankIntro p {
+.holdingIntro p {
   color: #315953;
   font-size: clamp(15px, 1.5vw, 17px);
 }
-.bankIntro .help button {
+.holdingIntro .help button {
   background: #f8fffb;
   color: #357063;
   border-color: #afd9cd;
 }
-.bankIntro .help {
+.holdingIntro .help {
   margin-top: 4px;
 }
-.bankTabs,
+.holdingTabs,
 .switch {
   display: flex;
   gap: 5px;
@@ -211,7 +211,7 @@ footer a {
   border-radius: 17px;
   margin: 20px 0 26px;
 }
-.bankTabs button,
+.holdingTabs button,
 .switch button {
   display: flex;
   align-items: center;
@@ -223,13 +223,13 @@ footer a {
   border-radius: 13px;
   color: #7b6759;
 }
-.bankTabs button[aria-pressed='true'],
+.holdingTabs button[aria-pressed='true'],
 .switch button[aria-pressed='true'] {
   background: white;
   box-shadow: 0 2px 5px #7f53231a;
   color: #b9441e;
 }
-.bankTabs button:hover,
+.holdingTabs button:hover,
 .switch button:hover {
   color: #b9441e;
 }
@@ -292,7 +292,7 @@ footer a {
 .featured .primary {
   margin-left: auto;
 }
-.resumeBank {
+.resumeHolding {
   width: 100%;
   margin: 0 0 20px;
   background: #e6f4ff;
@@ -303,7 +303,7 @@ footer a {
   border-radius: 15px;
   text-align: left;
 }
-.resumeBank b {
+.resumeHolding b {
   white-space: nowrap;
 }
 .profiles,
@@ -628,11 +628,11 @@ footer a {
     padding: 0;
   }
   .storyLinks .mentorLink,
-  .bankLink {
+  .holdingLink {
     padding: 0 12px;
     gap: 10px;
   }
-  .bankLink .trio {
+  .holdingLink .trio {
     width: 144px;
   }
   .storyLinks h2 {
@@ -669,15 +669,15 @@ footer a {
   .stampList {
     grid-template-columns: repeat(3, 1fr);
   }
-  .bankHero .trio {
+  .holdingHero .trio {
     bottom: 4%;
     width: 43%;
     right: 3.7%;
   }
-  .bankLink .trio {
+  .holdingLink .trio {
     width: 115px;
   }
-  .bankLink .trio img {
+  .holdingLink .trio img {
     max-height: 86px;
   }
   .storyLinks {
@@ -713,20 +713,20 @@ footer a {
     margin: 14px 0;
     gap: 11px;
   }
-  .bankHero {
+  .holdingHero {
     padding: 0;
     display: block;
     background: linear-gradient(#b9e4e2, #ddf4ed 55%);
     border-radius: 19px;
   }
-  .bankHero .trio {
+  .holdingHero .trio {
     position: relative;
     bottom: auto;
     right: auto;
     width: min(72%, 295px);
     margin: 18px auto 0;
   }
-  .bankHero .trio:before {
+  .holdingHero .trio:before {
     transform: none;
     width: 102%;
   }
@@ -735,7 +735,7 @@ footer a {
     height: min(40vw, 166px);
     mask-image: none;
   }
-  .bankIntro {
+  .holdingIntro {
     width: auto;
     padding: 13px 19px 10px;
     text-align: center;
@@ -743,37 +743,37 @@ footer a {
     background: #e6f7ef;
     border-top: 1px solid #9cd1bc;
   }
-  .bankIntro h1 {
+  .holdingIntro h1 {
     font-size: 26px;
     margin: 4px auto;
   }
-  .bankIntro > span {
+  .holdingIntro > span {
     background: none;
     padding: 0;
     font-size: 12px;
   }
-  .bankIntro p {
+  .holdingIntro p {
     font-size: 14px;
   }
-  .bankIntro > .help {
+  .holdingIntro > .help {
     margin-top: 3px;
   }
-  .bankTabs {
+  .holdingTabs {
     margin: 15px 0 20px;
     border-radius: 15px;
     gap: 3px;
     padding: 4px;
   }
-  .bankTabs button {
+  .holdingTabs button {
     border-radius: 11px;
     font-size: 14px;
     gap: 5px;
     min-height: 40px;
   }
-  .bankTabs button:nth-child(2) {
+  .holdingTabs button:nth-child(2) {
     flex: 1.23;
   }
-  .bank h2 {
+  .holding h2 {
     font-size: 18px;
     gap: 6px;
   }
@@ -882,12 +882,12 @@ footer a {
     padding: 0 9px 0 28px;
     gap: 27px;
   }
-  .bankLink {
+  .holdingLink {
     padding: 0 9px;
     gap: 8px;
     border-radius: 17px;
   }
-  .bankLink .trio {
+  .holdingLink .trio {
     width: 101px;
     margin: 8px 0;
   }
@@ -900,12 +900,12 @@ footer a {
     line-height: 1.5;
     display: block;
   }
-  .bank .returnBar span {
+  .holding .returnBar span {
     font-size: 13px;
   }
 }
 @media (max-width: 370px) {
-  .bankLink .trio {
+  .holdingLink .trio {
     width: 81px;
   }
   .storyLinks .mentorLink {
@@ -918,17 +918,17 @@ footer a {
   .storyLinks span {
     font-size: 11px;
   }
-  .bankTabs button {
+  .holdingTabs button {
     font-size: 13px;
   }
-  .bankTabs svg,
+  .holdingTabs svg,
   .boardHead svg {
     display: none;
   }
-  .bank h2 {
+  .holding h2 {
     font-size: 17px;
   }
-  .bankIntro h1 {
+  .holdingIntro h1 {
     font-size: 23px;
   }
   .featured {
@@ -940,10 +940,10 @@ footer a {
   .featured b {
     font-size: 12px;
   }
-  .bank .returnBar .link {
+  .holding .returnBar .link {
     font-size: 13px;
   }
-  .bank .returnBar span,
+  .holding .returnBar span,
   .phases span {
     font-size: 11px;
   }

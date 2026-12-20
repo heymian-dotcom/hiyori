@@ -1,6 +1,7 @@
 import React, { useState } from 'react'
 import { ChevronRight, Check, Headphones, BookOpen, ChevronDown, MessageCircle } from 'lucide-react'
 import { Art, Help, JP, Play, useStudy } from './ui'
+import { WorldLink } from './world'
 import { groups } from './senpai'
 import { lessons } from './course'
 import { startRound, reviewDeck } from './study'
@@ -42,9 +43,9 @@ export function ClassroomLink() {
   const { p } = useStudy()
   return (
     <a className="mentorLink" href="#courses/senpai">
-      <Art id="senpai" />
+      <Art id="wasureta" />
       <div>
-        <h2>ワスレタ先輩の特訓</h2>
+        <h2>ワスレタ先輩の印刷工場</h2>
         <span>使役・受身・使役受身と雑談</span>
       </div>
       <b>
@@ -151,11 +152,13 @@ export function Classroom() {
         </span>
       </div>
       <section className="mentorHeader">
-        <Art id="senpai" />
+        <Art id="wasureta" />
         <div>
-          <small>埼玉出身 · 50代 · 内部監査</small>
+          <small>埼玉出身 · 50代 · ベトナムの印刷会社社長</small>
           <h1>ワスレタ先輩の日本語特訓</h1>
-          <p>口ぐせは「忘れた」。架空の先輩の仕事の話に、丁寧な日本語で相づちを打ちましょう。</p>
+          <p>
+            現地子会社を率いる佐伯社長。監査で質問すると「忘れたなあ」と話が横道にそれます。雑談を受け止めてから、聞きたいことに戻りましょう。
+          </p>
         </div>
         <button
           className="primary"
@@ -165,11 +168,12 @@ export function Classroom() {
           {resume ? '続きから' : '三兄弟の聞き分け'}
         </button>
       </section>
+      <WorldLink press compact />
       <Compare />
       <section id="conversations">
         <h2>
           <MessageCircle size={23} />
-          先輩と話そう
+          佐伯社長と話そう
         </h2>
         <div className="pills">
           {['全部', ...groups].map((g) => (

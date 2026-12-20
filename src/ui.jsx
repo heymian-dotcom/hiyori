@@ -1,10 +1,10 @@
-import React, { createContext, useContext, useEffect, useState, useCallback } from 'react'
+import React, { createContext, useContext, useEffect, useState, useCallback, useRef } from 'react'
 import { Volume2, Bookmark, Square, X } from 'lucide-react'
 
 export const Context = createContext(null)
 export const useStudy = () => useContext(Context)
 export const art = (id) => window.HIYORI?.[id + '.webp'] || './art/' + id + '.webp'
-export const audioUrl = (id) => window.HIYORI?.[id + '.mp3'] || './voice/' + id + '.mp3?v=2'
+export const audioUrl = (id) => window.HIYORI?.[id + '.mp3'] || './voice/' + id + '.mp3?v=3'
 export const resolve = (text, user) => text.replace('{name}', user === 'Amanda' ? 'アマンダ' : 'アイリス')
 export function Art({ id, ...rest }) {
   return <img src={art(id)} alt="" draggable="false" {...rest} />
@@ -92,6 +92,7 @@ export function Play({
   t,
   sequence,
   promptsOnly = false,
+  withReactions = false,
   part = 'a',
   slow = false,
   id,
@@ -100,6 +101,7 @@ export function Play({
   large,
   className = '',
   disabled = false,
+  onStart,
 }) {
   const { user, notify, p } = useStudy()
   const [active, set] = useState(false)
@@ -107,7 +109,13 @@ export function Play({
     line.id + side + (side === 'a' && line.reply.includes('{name}') ? user : '')
   const keys = sequence
     ? sequence.flatMap((line) =>
-        promptsOnly ? [voiceKey(line, 'q')] : [voiceKey(line, 'q'), voiceKey(line, 'a')],
+        promptsOnly
+          ? [voiceKey(line, 'q')]
+          : [
+              voiceKey(line, 'q'),
+              voiceKey(line, 'a'),
+              ...(withReactions && line.arc ? [voiceKey(line, 'r')] : []),
+            ],
       )
     : [id || (t ? voiceKey(t, part) : null)]
   const key = keys[0]
@@ -122,6 +130,7 @@ export function Play({
   const play = () => {
     stopSound()
     if (active) return
+    onStart?.()
     const audio = new Audio(src || audioUrl(key))
     audio.defaultPlaybackRate = audio.playbackRate = src ? 1 : slow ? 0.75 : (p.speed ?? 1)
     const finish = () => {
@@ -161,13 +170,34 @@ export function Play({
   )
 }
 export function Modal({ title, close, children }) {
+  const dialog = useRef(null)
   useEffect(() => {
-    const esc = (e) => {
-      if (e.key === 'Escape') close()
+    const previous = document.activeElement
+    const scrolling = document.body.style.overflow
+    document.body.style.overflow = 'hidden'
+    dialog.current?.focus({ preventScroll: true })
+    return () => {
+      document.body.style.overflow = scrolling
+      if (previous?.isConnected) previous.focus({ preventScroll: true })
     }
-    window.addEventListener('keydown', esc)
-    return () => window.removeEventListener('keydown', esc)
-  }, [close])
+  }, [])
+  function onKeyDown(e) {
+    if (e.key === 'Escape') return close()
+    if (e.key !== 'Tab') return
+    const items = [
+      ...dialog.current.querySelectorAll('button:enabled,input:enabled,a[href],select:enabled,summary'),
+    ].filter((el) => el.getClientRects().length)
+    const first = items[0],
+      last = items.at(-1)
+    if (!first) return
+    if (e.shiftKey && (document.activeElement === first || document.activeElement === dialog.current)) {
+      e.preventDefault()
+      last.focus()
+    } else if (!e.shiftKey && document.activeElement === last) {
+      e.preventDefault()
+      first.focus()
+    }
+  }
   return (
     <div
       className="backdrop"
@@ -175,7 +205,15 @@ export function Modal({ title, close, children }) {
         if (e.target === e.currentTarget) close()
       }}
     >
-      <div role="dialog" aria-modal="true" aria-label={title} className="modal panel">
+      <div
+        ref={dialog}
+        onKeyDown={onKeyDown}
+        tabIndex={-1}
+        role="dialog"
+        aria-modal="true"
+        aria-label={title}
+        className="modal panel"
+      >
         <div className="row">
           <h2>{title}</h2>
           <button className="iconBtn" aria-label="閉じる" onClick={close}>
