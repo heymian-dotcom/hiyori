@@ -1,16 +1,27 @@
-// The project fragment stays in the browser. No account names, keys or codes belong here.
+// The project and optional distribution labels stay in the fragment.
+// Never accept invitation codes, passwords or API credentials here.
 const byId = (id) => document.getElementById(id)
 const button = byId('copy')
 function update() {
-  const parts = /^#([a-z][a-z0-9-]{4,28}[a-z0-9])(?:\/(tokyo|hk)(\/(?:retry|check|team))?)?$/.exec(
-    location.hash,
-  )
-  const ok = !!parts
+  const parts =
+    /^#([a-z][a-z0-9-]{4,28}[a-z0-9])(?:\/(tokyo|hk)(\/(?:retry|check|team))?(?:\/([a-zA-Z0-9_,-]{3,749}))?)?$/.exec(
+      location.hash.replace(/%2c/gi, ','),
+    )
+  const labels = parts?.[4]?.toLowerCase().split(',') || []
+  const ok =
+    !!parts &&
+    (!labels.length ||
+      (parts[3] === '/team' &&
+        labels.length >= 2 &&
+        labels.length <= 30 &&
+        labels.every((name) => /^[a-z0-9][a-z0-9_-]{1,23}$/.test(name)) &&
+        labels.length === new Set(labels).size))
   const project = ok ? parts[1] : 'YOUR_PROJECT_ID'
   const tokyo = parts?.[2] === 'tokyo'
-  const team = parts?.[3] === '/team'
-  const repair = !!parts?.[3] && !team
-  const check = parts?.[3] === '/check'
+  const team = ok && parts[3] === '/team'
+  const batch = team && labels.length > 0
+  const repair = ok && !!parts[3] && !team
+  const check = ok && parts[3] === '/check'
   byId('title').textContent = check
     ? '查上次建置結果'
     : repair
@@ -26,10 +37,24 @@ function update() {
     byId('intro').textContent =
       '用原本嘅 Google 帳戶開選單。先核對服務，再派邀請碼或者啟用 AI，唔會重新安裝。'
   }
+  if (batch) {
+    byId('title').textContent = labels.length + ' 人邀請同 AI 批改'
+    byId('intro').textContent = '一份私人文字檔，每人一個邀請碼。啟用後個人同全隊都可以不限次數批改。'
+  }
+  byId('roster').hidden = !batch
+  byId('roster').replaceChildren(
+    ...(batch ? labels : []).map((name) => {
+      const item = document.createElement('li')
+      item.textContent = name
+      return item
+    }),
+  )
+  byId('batchHelp').hidden = !batch
+  byId('batchNext').hidden = !batch
   for (const id of ['choose', 'normalCopy', 'copyHelp']) byId(id).hidden = repair || team
   byId('teamStart').hidden = !team
-  byId('teamSteps').hidden = !team
-  byId('teamHelp').hidden = !team
+  byId('teamSteps').hidden = !team || batch
+  byId('teamHelp').hidden = !team || batch
   byId('manageLink').hidden = !ok || team || repair
   byId('inviteNumber').hidden = team
   byId('aiNumber').hidden = team
@@ -42,10 +67,17 @@ function update() {
   byId('normalSteps').hidden = check || team
   byId('menuHelp').hidden = check || team
   for (const id of ['install', 'address']) byId(id).hidden = check || team
-  for (const id of ['ai', 'invite']) byId(id).hidden = check
-  button.textContent = check ? '複製檢查指令' : team ? '複製管理指令' : '複製安裝指令'
+  for (const id of ['ai', 'invite']) byId(id).hidden = check || batch
+  button.textContent = check
+    ? '複製檢查指令'
+    : batch
+      ? '複製啟用指令'
+      : team
+        ? '複製管理指令'
+        : '複製安裝指令'
   const base = '#' + project + (tokyo ? '/tokyo' : '/hk')
   byId('manageLink').href = base + '/team'
+  byId('manageAfter').href = base + '/team'
   byId('checkLink').hidden = !ok
   byId('checkLink').href = base + '/check'
   byId('backLink').href = base + '/retry'
@@ -74,7 +106,7 @@ function update() {
     'd=$(mktemp -d) && git clone --depth 1 https://github.com/heymian-dotcom/hiyori.git "$d" && cd "$d" && python3 scripts/hiyori_cloud.py ' +
     project +
     (tokyo ? ' --region asia-northeast1' : '') +
-    (check ? ' --check-build' : team ? ' --manage' : '')
+    (check ? ' --check-build' : batch ? ' --team ' + labels.join(',') : team ? ' --manage' : '')
   button.disabled = !ok
   byId('status').textContent = ''
   byId('shell').href = 'https://shell.cloud.google.com/?show=terminal' + (ok ? '&project=' + project : '')
@@ -96,7 +128,8 @@ byId('region').addEventListener('change', () => {
 })
 window.addEventListener('hashchange', (event) => {
   update()
-  if ([event.oldURL, event.newURL].some((url) => /\/(?:check|retry|team)$/.test(url))) window.scrollTo(0, 0)
+  if ([event.oldURL, event.newURL].some((url) => /\/(?:check|retry|team)(?:\/|$)/.test(url)))
+    window.scrollTo(0, 0)
 })
 update()
 button.addEventListener('click', async () => {

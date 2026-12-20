@@ -11,9 +11,9 @@
     />
     <meta name="theme-color" content="#fffbf5" />
     <title>日本語日和 · Google Cloud 安裝指引</title>
-    <link rel="stylesheet" href="guide.css?v=6" />
+    <link rel="stylesheet" href="guide.css?v=7" />
     <link rel="icon" href="../art/shiba.webp" />
-    <script defer src="guide.js?v=6"></script>
+    <script defer src="guide.js?v=7"></script>
   </head>
   <body>
     <main>
@@ -23,6 +23,7 @@
       </header>
       <h1 id="title">用 Google Cloud 開通團隊版</h1>
       <p id="intro">先完成第 1 至 4 步，拎到服務網址就可以接駁遊戲。之後再開 AI 同派邀請碼。</p>
+      <ul id="roster" aria-label="邀請碼分配名單" hidden></ul>
       <div class="project">Google Cloud 項目 <strong id="project"></strong></div>
       <p hidden id="noProject">
         如果未顯示項目，請先跟<a href="https://github.com/heymian-dotcom/hiyori/blob/main/server/DEPLOY.md"
@@ -101,6 +102,14 @@
           rel="noopener noreferrer"
           >打開 Google Cloud Shell ↗</a
         >
+        <div id="batchHelp" hidden class="note">
+          <b>貼上後撳 ↩，等候核對名單</b>
+          <p>
+            確認項目、名單同費用後，打 <kbd>y</kbd> 再撳
+            <kbd>↩</kbd>。接受下載，保持畫面開啟，直到見到「已啟用不限次數批改」。
+          </p>
+          <p>如果只想下載邀請碼，打 <kbd>i</kbd> 再撳 <kbd>↩</kbd>。斷線後重貼同一指令，仍然係同一批碼。</p>
+        </div>
         <p>
           如見到「続行」就撳入去。等黑色終端最底出現
           <kbd>$</kbd>，長按游標位置，揀「貼上」或「ペースト」，再撳鍵盤右下角
@@ -249,6 +258,42 @@
         </details>
         <p>拎到網址可以先停喺呢度。就算遲啲先開 AI，完成接駁後都可以用團隊帳戶同進度。</p>
       </section>
+      <section id="batchNext" hidden>
+        <b>點樣交俾同事</b>
+        <p>
+          喺 iPhone「檔案」嘅「下載項目」打開 <b>team-</b> 開頭嘅
+          <b>.txt</b>。每個名下面有一個碼，七日內用一次。請逐人私下發送，唔好轉發成份檔案或管理頁。
+        </p>
+        <p>
+          姓名只用嚟分辨邀請碼。每人可以自選登入名同密碼。第一次撳「招待コードで新規登録」，下次撳「ログイン」。
+        </p>
+        <a class="action" href="../#play">開啟遊戲入口 →</a>
+        <details>
+          <summary>確認啟用同管理費用</summary>
+          <p>
+            程式只會引用已存入 Google Secret Manager 嘅密鑰版本。唔好喺終端、網址或對話輸入 API
+            Key。舊版會先更新東京或原有地區嘅服務，保留進度。
+          </p>
+          <p>
+            確認使用者喺
+            <a
+              href="https://developers.openai.com/api/docs/supported-countries"
+              target="_blank"
+              rel="noopener noreferrer"
+              >OpenAI 支援地區</a
+            >。Google Cloud 建置、執行同 OpenAI API 用量分開計費，供應商限制仍然適用。
+          </p>
+          <p>
+            重新登入，去「海外監査 → 電話練習 →
+            青木」，聽完撳「AI添削」。見到「添削回数の制限なし」就係新版。只用虛構資料，提交先會呼叫模型。
+          </p>
+          <p>
+            管理選單揀 <kbd>5</kbd> 查用量，揀 <kbd>6</kbd> 即時暫停新批改。揀
+            <kbd>10</kbd> 可以用每個碼下面嘅撤回檔名，取消未用嘅碼。
+          </p>
+        </details>
+        <a id="manageAfter" class="action" href="#team">返回一般管理指引 →</a>
+      </section>
       <section id="ai" tabindex="-1">
         <h2><span id="aiNumber">5</span>啟用 AI 文字批改</h2>
         <p class="warning">
@@ -294,8 +339,8 @@
           >打開 Secret Manager ↗</a
         >
         <p>
-          返終端揀 <kbd>2</kbd> 再撳 <kbd>↩</kbd>。確認型號、版本同用量後，輸入 <kbd>y</kbd> 再撳
-          <kbd>↩</kbd>。只會喺學員主動提交時用模型。
+          返新版選單揀 <kbd>2</kbd> 再撳 <kbd>↩</kbd>。核對型號、版本同費用後，輸入 <kbd>y</kbd> 再撳
+          <kbd>↩</kbd>。舊服務會透過 Google Cloud Build 更新。啟用後批改唔限次數，學員主動提交先用模型。
         </p>
         <p class="warning">唔好將 API Key 貼入終端、對話或網址，亦唔好影低密鑰畫面。</p>
         <details>
@@ -341,7 +386,7 @@
         <details>
           <summary>日後管理同用量</summary>
           <p>
-            登入有效 30 分鐘。AI 每人每日上限 20 次，全體共 40 次。選單 <kbd>5</kbd> 睇全隊用量，<kbd>6</kbd>
+            登入有效 30 分鐘。新版啟用後，個人同全隊都唔限批改次數。選單 <kbd>5</kbd> 睇全隊用量，<kbd>6</kbd>
             暫停新批改，<kbd>7</kbd> 恢復。詳細步驟見<a
               href="https://github.com/heymian-dotcom/hiyori/blob/main/server/DEPLOY.md"
               >管理手冊</a
