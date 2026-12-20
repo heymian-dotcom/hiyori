@@ -162,7 +162,15 @@ def build_diagnosis(job, messages=()):
     failure = job.get("failureInfo") or {}
     reason = failure.get("type", "")
     steps = job.get("steps") or []
-    failed = next((s for s in steps if s.get("status") in FINISHED - {"SUCCESS", "CANCELLED"}), {})
+    failed = next(
+        (
+            s
+            for s in steps
+            if s.get("status") in FINISHED - {"SUCCESS", "CANCELLED"}
+            or (type(s.get("exitCode")) is int and s["exitCode"] != 0)
+        ),
+        {},
+    )
     timing = job.get("timing") or {}
     if reason == "FETCH_SOURCE_FAILED":
         phase = "讀取 GitHub 原始碼失敗"
@@ -170,7 +178,7 @@ def build_diagnosis(job, messages=()):
         phase = "上傳映像時被拒。請核對建置帳戶喺日語容器倉庫嘅寫入權限"
     elif reason == "PUSH_IMAGE_NOT_FOUND":
         phase = "上傳時搵唔到指定映像"
-    elif reason == "PUSH_FAILED" or "PUSH" in timing:
+    elif reason == "PUSH_FAILED":
         phase = "上傳到 Artifact Registry 未完成"
     elif reason == "LOGGING_FAILURE":
         phase = "Google 寫入建置日誌失敗"
@@ -179,6 +187,8 @@ def build_diagnosis(job, messages=()):
         code = failed.get("exitCode")
         if type(code) is int and 0 <= code <= 255:
             phase += f"（退出碼 {code}）"
+    elif "PUSH" in timing:
+        phase = "最後記錄嘅階段係上傳到 Artifact Registry"
     elif reason == "USER_BUILD_STEP" or "BUILD" in timing:
         phase = "已進入建置階段，未能確認完成"
     elif "FETCHSOURCE" in timing:
@@ -193,21 +203,23 @@ def build_diagnosis(job, messages=()):
     }
     text = "\n".join(str(v)[:4096] for v in [failure.get("detail"), job.get("statusDetail"), *messages])
     for pattern, safe in (
-        (r"buildkit|buildx component|unknown flag: mount", "請核對 Docker 建置工具兼容性。"),
+        (r"requires buildkit|buildx component|unknown flag: mount", "請核對 Docker 建置工具兼容性。"),
         (r"toomanyrequests|pull rate limit|too many requests|429 Too Many", "下載次數受限，請先等限額恢復。"),
-        (
-            r"no matching distribution|could not find a version|resolutionimpossible",
-            "Python 套件版本未能配對。",
-        ),
         (r"no space left on device", "建置環境磁碟空間不足。"),
-        (r"certificate verify failed|x509:", "連線憑證未能核實。"),
+        (r"certificate[_ ]verify[_ ]failed|x509:", "連線憑證未能核實。"),
         (
             r"permission.denied|unauthori[sz]ed|forbidden|access denied|denied:|unauthenticated",
             "記錄顯示身份或權限問題，請先核對建置帳戶。",
         ),
         (
-            r"could not resolve host|connection refused|connection reset|i/o timeout|timed out|network is unreachable",
+            r"could not resolve host|connection refused|connection reset|i/o timeout|timed out|network is unreachable|"
+            r"temporary failure in name resolution|failed to establish a new connection|no such host|unexpected eof",
             "記錄顯示網絡連線失敗。",
+        ),
+        # pip can report "No matching distribution" after exhausting network retries.
+        (
+            r"no matching distribution|could not find a version|resolutionimpossible",
+            "Python 套件版本未能配對。",
         ),
         (
             r"no such file or directory|failed to read dockerfile|unable to prepare context",
@@ -678,12 +690,15 @@ class Cloud:
             if line
         )
 
+    def recent_builds(self):
+        jobs = self.g("builds", "list", self.location, "--sort-by=~createTime", "--limit=30")
+        return [b for b in jobs if self.build_matches(b)]
+
     def diagnose(self):
         print("只查閱最近嘅日語建置，唔會安裝或重送。", flush=True)
-        jobs = self.g("builds", "list", self.location, "--sort-by=~createTime", "--limit=30")
-        job = next((b for b in jobs if self.build_matches(b)), None)
-        check(job, "最近 30 項記錄入面未搵到日語建置。請核對地區。\n" + self.build_page)
-        print(self.build_report(job))
+        jobs = self.recent_builds()
+        check(jobs, "最近 30 項記錄入面未搵到日語建置。請核對地區。\n" + self.build_page)
+        print(self.build_report(jobs[0]))
 
     def cloud_build(self, revision):
         """No local Docker push, source bucket, API key or learner data. Resume an interrupted build."""
@@ -703,6 +718,9 @@ class Cloud:
             print("發現同一版本嘅建置記錄，繼續檢查，唔會再提交。", flush=True)
             build_id = active.get("id", "")
         else:
+            ongoing = next((b for b in self.recent_builds() if b.get("status") in PENDING), None)
+            if ongoing:
+                raise Stop("另一個日語版本仲建置緊，冇再提交。\n" + self.build_report(ongoing))
             previous = next(
                 (b for b in builds if marker in (b.get("tags") or []) and self.build_matches(b)), None
             )

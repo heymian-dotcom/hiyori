@@ -467,6 +467,8 @@ def test_diagnose_old_build_only_reads_own_project(cloud, failure, phrase, capsy
         ("TOOMANYREQUESTS", "下載次數"),
         ("failed to read dockerfile", "建置檔案"),
         ("TLS connection refused", "網絡連線"),
+        ("[Errno 101] Network is unreachable\nNo matching distribution found", "網絡連線"),
+        ("CERTIFICATE_VERIFY_FAILED\nNo matching distribution found", "連線憑證"),
         ("Error processing request", "未完成"),
     ],
 )
@@ -482,6 +484,14 @@ def test_check_build_logs_limited_to_one_job_and_hidden(cloud, detail, hint, cap
     assert cloud.calls[-1][2] == 'resource.type="build" AND resource.labels.build_id="synthetic-12345"'
     out = capsys.readouterr().out
     assert "建置服務容器未完成（退出碼 1）" in out and hint in out and sample not in out
+
+
+def test_old_missing_step_status_and_partial_timing():
+    job = {"status": "FAILURE", "steps": [{"exitCode": 1}], "timing": {"BUILD": {}}}
+    assert "退出碼 1" in installer.build_diagnosis(job)
+    job["steps"] = [{"status": "SUCCESS"}]
+    job["timing"]["PUSH"] = {}
+    assert "最後記錄嘅階段係上傳" in installer.build_diagnosis(job)
 
 
 def test_unknown_build_is_not_queried_or_printed(cloud, capsys):
@@ -504,6 +514,13 @@ def test_retry_failed_same_revision_requires_confirmation(cloud, monkeypatch):
         a[:2] in [("builds", "submit"), ("run", "deploy")] or "add-iam-policy-binding" in a
         for a in cloud.calls
     )
+
+
+def test_different_version_in_progress_does_not_start_a_second_build(cloud):
+    cloud.extra[("builds", "list")] = [dict(remote_job(cloud), status="WORKING")]
+    with pytest.raises(installer.Stop, match="另一個日語版本"):
+        cloud.cloud_build("a" * 40)
+    assert not any(a[:2] in [("builds", "submit"), ("run", "deploy")] for a in cloud.calls)
 
 
 def test_check_build_then_menu_never_calls_setup_on_its_own(monkeypatch):

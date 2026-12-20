@@ -109,6 +109,15 @@ def prepare():
                 data,
             ), item
             if path == ROOT:
+                # The static administrator guide describes the button shown after
+                # deployment. It must still ship no API URLs or playable coach code.
+                label = "AI添削".encode()
+                if item == ROOT / "docs/setup/index.html":
+                    assert data == (ROOT / "public/setup/index.html").read_bytes()
+                    assert data.count(label) == data.count("撳「AI添削」".encode()) == 1
+                    assert b'<script defer src="guide.js?' in data and data.count(b"<script") == 1
+                else:
+                    assert label not in data, item
                 assert all(
                     needle not in data
                     for needle in (
@@ -116,9 +125,8 @@ def prepare():
                         b"/v1/coach",
                         b"127.0.0.1:8765",
                         b"api.openai.com",
-                        b"AI\xe6\xb7\xbb\xe5\x89\x8a",
                     )
-                )
+                ), item
             else:
                 assert b"api.openai.com" not in data and b"127.0.0.1:8765" not in data
 
