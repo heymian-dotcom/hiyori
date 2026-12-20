@@ -1,3 +1,16 @@
 node_modules/
 Hiyori.html
 *.log
+.env
+.env.*
+!.env.example
+.venv/
+__pycache__/
+.pytest_cache/
+.ruff_cache/
+*.py[cod]
+*.secret
+*.pem
+*.key
+*.har
+/test-results/

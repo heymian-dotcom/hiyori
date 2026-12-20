@@ -16,6 +16,7 @@ import { calls, callTurn, completeCall, callEnd } from './calls'
 import { arcs, people } from './cases'
 import { Art, Help, JP, Modal, Play, useStudy, stopSound } from './ui'
 import Recorder from './recorder'
+import { Coach } from 'virtual:hiyori-coach'
 
 export function ContactList() {
   const { p, today } = useStudy()
@@ -138,6 +139,7 @@ function CallStep({ t, reply }) {
         </h3>
         <Recorder />
       </div>
+      {played && <Coach key={t.id} id={t.id} goals={[t.check]} onRetry={() => setModel(false)} />}
       {!model ? (
         <button
           className="secondary revealModel"

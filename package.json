@@ -6,7 +6,11 @@
     "dev": "vite",
     "build": "vite build && node scripts/portable.js",
     "preview": "vite preview",
-    "test": "node --test"
+    "test": "node --test \"test/**/*.test.js\"",
+    "coach:catalog": "node scripts/catalog.js --write",
+    "coach:check": "node scripts/catalog.js",
+    "prebuild": "npm run coach:check",
+    "coach:mock": "node scripts/mock.js"
   },
   "dependencies": {
     "react": "^19.2.0",

@@ -1,0 +1,338 @@
+.coach {
+  --pine: #1d6a55;
+  --mint: #edf8f3;
+  --mist: #cbe5db;
+  --coffee: #705b4b;
+  margin: 16px 0;
+  border: 1px solid var(--mist);
+  border-radius: 17px;
+  background: #fbfefa;
+  text-align: left;
+  font-size: 15px;
+  overflow-wrap: anywhere;
+  line-height: 1.6;
+  color: var(--ink);
+}
+.coach button,
+.coachAccount,
+.coachAccount span,
+.coachWaiting,
+.coachWaiting span,
+.coachScenario,
+.coachCount,
+.coachConfirm,
+.coachState,
+.coachRetry,
+.coachFocus b {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+.coach button {
+  font-weight: 700;
+  justify-content: center;
+  min-height: 40px;
+  color: var(--pine);
+}
+.coach button:not(:disabled):hover {
+  filter: brightness(0.94);
+}
+.coach :focus-visible {
+  outline: 3px solid #c05224;
+  outline-offset: 3px;
+}
+.coach small {
+  font-size: 13px;
+  color: var(--coffee);
+}
+.coach .coachToggle {
+  width: 100%;
+  border-radius: 16px;
+  font-size: 16px;
+  gap: 9px;
+  padding: 13px 16px;
+  background: var(--mint);
+}
+.coachToggle[aria-expanded='true'] {
+  border-radius: 16px 16px 0 0;
+}
+.coachToggle[aria-expanded='true'] svg:last-child {
+  transform: rotate(180deg);
+}
+.coachToggle span {
+  background: #ffefd5;
+  border: 1px solid #eed9b5;
+  color: #925021;
+  font-size: 12px;
+  padding: 1px 8px;
+  border-radius: 20px;
+}
+.coachToggle small {
+  margin-left: auto;
+  color: #44745e;
+}
+.coachBody {
+  padding: 8px 19px 17px;
+}
+.coachAccount,
+.coachCount,
+.coachScenario,
+.coachWaiting {
+  justify-content: space-between;
+  flex-wrap: wrap;
+}
+.coachAccount {
+  min-height: 40px;
+  color: var(--pine);
+  font-size: 13px;
+  font-weight: 720;
+}
+.coachAccount button,
+.coachBalance button {
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+.coachPrivacy p,
+.coachBalance p {
+  color: #615448;
+  font-size: 14px;
+}
+.coachPrivacy p svg {
+  margin: -2px 6px 0 0;
+  color: var(--pine);
+}
+.coach .help button {
+  color: #71502c;
+}
+.coachLogin {
+  padding: 12px;
+  border-radius: 12px;
+  background: var(--mint);
+}
+.coachLogin button,
+.coachWaiting button {
+  border: 1px solid #96caba;
+  background: white;
+  border-radius: 11px;
+  padding: 5px 12px;
+}
+.coachLogin button {
+  width: 100%;
+  min-height: 44px;
+}
+.coachLogin small,
+.coachFoot,
+.coachNotes > small {
+  display: block;
+  margin-top: 8px;
+}
+.coachLogin small {
+  text-align: center;
+}
+.coachScenario {
+  font-size: 13px;
+  color: var(--coffee);
+  margin-top: 6px;
+}
+.coach select,
+.coach textarea,
+.coachLogin input {
+  background: white;
+  color: var(--ink);
+  font: inherit;
+  font-size: 16px;
+  border: 1px solid #98baae;
+  border-radius: 10px;
+  display: block;
+  max-width: 100%;
+  padding: 7px 10px;
+}
+.coachLogin input {
+  margin: 5px 0 10px;
+  width: 100%;
+}
+.coach select {
+  min-height: 42px;
+}
+.coachWrite {
+  scroll-margin: 16px;
+}
+.coachCount {
+  margin: 14px 0 6px;
+  font-weight: 720;
+}
+.coach textarea {
+  width: 100%;
+  resize: vertical;
+  min-height: 88px;
+  line-height: 1.7;
+  font-family: 'Hiragino Kaku Gothic ProN', 'Yu Gothic', 'Noto Sans CJK JP', Hiyori, sans-serif;
+}
+.coach textarea::placeholder {
+  color: #756b60;
+  opacity: 1;
+}
+.coachConfirm {
+  min-height: 46px;
+  font-size: 14px;
+  color: #524b42;
+  cursor: pointer;
+}
+.coachConfirm input {
+  flex-shrink: 0;
+  accent-color: var(--pine);
+  width: 19px;
+  height: 19px;
+  margin: 0 3px 0 0;
+}
+.coach .coachAction {
+  scroll-margin-block: 22px 96px;
+  width: 100%;
+  min-height: 48px;
+  font-size: 16px;
+  border-radius: 14px;
+  background: var(--pine);
+  color: white;
+  box-shadow: 0 3px 0 #134f3e;
+  margin: 0 0 11px;
+}
+.coachAction:disabled {
+  color: #57665e;
+  background: #e4ebe7;
+  box-shadow: none;
+}
+.coachWaiting {
+  margin-top: 12px;
+  color: var(--pine);
+}
+@media (prefers-reduced-motion: no-preference) {
+  .coachWaiting svg {
+    animation: coach-spin 1s linear infinite;
+  }
+}
+@keyframes coach-spin {
+  to {
+    transform: rotate(360deg);
+  }
+}
+.coach .over,
+.coachWarning {
+  color: #9a3817;
+}
+.coachWarning {
+  font-size: 14px;
+  padding: 10px 13px;
+  border-radius: 12px;
+  margin-top: 10px;
+  background: #fff0e5;
+}
+.coachNotes p {
+  color: #4c4139;
+  line-height: 1.75;
+}
+.coachLabel {
+  color: var(--coffee);
+  font-size: 14px;
+  font-weight: 720;
+  margin: 12px 0 4px;
+  scroll-margin-top: 100px;
+}
+.coachAnswer,
+.coachRewrite {
+  white-space: pre-wrap;
+  text-wrap: balance;
+  font-size: 17px;
+  font-weight: 650;
+}
+.coachGoals {
+  list-style-type: none;
+  padding: 0;
+  margin: 11px 0;
+  border-top: 1px solid var(--mist);
+}
+.coachGoals li {
+  border-bottom: 1px solid var(--mist);
+  padding: 11px 0;
+}
+.coachGoals li span {
+  font-size: 14px;
+}
+.coachState {
+  width: fit-content;
+  font-weight: 730;
+  color: #994321;
+  font-size: 14px;
+}
+.coachState.met {
+  color: var(--pine);
+}
+.coachState.unclear {
+  color: #4a6480;
+}
+.coachNotes .coachQuote {
+  white-space: pre-wrap;
+  color: var(--coffee);
+  font-size: 14px;
+}
+.coachNotes .coachGood {
+  color: var(--pine);
+  font-weight: 660;
+}
+.coachFocus {
+  margin: 11px 0 14px;
+  padding: 12px 15px;
+  border-radius: 12px;
+  background: #fff1dc;
+}
+.coachFocus p,
+.coachRetry {
+  text-wrap: pretty;
+}
+.coachFocus b {
+  margin-bottom: 4px;
+  color: #9b451b;
+}
+.coachRewrite {
+  color: var(--pine);
+  padding-left: 12px;
+  border-left: 3px solid #65ae91;
+}
+.coachRetry {
+  margin: 8px 0 13px;
+  align-items: baseline;
+}
+.coachRetry svg {
+  align-self: flex-start;
+  margin-top: 5px;
+  color: var(--pine);
+}
+@media (max-width: 520px) {
+  .coachBody {
+    padding: 6px 13px 15px;
+  }
+  .coach .coachToggle {
+    padding: 12px;
+    gap: 6px;
+  }
+  .coachAccount {
+    gap: 3px;
+  }
+}
+@media (max-width: 370px) {
+  .coach .coachToggle {
+    font-size: 15px;
+    gap: 4px;
+  }
+  .coachToggle span {
+    padding: 1px 5px;
+  }
+  .coachToggle small {
+    font-size: 12px;
+  }
+  .coachBody {
+    padding-inline: 10px;
+  }
+  .coachAccount {
+    font-size: 12px;
+  }
+}

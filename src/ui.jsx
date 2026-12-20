@@ -130,8 +130,10 @@ export function Play({
   const play = () => {
     stopSound()
     if (active) return
-    onStart?.()
     const audio = new Audio(src || audioUrl(key))
+    audio.onplaying = () => {
+      if (player?.audio === audio) onStart?.()
+    }
     audio.defaultPlaybackRate = audio.playbackRate = src ? 1 : slow ? 0.75 : (p.speed ?? 1)
     const finish = () => {
       if (player?.audio === audio) {
@@ -227,7 +229,7 @@ export function Modal({ title, close, children }) {
 }
 
 // A translation is scoped to one phrase. Closing it leaves the exercise unchanged.
-export function Help({ text }) {
+export function Help({ text, literal = false }) {
   const { user } = useStudy()
   const [show, toggle] = useState(false)
   const lines = [text].flat().filter(Boolean)
@@ -239,7 +241,7 @@ export function Help({ text }) {
       {show && (
         <div lang="zh-HK">
           {lines.map((line, i) => (
-            <p key={i}>{line.replaceAll('{name}', user)}</p>
+            <p key={i}>{literal ? line : line.replaceAll('{name}', user)}</p>
           ))}
         </div>
       )}

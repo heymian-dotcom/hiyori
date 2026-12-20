@@ -13,6 +13,7 @@ import {
 } from 'lucide-react'
 import { WorldLink } from './world'
 import Recorder from './recorder'
+import { Coach } from 'virtual:hiyori-coach'
 import { cast, followUps, proposals } from './holding'
 import { lessons } from './course'
 import { dailyCase, meetings, completeProposal, pad, startRound } from './study'
@@ -409,6 +410,7 @@ function Proposal({ l }) {
           <p>{example.phrase}</p>
         </details>
         <Recorder />
+        <Coach key={n} id={'bridge-' + n} goals={example.goals} onRetry={() => setReveal(false)} />
         <button
           className="secondary compareBtn"
           onClick={() => {

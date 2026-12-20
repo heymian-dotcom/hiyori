@@ -16,6 +16,7 @@ import { calls } from './calls'
 import { World } from './world'
 import { lessons } from './course'
 import { written } from './field'
+import { CoachSession } from 'virtual:hiyori-coach'
 
 const key = 'hiyori-v1'
 const initial = { user: 'Amanda', Amanda: emptyProfile(), Iris: emptyProfile() }
@@ -128,8 +129,8 @@ function App() {
   }
   const value = { user, p, today, streak: streak(p.days, today), switchUser, update, start, notify, go }
   const regular = pages.some(([id]) => id === page) ? page : 'home'
-  return (
-    <Context.Provider value={value}>
+  const screen = (
+    <>
       {page === 'play' ? (
         <Welcome profile={category} onPick={join} advanced={shareN1} />
       ) : page === 'call' && Object.hasOwn(calls, category) ? (
@@ -203,6 +204,11 @@ function App() {
           {message}
         </div>
       )}
+    </>
+  )
+  return (
+    <Context.Provider value={value}>
+      <CoachSession key={user + (page === 'play' ? '-welcome' : '')}>{screen}</CoachSession>
     </Context.Provider>
   )
 }

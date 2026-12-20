@@ -1,6 +1,6 @@
 # 日本語日和｜AI 商務日語教練開發計劃
 
-V2.0 仍喺規劃階段。等使用者試玩完靜態版，明確要求開始開發，先執行 [完整 Codex Prompt](./CODEX-PROMPT.txt)。
+**V2.0 已按 [完整 Codex Prompt](./CODEX-PROMPT.txt) 喺獨立分支實作。** 以下保留原開發計劃。試玩同技術資料請睇 [本機示範](./V2.md)、[驗收結果](./VERIFICATION.md) 同 [學習服務](../../server/README.md)。未使用真模型，未更新公開網站。
 
 ## 試玩完之後可以咁同 Codex 講
 

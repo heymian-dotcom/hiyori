@@ -1,0 +1,17 @@
+**
+!Dockerfile
+!requirements.txt
+!requirements-mock.txt
+!coach/
+coach/**
+!coach/__init__.py
+!coach/__main__.py
+!coach/api.py
+!coach/contracts.py
+!coach/firestore.py
+!coach/ledger.py
+!coach/provider.py
+!coach/settings.py
+!coach/teacher.txt
+!coach/catalog.json
+!.dockerignore
