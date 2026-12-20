@@ -1,4 +1,5 @@
 import {appendCases} from "./cases.js"
+import {advanced} from "./advanced.js"
 import {localize} from "./japanese.js"
 import {appendHolding} from "./holding.js"
 import { extend, senior } from "./senpai.js"
@@ -10,8 +11,8 @@ export const topics = [
   {id:'finance', title:'経理・財務', intro:'領収書から予算分析まで'},
   {id:'travel', title:'旅行・出張', intro:'交通・宿泊・外食'}
 ]
-export const stages = ['N4','N3','N2']
-export const stageLabels = ['基礎','実践','ビジネス']
+export const stages = ['N4','N3','N2','N1']
+export const stageLabels = ['基礎','実践','ビジネス','上級']
 const route = []
 function add(topic, title, scene, role, ...turns) {
   const number = route.length+1
@@ -241,13 +242,15 @@ extend((topic,level,focus,title,scene,...turns)=>{
 localize(route)
 appendHolding(route)
 appendCases(route)
+route.push(...advanced)
 export const lessons = route
 export const turns = lessons.flatMap(l=>l.turns)
 // Keep persisted lesson numbers independent from the suggested order.
 export const mainPath = [
   1,43,44,2,45,31,32,33,4,5,6,35,8,55,62,64,
   9,49,46,34,10,11,47,36,50,13,37,14,48,15,38,17,51,39,18,20,56,57,58,60,63,65,
-  21,52,40,22,23,53,41,24,25,42,27,28,29,30,54,59,61,66
+  21,52,40,22,23,53,41,24,25,42,27,28,29,30,54,59,61,66,
+  ...advanced.map(l=>l.number)
 ].map(n=>lessons[n-1])
 export const electives = lessons.filter(l=>l.topic==='travel')
 export const dayNumber = l => l.topic==='travel' ? '選択 '+(electives.indexOf(l)+1) : 'DAY '+String(mainPath.indexOf(l)+1).padStart(2,'0')

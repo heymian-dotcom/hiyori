@@ -18,8 +18,9 @@ import { Art, Help, JP, Play, Save, Star, useStudy, stopSound } from './ui'
 import { Rating, Message } from './branch'
 import Recorder from './recorder'
 import { people as cast } from './cases'
-import { advance, caseReward } from './field'
+import { advance, caseReward, written } from './field'
 import { CasePlay, CaseResults } from './caseplay'
+import { ReadingResults } from './reading'
 import { endings } from './senpai'
 import { lessons, turns } from './course'
 import { drills, startRound, finish, meetingReward, badges, recommended, reviewDeck } from './study'
@@ -255,7 +256,8 @@ export function Practice({ onExit, onResult }) {
     } else update({ ...p, record: a })
     window.scrollTo(0, 0)
   }
-  if (l.arc && r.lesson) return <CasePlay l={l} t={t} step={step} next={next} onExit={onExit} />
+  if (l.arc && (r.lesson || written(r.kind)))
+    return <CasePlay l={l} t={t} step={step} next={next} onExit={onExit} />
   return (
     <main className="practice">
       <div className="practiceTop">
@@ -317,6 +319,7 @@ export function Results({ result }) {
   const { p, today, start, go } = useStudy()
   const { round: r, awards, reward, xp } = result
   const current = lessons[r.lesson - 1]
+  if (written(r.kind)) return <ReadingResults result={result} />
   if (current?.arc) return <CaseResults l={current} result={result} />
   const misses = [...new Set(r.steps.filter((_, i) => !r.answers[i]).map((s) => s.id))]
   const quiz = r.steps.flatMap((s, i) =>

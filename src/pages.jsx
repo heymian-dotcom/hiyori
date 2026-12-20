@@ -16,7 +16,7 @@ import { ClassroomLink, Classroom } from './classroom'
 import { topics, lessons, stages, turns, mainPath, electives } from './course'
 import { Art, JP, Play, Save, simple, useStudy, resolve, Star } from './ui'
 import { badges, startRound, pad } from './study'
-import { WorldLink, CaseSummary, CaseWord } from './world'
+import { World, WorldLink, CaseSummary, CaseWord } from './world'
 import { caseLink } from './field'
 import { LearningCard } from './home'
 function PageTitle({ icon: Icon, title, children }) {
@@ -34,6 +34,7 @@ export function Courses({ category, number }) {
   const { p, start, go } = useStudy()
   const [level, set] = useState('')
   const selected = topics.find((t) => t.id === category)
+  if (category?.toLowerCase() === 'n1') return <World section="n1" number={number} key={number || 0} />
   if (category === 'bridge') return <Bridge key={number} number={number} />
   // Keep previously shared WhatsApp links working.
   if (category === 'holding' || category === 'bank') return <Holding />
@@ -116,20 +117,36 @@ export function Courses({ category, number }) {
           )
         })}
       </div>
+      {!list.length && (
+        <section className="panel empty">
+          <Art id="flash" />
+          <h2>この分野に{level}のレッスンはありません</h2>
+          <button className="link" onClick={() => set('')}>
+            この分野の全レベルを見る
+          </button>
+          {level === 'N1' && (
+            <a className="link" href="#cases/n1">
+              N1の職場レッスンへ <ChevronRight size={16} />
+            </a>
+          )}
+        </section>
+      )}
     </>
   )
 }
-export function Library() {
+export function Library({ initialLevel }) {
   const { user, p, today, start } = useStudy()
+  const [level, setLevel] = useState(stages.includes(initialLevel) ? initialLevel : '')
   const [tab, setTab] = useState('all')
   const [search, setSearch] = useState('')
   const [kana, toggle] = useState(true)
-  const due = turns.filter((t) => p.memory[t.id]?.due <= today)
-  const saved = turns.filter((t) => p.saved.includes(t.id))
+  const pool = level ? turns.filter((t) => t.level === level) : turns
+  const due = pool.filter((t) => p.memory[t.id]?.due <= today)
+  const saved = pool.filter((t) => p.saved.includes(t.id))
   const tabs = [
-    ['all', '全部', turns],
+    ['all', '全部', pool],
     ['saved', '保存済み', saved],
-    ['files', '海外監査', turns.filter((t) => t.arc)],
+    ['files', '海外監査', pool.filter((t) => t.arc)],
     ['due', '要復習', due],
   ]
   const list = tabs
@@ -176,12 +193,24 @@ export function Library() {
             </button>
           ))}
         </div>
+        <select
+          className="phraseLevel"
+          aria-label="フレーズのレベル"
+          value={level}
+          onChange={(e) => setLevel(e.target.value)}
+        >
+          <option value="">全レベル</option>
+          {stages.map((n) => (
+            <option key={n}>{n}</option>
+          ))}
+        </select>
         <div className="search">
           <Search size={19} />
           <input
             type="search"
             value={search}
-            placeholder="日本語・中国語で検索"
+            aria-label="日本語・中国語で検索"
+            placeholder="日本語・中国語"
             onChange={(e) => setSearch(e.target.value)}
           />
         </div>
@@ -216,6 +245,7 @@ export function Library() {
             onClick={() => {
               setSearch('')
               setTab('all')
+              setLevel('')
             }}
           >
             すべての会話を見る{' '}
@@ -321,6 +351,7 @@ export function Achievements() {
         <LearningCard />
       </div>
       <CaseSummary />
+      <CaseSummary advanced />
       <Stamps />
       <h2>
         バッジ{' '}

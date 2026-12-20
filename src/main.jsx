@@ -9,11 +9,13 @@ import './style.css'
 import './classroom.css'
 import './branch.css'
 import './cases.css'
+import './advanced.css'
 import { Welcome } from './welcome'
 import { PhoneSession } from './phone'
 import { calls } from './calls'
 import { World } from './world'
 import { lessons } from './course'
+import { written } from './field'
 
 const key = 'hiyori-v1'
 const initial = { user: 'Amanda', Amanda: emptyProfile(), Iris: emptyProfile() }
@@ -38,6 +40,7 @@ function App() {
   const user = db.user,
     p = db[user]
   const [page, category, number] = path.split('/')
+  const shareN1 = [category, number].some((s) => s?.toLowerCase() === 'n1')
   const inPractice = page === 'practice' && p.record
   const viewingResult = page === 'result' && result
   const notify = (msg) => {
@@ -82,15 +85,16 @@ function App() {
   }
   function join(who) {
     stopSound()
+    const destination = shareN1 ? 'cases/n1' : 'cases'
     setDB((current) => ({ ...current, user: who }))
     setResult(null)
     ask(null)
     try {
-      history.replaceState(null, '', '#cases')
+      history.replaceState(null, '', '#' + destination)
     } catch {
-      location.hash = 'cases'
+      location.hash = destination
     }
-    setPath('cases')
+    setPath(destination)
     window.scrollTo(0, 0)
     notify('こんにちは、' + who + '！')
   }
@@ -102,6 +106,7 @@ function App() {
   }
   function enter(record) {
     setResult(null)
+    setMessage('')
     update({ ...p, record })
     ask(null)
     go('practice')
@@ -126,7 +131,7 @@ function App() {
   return (
     <Context.Provider value={value}>
       {page === 'play' ? (
-        <Welcome profile={category} onPick={join} />
+        <Welcome profile={category} onPick={join} advanced={shareN1} />
       ) : page === 'call' && Object.hasOwn(calls, category) ? (
         <PhoneSession key={user + category} who={category} />
       ) : inPractice ? (
@@ -134,13 +139,15 @@ function App() {
           onExit={() => {
             const lesson = lessons[p.record.lesson - 1]
             go(
-              lesson?.arc
-                ? 'cases/' + lesson.arc
-                : lesson?.holding
-                  ? 'courses/holding'
-                  : p.record.classroom || p.record.kind === 'grammar'
-                    ? 'courses/senpai'
-                    : 'home',
+              written(p.record.kind)
+                ? 'cases/n1'
+                : lesson?.arc
+                  ? 'cases/' + lesson.arc
+                  : lesson?.holding
+                    ? 'courses/holding'
+                    : p.record.classroom || p.record.kind === 'grammar'
+                      ? 'courses/senpai'
+                      : 'home',
             )
             notify('途中から再開できます。')
           }}
@@ -156,11 +163,11 @@ function App() {
           <Header page={regular} />
           <main className={'container ' + regular} key={user + regular}>
             {regular === 'cases' ? (
-              <World section={category} number={Number(number)} key={path} />
+              <World section={category?.toLowerCase()} number={Number(number)} key={path} />
             ) : regular === 'courses' ? (
               <Courses category={category} number={Number(number)} />
             ) : regular === 'library' ? (
-              <Library />
+              <Library key={path} initialLevel={category?.toUpperCase()} />
             ) : regular === 'achievements' ? (
               <Achievements />
             ) : (

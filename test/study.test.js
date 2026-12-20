@@ -15,8 +15,8 @@ import {
 } from '../src/study.js'
 const today = '2026-01-01'
 test('course and audio references', () => {
-  assert.equal(lessons.length, 66)
-  assert.equal(new Set(turns.map((t) => t.id)).size, 150)
+  assert.equal(lessons.length, 78)
+  assert.equal(new Set(turns.map((t) => t.id)).size, 186)
   for (const t of turns) {
     assert.equal(new Set(t.choices).size, 3)
     assert.equal(new Set([t.reply, ...t.alternatives]).size, 3)
@@ -77,8 +77,8 @@ test('travel is elective and legacy IDs remain stable', () => {
     electives.map((l) => l.number),
     [3, 7, 12, 16, 19, 26],
   )
-  assert.equal(new Set([...mainPath, ...electives]).size, 66)
-  assert.equal(mainPath.length, 60)
+  assert.equal(new Set([...mainPath, ...electives]).size, 78)
+  assert.equal(mainPath.length, 72)
   assert.equal(mainPath[5].number, 31)
   assert.equal(lessons[29].title, '経営陣への進捗報告')
   const p = { ...emptyProfile(), done: [1, 2, 3, 4], memory: { '3-1': { rank: 0, due: today } } }

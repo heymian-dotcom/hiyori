@@ -1,4 +1,4 @@
-import { caseBadges, caseReward, caseSteps, shuffle } from './field.js'
+import { advancedBadges, caseBadges, caseReward, caseSteps, readingStep, written, shuffle } from './field.js'
 import { groups, endings } from './senpai.js'
 import { lessons, turns, stages, mainPath } from './course.js'
 export const drills = [
@@ -43,6 +43,9 @@ export function emptyProfile() {
     calls: {},
     callProgress: {},
     fileDays: [],
+    advancedDays: [],
+    readings: {},
+    usage: {},
     marks: {},
     gold: [],
     dailyCases: [],
@@ -67,7 +70,9 @@ export function reviewDeck(p, today, kind) {
     return 4
   }
   const pool = turns.filter((t) =>
-    kind === 'grammar' ? endings[t.id] : t.topic !== 'travel' && (t.level === next.level || p.memory[t.id]),
+    kind === 'grammar'
+      ? endings[t.id]
+      : t.topic !== 'travel' && (t.level === next.level || (p.level !== 'N1' && p.memory[t.id])),
   )
   const ordered = pool
     .map((t) => ({ t, score: byPriority(t) + Math.random() }))
@@ -87,6 +92,21 @@ export function reviewDeck(p, today, kind) {
 export const meetings = lessons.filter((l) => l.meeting)
 export function dailyCase(today) {
   return meetings[Math.floor(Date.parse(today) / 86400000) % meetings.length]
+}
+export function readingRound(items) {
+  return {
+    kind: 'read',
+    lesson: null,
+    hard: false,
+    steps: items.map(readingStep),
+    at: 0,
+    answers: [],
+    selected: null,
+  }
+}
+export function usageRound(items) {
+  const steps = items.map((t) => ({ id: t.id, mode: 'usage', order: shuffle(t.usage.choices.length) }))
+  return { kind: 'usage', lesson: null, hard: false, steps, at: 0, answers: [], selected: null }
 }
 export function startRound(kind, deck, lesson = null, challenge = false) {
   const scene = kind === 'lesson' && lessons[lesson - 1]
@@ -127,28 +147,42 @@ export function meetingReward(p, r, today) {
   const bonus = starXP + (daily ? 15 : 0) + (gold ? 10 : 0)
   return { stars, starXP, daily, gold, bonus, stamp: best < 2 && stars >= 2 }
 }
+function recall(old, correct, today) {
+  const rank = !correct ? 0 : Math.min(4, (old?.rank || 0) + (old?.due > today ? 0 : 1))
+  return { rank, due: addDays(today, [0, 1, 3, 7, 14][rank]) }
+}
+
 export function finish(p, r, today) {
   const field = caseReward(p, r, today)
   const reward = meetingReward(p, r, today)
   const xp = (r.kind === 'lesson' ? 30 : 10) + (reward?.bonus || field?.bonus || 0)
   const done = r.lesson ? [...new Set([...p.done, r.lesson])] : p.done
   const memory = { ...p.memory }
-  const ids = new Set(r.steps.map((s) => s.id))
+  const readings = { ...p.readings }
+  const usage = { ...p.usage }
+  const ids = new Set(r.steps.filter((s) => !written(s.mode)).map((s) => s.id))
   for (const id of ids) {
-    const correct = r.steps.every((s, i) => s.id !== id || r.answers[i])
-    const old = memory[id]
-    const rank = !correct ? 0 : Math.min(4, (old?.rank || 0) + (old?.due > today ? 0 : 1))
-    memory[id] = { rank, due: addDays(today, [0, 1, 3, 7, 14][rank]) }
+    const correct = r.steps.every((s, i) => written(s.mode) || s.id !== id || r.answers[i])
+    memory[id] = recall(memory[id], correct, today)
   }
+  r.steps.forEach((step, i) => {
+    if (!written(step.mode)) return
+    const bank = step.mode === 'read' ? readings : usage
+    const key = step.mode === 'read' ? turns.find((t) => t.id === step.id).number : step.id
+    const old = bank[key]
+    bank[key] = { ...recall(old, r.answers[i], today), solved: !!(old?.solved || r.answers[i]) }
+  })
   return {
     ...p,
-    ...(field && { files: field.files, fileDays: field.fileDays }),
+    ...(field && { files: field.files, fileDays: field.fileDays, advancedDays: field.advancedDays }),
     ...(reward && {
       marks: { ...p.marks, [r.lesson]: Math.max(p.marks?.[r.lesson] || 0, reward.stars) },
       dailyCases: reward.daily ? [...(p.dailyCases || []), today] : p.dailyCases || [],
       gold: reward.gold ? [...(p.gold || []), r.lesson] : p.gold || [],
     }),
     memory,
+    readings,
+    usage,
     done,
     rounds: p.rounds + 1,
     xp: p.xp + xp,
@@ -205,6 +239,7 @@ export function badges(p, today) {
     ['talk', '二人の橋渡し', '6つの場面で二人の要望に応える', Object.keys(p.proposals || {}).length, 6],
     ['medal', '交渉の達人', '実戦で金メダルを6つ集める', p.gold?.length || 0, 6],
     ...caseBadges(p),
+    ...advancedBadges(p),
     [
       'headphones',
       '電話の達人',

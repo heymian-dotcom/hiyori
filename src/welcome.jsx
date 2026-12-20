@@ -3,9 +3,10 @@ import { ChevronRight, Copy, Check, Headphones, Smartphone, Mic } from 'lucide-r
 import { Art, Help } from './ui'
 
 const profiles = ['Amanda', 'Iris']
-const url = 'https://heymian-dotcom.github.io/hiyori/#play'
+const base = 'https://heymian-dotcom.github.io/hiyori/#play'
 
-export function ShareLink() {
+export function ShareLink({ advanced = false }) {
+  const url = advanced ? base + '/N1' : base
   const [copied, setCopied] = useState(false)
   const [fallback, show] = useState(false)
   const input = useRef(null)
@@ -22,7 +23,7 @@ export function ShareLink() {
     <div className="shareLink">
       <button onClick={copy} className="link">
         {copied ? <Check size={17} /> : <Copy size={17} />}
-        {copied ? 'コピーしました' : '共有リンクをコピー'}
+        {copied ? 'コピーしました' : advanced ? 'N1の共有リンクをコピー' : '共有リンクをコピー'}
       </button>
       {fallback && (
         <input
@@ -38,7 +39,7 @@ export function ShareLink() {
   )
 }
 
-export function Welcome({ profile, onPick }) {
+export function Welcome({ profile, onPick, advanced }) {
   const chosen = profiles.find((name) => name.toLowerCase() === profile?.toLowerCase())
   useEffect(() => {
     if (chosen) onPick(chosen)
@@ -58,17 +59,22 @@ export function Welcome({ profile, onPick }) {
           <div className="welcomeMeta">
             <span>
               <Headphones size={17} />
-              全12話
+              {advanced ? 'N1 全12話' : '全24話'}
             </span>
             <span>
               <Mic size={16} />
-              電話練習
+              {advanced ? '会話・読解' : '電話練習'}
             </span>
             <span>
               <Smartphone size={16} />
               ログイン不要
             </span>
           </div>
+          {advanced && (
+            <div className="n1Welcome">
+              <Art id="pin-n1" /> N1編 ・ 本社への提言
+            </div>
+          )}
           <h1>どちらで遊びますか？</h1>
           <div className="playerSelect">
             {profiles.map((who) => (
@@ -79,8 +85,18 @@ export function Welcome({ profile, onPick }) {
               </button>
             ))}
           </div>
-          <p>名前を選ぶと、海外監査の物語が始まります。進み具合はこのブラウザに保存されます。</p>
-          <Help text="撳自己個名就可以開始，唔使登入。兩個人嘅進度分開儲喺呢個瀏覽器，用返同一部手機同瀏覽器就可以繼續玩。建議先玩「物流」第一話，想睇廣東話就撳「中文 ＋」。" />
+          <p>
+            名前を選ぶと、
+            {advanced ? 'N1編を開きます。設定中のレベルは変わりません。' : '海外監査の物語が始まります。'}
+            進み具合はこのブラウザに保存されます。
+          </p>
+          <Help
+            text={
+              advanced
+                ? '撳自己個名就可以直接玩 N1，唔使先過 N2，亦唔會改你原本設定嘅程度。進度會分開儲喺呢個瀏覽器。'
+                : '撳自己個名就可以開始，唔使登入。兩個人嘅進度分開儲喺呢個瀏覽器，用返同一部手機同瀏覽器就可以繼續玩。建議先玩「物流」第一話，想睇廣東話就撳「中文 ＋」。'
+            }
+          />
         </div>
       </section>
       <a className="link" href="#home">

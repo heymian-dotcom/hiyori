@@ -8,6 +8,7 @@ import {
   ChevronRight,
   ClipboardCheck,
   Clock3,
+  Crown,
   FileText,
   HeartHandshake,
   MapPin,
@@ -23,8 +24,15 @@ import {
 } from 'lucide-react'
 import { ContactList, CallLink } from './phone'
 import { Art, Help, JP, Play, Star, useStudy, stopSound } from './ui'
-import { company, arcs, people } from './cases'
+import { company, people } from './cases'
+import { ReadingShortcut } from './reading'
+import { ShareLink } from './welcome'
 import {
+  series as arcs,
+  advancedBadges,
+  allEpisodes,
+  allProgress,
+  written,
   dailyFile,
   caseBadges,
   caseLink,
@@ -40,7 +48,9 @@ const routes = [
   ['port', '物流', Truck],
   ['visit', 'お見舞い', HeartHandshake],
   ['press', '印刷工場', Printer],
+  ['n1', 'N1', Crown],
 ]
+const blocks = ['監査と証拠', '財務と業績', 'ITと工場の内部統制', '役員との調整']
 const actorIds = ['kurosawa', 'aoki', 'lin', 'wasureta', 'president', 'two', 'one']
 const goToRole = {
   kurosawa: 'port/56',
@@ -67,17 +77,17 @@ function CastArt({ id, actors }) {
 
 export function WorldLink({ press = false, compact = false }) {
   const { p } = useStudy()
-  const active = episodes.find((l) => l.number === p.record?.lesson)
+  const active = allEpisodes.find((l) => l.number === p.record?.lesson)
   const id = press ? 'press' : active?.arc || 'port'
-  return (
+  const entry = (
     <a
-      href={press ? '#cases/press' : active ? '#' + caseLink(active) : '#cases'}
+      href={press ? '#cases/press' : active ? '#' + caseLink(active) : '#cases/port'}
       className={'worldLink world-' + id + (compact ? ' reduced' : '')}
     >
       <CastArt id={id} actors={arcs[id].actors} />
       <div className="worldLinkCopy">
         <div>
-          <span>{press ? '印刷編' : '全12話'}</span>
+          <span>{press ? '印刷編' : '全' + allEpisodes.length + '話'}</span>
           <b>{press ? 'ベトナムの工場へ' : '海外監査ファイル'}</b>
         </div>
         <p>
@@ -91,13 +101,28 @@ export function WorldLink({ press = false, compact = false }) {
       {!press && (
         <div className="caseShort">
           <strong>
-            {fileProgress(p)} / {episodes.length} 話
+            {allProgress(p)} / {allEpisodes.length} 話
           </strong>
           <span>監査手帳</span>
         </div>
       )}
       <ChevronRight size={22} strokeWidth={2.5} />
     </a>
+  )
+  if (press || compact) return entry
+  return (
+    <div className="worldPair">
+      {entry}
+      <a className="n1Gate world-n1" href="#cases/n1">
+        <Art id="pin-n1" />
+        <div>
+          <small>N1編 ・ {fileProgress(p, 'n1')} / 12 話</small>
+          <b>本社への提言</b>
+          <span>{written(p.record?.kind) ? 'ミニ練習の続きから' : '会議の聞き取りと読解'}</span>
+        </div>
+        <ChevronRight size={20} />
+      </a>
+    </div>
   )
 }
 
@@ -275,7 +300,7 @@ function ArcCard({ id, l, explicit, active, hard, setHard }) {
         <div className="arcMeta">
           <span className={'level ' + l.level}>{l.level}</span>
           <span>
-            <Clock3 size={15} />約 8 分
+            <Clock3 size={15} />約 {l.reading ? 10 : 8} 分
           </span>
           <span>
             <Star size={17} /> +30 XP
@@ -288,10 +313,10 @@ function ArcCard({ id, l, explicit, active, hard, setHard }) {
   )
 }
 
-function DailyMission() {
+function DailyMission({ arc }) {
   const { p, today } = useStudy()
-  const daily = dailyFile(today)
-  const claimed = p.fileDays?.includes(today)
+  const daily = dailyFile(today, arc)
+  const claimed = (arc === 'n1' ? p.advancedDays : p.fileDays)?.includes(today)
   return (
     <a href={'#' + caseLink(daily)} className="dailyFile">
       <Art id="treasure" />
@@ -307,22 +332,23 @@ function DailyMission() {
     </a>
   )
 }
-export function CaseSummary() {
+export function CaseSummary({ advanced = false }) {
   const { p } = useStudy()
-  const count = fileProgress(p)
+  const count = advanced ? fileProgress(p, 'n1') : fileProgress(p)
+  const pins = advanced ? advancedBadges(p) : caseBadges(p)
   return (
     <a className="caseSummary panel" href="#cases/notes">
       <div className="row">
         <h2>
           <NotebookText size={21} />
-          監査手帳
+          {advanced ? 'N1のバッジ' : '監査手帳'}
         </h2>
         <b>
-          {count} / {episodes.length} 話 <ChevronRight size={18} />
+          {count} / {advanced ? track('n1').length : episodes.length} 話 <ChevronRight size={18} />
         </b>
       </div>
       <div className="pinShelf">
-        {caseBadges(p).map(([id, name, desc, x, target]) => (
+        {pins.map(([id, name, desc, x, target]) => (
           <Art
             id={id}
             key={id}
@@ -331,7 +357,11 @@ export function CaseSummary() {
           />
         ))}
       </div>
-      <p>全話クリアで各編のバッジと20 XP。実戦で星3つを取ると金メダル！</p>
+      <p>
+        {advanced
+          ? '全12話、文書読解、日替わり7日、実戦金メダル。4つのバッジを集めよう。'
+          : 'N4〜N2の各編を全話クリアするとバッジと20 XP。実戦で星3つを取ると金メダル！'}
+      </p>
     </a>
   )
 }
@@ -351,31 +381,38 @@ function EpisodeList({ id, current, active }) {
       {items.map((l, i) => {
         const file = p.files?.[l.number]
         return (
-          <a
-            key={l.number}
-            href={'#' + caseLink(l)}
-            className={'panel episode' + (current === l ? ' highlighted' : '')}
-          >
-            <span className="episodeIndex">{pad(i + 1)}</span>
-            <div>
-              <small>
-                {l.level} ・{' '}
-                {active === l
-                  ? '途中から再開'
-                  : l.turns
-                      .map((t) => t.role)
-                      .filter((v, i, all) => all.indexOf(v) === i)
-                      .join('・')}
-              </small>
-              <h3>
-                {l.title}
-                {file?.gold && <Medal color="#c48518" size={18} />}
+          <React.Fragment key={l.number}>
+            {l.reading && i % 3 === 0 && (
+              <h3 className="n1Block">
+                <span>{pad(i / 3 + 1)}</span>
+                {blocks[i / 3]}
+                <small>
+                  {items.slice(i, i + 3).filter((item) => p.done.includes(item.number)).length} / 3
+                </small>
               </h3>
-              <CaseStars n={file?.stars} size={16} />
-            </div>
-            <Art id={l.turns[0].speaker} />
-            <ChevronRight size={18} />
-          </a>
+            )}
+            <a href={'#' + caseLink(l)} className={'panel episode' + (current === l ? ' highlighted' : '')}>
+              <span className="episodeIndex">{pad(i + 1)}</span>
+              <div>
+                <small>
+                  {l.level} ・{' '}
+                  {active === l
+                    ? '途中から再開'
+                    : l.turns
+                        .map((t) => t.role)
+                        .filter((v, i, all) => all.indexOf(v) === i)
+                        .join('・')}
+                </small>
+                <h3>
+                  {l.title}
+                  {file?.gold && <Medal color="#c48518" size={18} />}
+                </h3>
+                <CaseStars n={file?.stars} size={16} />
+              </div>
+              <Art id={l.turns[0].speaker} />
+              <ChevronRight size={18} />
+            </a>
+          </React.Fragment>
         )
       })}
     </section>
@@ -459,7 +496,7 @@ function PeoplePage() {
 
 function Notebook() {
   const { p, today, start } = useStudy()
-  const due = episodes.flatMap((l) => l.turns).filter((t) => p.memory[t.id]?.due <= today)
+  const due = allEpisodes.flatMap((l) => l.turns).filter((t) => p.memory[t.id]?.due <= today)
   return (
     <div className="notebook">
       <div className="row">
@@ -468,35 +505,40 @@ function Notebook() {
           監査手帳
         </h2>
         <span>
-          {fileProgress(p)} / {episodes.length} 話
+          {allProgress(p)} / {allEpisodes.length} 話
         </span>
       </div>
-      <div className="pinBoard">
-        {caseBadges(p).map(([icon, title, desc, num, total]) => (
-          <section className="panel" key={icon}>
-            <Art id={icon} className={num < total ? 'unearned' : ''} />
-            <b>{title}</b>
-            <small>{desc}</small>
-            <span>
-              {num === total ? (
-                <>
-                  <Check size={16} />
-                  獲得済み
-                </>
-              ) : (
-                num + ' / ' + total
-              )}
-            </span>
-          </section>
-        ))}
-      </div>
+      {['海外監査 ・ N4〜N2', '本社への提言 ・ N1'].map((title, index) => (
+        <React.Fragment key={title}>
+          <h3 className="boardTitle">{title}</h3>
+          <div className={'pinBoard' + (index ? ' advancedPins' : '')}>
+            {(index ? advancedBadges(p) : caseBadges(p)).map(([icon, title, desc, num, total]) => (
+              <section className="panel" key={icon}>
+                <Art id={icon} className={num < total ? 'unearned' : ''} />
+                <b>{title}</b>
+                <small>{desc}</small>
+                <span>
+                  {num >= total ? (
+                    <>
+                      <Check size={16} />
+                      獲得済み
+                    </>
+                  ) : (
+                    num + ' / ' + total
+                  )}
+                </span>
+              </section>
+            ))}
+          </div>
+        </React.Fragment>
+      ))}
       {due.length > 0 && (
         <button className="primary" onClick={() => start(startRound('flash', due.slice(0, 5)))}>
           復習する · {Math.min(due.length, 5)} 会話 <ArrowRight size={16} />
         </button>
       )}
       <p>
-        各話をクリアすると、手帳に新しい記録が残ります。星2つは7問中5問に一度で正解、星3つは全問一度で正解し、3回の会話で「言えた」を選ぶと獲得できます。
+        各話をクリアすると手帳に記録が残ります。星2つの目安は初回正解が7問中5問以上、N1では8問中6問以上。星3つは全問に一度で正解し、会話3回で「言えた」を選ぶと獲得できます。
       </p>
       {routes.map(([id, label, Icon]) => (
         <section key={id} className={'entries world-' + id}>
@@ -539,8 +581,14 @@ function Notebook() {
 
 export function World({ section, number }) {
   const { p, start } = useStudy()
-  const active = episodes.find((l) => l.number === p.record?.lesson)
-  const id = routes.some(([k]) => k === section) ? section : !section && active ? active.arc : 'port'
+  const active = allEpisodes.find((l) => l.number === p.record?.lesson)
+  const id = routes.some(([k]) => k === section)
+    ? section
+    : !section && active
+      ? active.arc
+      : p.level === 'N1' || written(p.record?.kind)
+        ? 'n1'
+        : 'port'
   const explicit = track(id).find((l) => l.number === number)
   const l = explicit || (active?.arc === id ? active : routeNext(p, id))
   const [hard, setHard] = useState(active === l ? !!p.record.hard : false)
@@ -587,9 +635,10 @@ export function World({ section, number }) {
               <EpisodeList id={id} current={l} active={active} />
             </div>
             <aside>
-              <DailyMission />
-              <CallLink arc={id} />
-              <CaseSummary />
+              <DailyMission arc={id} />
+              {id === 'n1' ? <ReadingShortcut lesson={explicit} /> : <CallLink arc={id} />}
+              <CaseSummary advanced={id === 'n1'} />
+              {id === 'n1' && <ShareLink advanced />}
               <a className="orgTeaser panel" href="#cases/people">
                 <span>
                   <BriefcaseBusiness size={17} /> {company.name}
@@ -606,6 +655,11 @@ export function World({ section, number }) {
             </aside>
           </div>
         </div>
+      )}
+      {id === 'n1' && !special && (
+        <p className="fictionNote">
+          N1は学習レベルの目安です。日本語能力試験の公式問題や合否判定ではありません。
+        </p>
       )}
       <p className="fictionNote">日本語の練習用に作った架空の会社・人物・出来事です。</p>
     </>

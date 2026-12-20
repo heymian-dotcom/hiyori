@@ -74,7 +74,7 @@ export function Header({ page }) {
   )
 }
 function Profile({ close }) {
-  const { user, switchUser, p, update, notify } = useStudy()
+  const { user, switchUser, p, update, notify, go } = useStudy()
   return (
     <Modal title="プロフィールと設定" close={close}>
       <div className="profileOptions">
@@ -96,11 +96,12 @@ function Profile({ close }) {
       <h3>
         <Settings2 size={20} /> {user} さんのレベル
       </h3>
-      <div className="levels">
+      <div className="levels levelSelector" role="group" aria-label="学習レベル">
         {stages.map((n, i) => (
           <button
             key={n}
             className={p.level === n ? 'chosen' : ''}
+            aria-pressed={p.level === n}
             onClick={() => {
               update({ ...p, level: n })
               notify('おすすめを' + n + 'から表示します')
@@ -111,7 +112,22 @@ function Profile({ close }) {
           </button>
         ))}
       </div>
-      <p>今のレベルを終えると自動で次へ。「レッスン」から自由に選ぶこともできます。</p>
+      {p.level === 'N1' ? (
+        <>
+          <p>会議の含み、文書読解、役員への提案を練習する上級編です。</p>
+          <button
+            className="link n1Go"
+            onClick={() => {
+              close()
+              go('cases/n1')
+            }}
+          >
+            N1編へ <ChevronRight size={17} />
+          </button>
+        </>
+      ) : (
+        <p>今のレベルを終えると自動で次へ。「レッスン」から自由に選ぶこともできます。</p>
+      )}
       <h3>音声の速さ</h3>
       <div className="levels">
         {[0.9, 1, 1.15].map((speed) => (
@@ -163,11 +179,11 @@ function Hero() {
         <div className="meta">
           <span>
             <ChartNoAxesColumnIncreasing strokeWidth={3.6} size={19} /> {l.level}{' '}
-            {['基礎', '中級', '上級'][stages.indexOf(l.level)]}
+            {stageLabels[stages.indexOf(l.level)]}
           </span>
           <i />
           <span>
-            <Clock3 size={17} strokeWidth={2.4} /> 約 {l.meeting || l.arc ? 8 : 5} 分
+            <Clock3 size={17} strokeWidth={2.4} /> 約 {l.reading ? 10 : l.meeting || l.arc ? 8 : 5} 分
           </span>
           <i />
           <span>

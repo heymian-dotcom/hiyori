@@ -21,16 +21,19 @@ import {
   Zap,
 } from 'lucide-react'
 import { Art, JP, Help, Modal, Play, Save, useStudy, stopSound } from './ui'
-import { arcs, people } from './cases'
-import { caseAction, caseLink, caseNumber, fileProgress, track, routeNext } from './field'
+import { people } from './cases'
+import { series as arcs, caseAction, caseLink, caseNumber, fileProgress, track, routeNext } from './field'
 import { CaseStars, DocumentCard } from './world'
-import { startRound } from './study'
+import { startRound, readingRound } from './study'
+import { ReadingCard, ReadingReview, UsageModel } from './reading'
 import Recorder from './recorder'
 
 const modes = {
   listen: ['聞き取り', Headphones],
   reply: ['返事を選ぶ', MessageCircle],
   speak: ['話してみる', Mic],
+  read: ['文書読解', FileText],
+  usage: ['語彙・文法', BookOpen],
   order: ['言葉を並べる', Puzzle],
 }
 
@@ -187,12 +190,12 @@ function Rebuild({ t, r, step, act }) {
   )
 }
 
-function ChoiceGrid({ t, mode, r, step, act }) {
+function ChoiceGrid({ t, mode, r, step, act, doc }) {
   const listening = mode === 'listen'
-  const choices = listening ? t.choices : [t.reply, ...t.alternatives]
+  const choices = doc ? doc.choices : listening ? t.choices : [t.reply, ...t.alternatives]
   return (
     <>
-      <h3 className="intent">{listening ? '相手の話に合うものは？' : t.intent}</h3>
+      <h3 className="intent">{doc ? doc.question : listening ? '相手の話に合うものは？' : t.intent}</h3>
       <div className="fieldChoices">
         {step.order.map((i, j) => {
           const selected = r.selected === i
@@ -204,7 +207,7 @@ function ChoiceGrid({ t, mode, r, step, act }) {
               disabled={r.selected != null || missed}
               onClick={() => act('choose', i)}
             >
-              <span>{selected ? i === 0 ? <Check size={19} /> : <X size={18} /> : ['A', 'B', 'C'][j]}</span>
+              <span>{selected ? i === 0 ? <Check size={19} /> : <X size={18} /> : 'ABCD'[j]}</span>
               <JP text={choices[i]} kana={false} />
             </button>
           )
@@ -214,7 +217,7 @@ function ChoiceGrid({ t, mode, r, step, act }) {
   )
 }
 
-function Consequence({ t, r, mode, act, next }) {
+function Consequence({ t, r, mode, act, next, doc }) {
   const ok = r.selected === 0
   const ref = useRef(null)
   const listening = mode === 'listen'
@@ -227,20 +230,38 @@ function Consequence({ t, r, mode, act, next }) {
       <div role="status">
         <h3>
           {ok ? <CircleCheck size={21} /> : <RefreshCcw size={19} />}
-          {ok
-            ? r.misses?.length
-              ? '言い直せました！'
-              : listening
-                ? '聞き取れました！'
+          {mode === 'usage'
+            ? ok
+              ? '正解です！'
+              : '使い分けに注目しよう'
+            : doc
+              ? ok
+                ? '読み取れました！'
+                : '根拠に注目しよう'
+              : ok
+                ? r.misses?.length
+                  ? '言い直せました！'
+                  : listening
+                    ? '聞き取れました！'
+                    : response
+                      ? '伝わりました！'
+                      : '完成！'
                 : response
-                  ? '伝わりました！'
-                  : '完成！'
-            : response
-              ? '相手の反応を聞こう'
-              : listening
-                ? 'もう一度聞いてみよう'
-                : 'お手本の順番とは違います'}
+                  ? '相手の反応を聞こう'
+                  : listening
+                    ? 'もう一度聞いてみよう'
+                    : 'お手本の順番とは違います'}
         </h3>
+        {doc && (
+          <>
+            {ok && doc.sentence && <UsageModel doc={doc} />}
+            <p className="explain">
+              <Lightbulb size={17} />
+              {doc.why[r.selected]}
+            </p>
+            {ok && <Help text={doc.zh} />}
+          </>
+        )}
         {listening && (
           <>
             <div className="resultSpeech">
@@ -254,6 +275,13 @@ function Consequence({ t, r, mode, act, next }) {
                 <Lightbulb size={17} />
                 {t.choices[0]}
               </p>
+            )}
+            {ok && t.level === 'N1' && (
+              <details className="listeningTip">
+                <summary>聞き取りのポイント</summary>
+                <p>{t.tip}</p>
+                <Help text={t.note} />
+              </details>
             )}
             <Help text={t.meaning} />
           </>
@@ -279,7 +307,13 @@ function Consequence({ t, r, mode, act, next }) {
       </div>
       {ok ? (
         <button className="primary continueField" onClick={() => next(true)}>
-          {mode === 'order' ? '結果を見る' : modes[r.steps[r.at + 1].mode][0] + 'へ'}
+          {r.at === r.steps.length - 1
+            ? '結果を見る'
+            : r.kind === 'read'
+              ? '次の文書へ'
+              : r.kind === 'usage'
+                ? '次の問題へ'
+                : modes[r.steps[r.at + 1].mode][0] + 'へ'}
           <ArrowRight size={20} />
         </button>
       ) : (
@@ -297,6 +331,7 @@ export function CasePlay({ l, t, step, next, onExit }) {
   const r = p.record
   const [doc, setDoc] = useState(false)
   const [name, Icon] = modes[step.mode]
+  const reading = step.mode === 'usage' ? t.usage : step.mode === 'read' ? l.reading : null
   const act = (action, val) => {
     stopSound()
     const record = caseAction(r, action, val)
@@ -339,38 +374,47 @@ export function CasePlay({ l, t, step, next, onExit }) {
         )}
       </div>
       <section className="caseGame panel" key={r.at}>
-        <PartnerCard t={t} l={l} step={step} r={r} />
+        {!reading && <PartnerCard t={t} l={l} step={step} r={r} />}
         <div className="fieldBody">
           <div className="row fieldTask">
             <b>
               <Icon size={19} />
               {name}
             </b>
-            <small>{step.mode === 'order' ? '仕上げ' : '会話 ' + (Math.floor(r.at / 3) + 1) + ' / 3'}</small>
-            <Save t={t} />
+            <small>
+              {reading
+                ? '資料も確認できます'
+                : step.mode === 'order'
+                  ? '仕上げ'
+                  : '会話 ' + (Math.floor(r.at / 3) + 1) + ' / 3'}
+            </small>
+            {!reading && <Save t={t} />}
           </div>
+          {reading && <ReadingCard l={l} doc={reading} r={r} act={act} />}
           {step.mode === 'speak' ? (
             <SayIt t={t} next={next} hard={r.hard} />
           ) : step.mode === 'order' ? (
             <Rebuild {...{ t, step, r, act }} />
           ) : (
-            <ChoiceGrid {...{ t, step, r, act }} mode={step.mode} />
+            <ChoiceGrid {...{ t, step, r, act }} mode={step.mode} doc={reading} />
           )}
-          {r.selected != null && <Consequence {...{ t, r, act, next }} mode={step.mode} />}
+          {r.selected != null && <Consequence {...{ t, r, act, next }} mode={step.mode} doc={reading} />}
         </div>
       </section>
       {doc && (
         <Modal title={l.title} close={() => setDoc(false)}>
           <DocumentCard l={l} />
-          <div className="docPerson">
-            <Art id={t.speaker} />
-            <div>
-              <b>{t.role}</b>
-              <p>{people[t.speaker].habit}</p>
+          {!reading && (
+            <div className="docPerson">
+              <Art id={t.speaker} />
+              <div>
+                <b>{t.role}</b>
+                <p>{people[t.speaker].habit}</p>
+              </div>
             </div>
-          </div>
+          )}
           <button className="secondary closeDoc" onClick={() => setDoc(false)}>
-            会話に戻る
+            {reading ? '問題に戻る' : '会話に戻る'}
           </button>
         </Modal>
       )}
@@ -382,12 +426,15 @@ export function CaseResults({ l, result }) {
   const { p, start } = useStudy()
   const { awards, reward, round: r, xp } = result
   const a = arcs[l.arc]
-  const missed = l.turns.filter((t) => r.steps.some((s, i) => s.id === t.id && !r.answers[i]))
+  const missed = l.turns.filter((t) =>
+    r.steps.some((s, i) => s.mode !== 'read' && s.id === t.id && !r.answers[i]),
+  )
+  const readMiss = r.steps.some((s, i) => s.mode === 'read' && !r.answers[i])
   const items = track(l.arc)
   const more = fileProgress(p, l.arc) < items.length
-  const next = items[caseNumber(l)] || routeNext(p, l.arc)
+  const next = items.slice(caseNumber(l)).find((o) => !p.done.includes(o.number)) || routeNext(p, l.arc)
   const chapter = reward.completed
-  const nextArc = l.arc === 'port' ? 'visit' : l.arc === 'visit' ? 'press' : 'port'
+  const nextArc = l.arc === 'port' ? 'visit' : l.arc === 'visit' ? 'press' : 'n1'
   return (
     <main className={'practice report world-' + l.arc}>
       <section className="panel gradeCard">
@@ -403,7 +450,10 @@ export function CaseResults({ l, result }) {
         </div>
         <div className="tally">
           <div>
-            初回正解<b>{reward.choices} / 7</b>
+            初回正解
+            <b>
+              {reward.choices} / {reward.total}
+            </b>
           </div>
           <div>
             言えた<b>{reward.spoken} / 3</b>
@@ -429,6 +479,7 @@ export function CaseResults({ l, result }) {
             {l.stamp[0]}
           </h3>
           <p>{l.stamp[1]}</p>
+          {l.reading && <ReadingReview l={l} />}
           {chapter && <p>{a.closing}</p>}
           <a href="#cases/notes" className="link">
             監査手帳を見る <ChevronRight size={16} />
@@ -444,10 +495,19 @@ export function CaseResults({ l, result }) {
           </div>
         ))}
         <div className="gradeActions">
-          <a href={more ? '#' + caseLink(next) : '#cases/' + nextArc} className="primary">
-            {more ? '次へ · ' + next.title : arcs[nextArc].name + 'へ'}
+          <a
+            href={more ? '#' + caseLink(next) : l.reading ? '#cases/notes' : '#cases/' + nextArc}
+            className="primary"
+          >
+            {more ? '次へ · ' + next.title : l.reading ? 'N1の記録とバッジを見る' : arcs[nextArc].name + 'へ'}
             <ChevronRight size={18} />
           </a>
+          {readMiss && (
+            <button className="secondary" onClick={() => start(readingRound([l]))}>
+              <FileText size={17} />
+              文書を読み直す
+            </button>
+          )}
           {missed.length > 0 && (
             <button className="secondary" onClick={() => start(startRound('flash', missed))}>
               <RotateCcw size={17} />
@@ -468,7 +528,8 @@ export function CaseResults({ l, result }) {
           </a>
         </div>
         <p className="selfNote">
-          発話は自己評価です。聞き取り・返事・並べ替えの初回正解数とは別に記録します。
+          発話は自己評価です。聞き取り・返事・{l.reading ? '読解・' : ''}
+          並べ替えの初回正解数とは別に記録します。
         </p>
       </section>
     </main>
