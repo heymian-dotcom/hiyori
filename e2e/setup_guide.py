@@ -43,6 +43,19 @@ def guide(browser):
             )
             p.reload()
             expect(p.locator("#region")).to_have_value("tokyo")
+            expect(p.locator("#regionCode")).to_have_text("asia-northeast1")
+            expect(p.locator("#runPage")).to_have_attribute(
+                "href", "https://console.cloud.google.com/run?project=demo-hiyori"
+            )
+            expect(p.locator("#secret")).to_have_attribute(
+                "href",
+                "https://console.cloud.google.com/security/secret-manager/secret/hiyori-coach-openai/versions?project=demo-hiyori",
+            )
+            for section in ("address", "ai", "invite", "install"):
+                p.locator(f'[data-step="{section}"]').click()
+                expect(p.locator(f"#{section}")).to_be_in_viewport()
+                assert p.url.endswith("#demo-hiyori/tokyo")
+            expect(p.locator("section h2")).to_have_count(6)
             p.locator("#region").select_option("hk")
             expect(p.locator("#command")).to_have_text(value)
             p.evaluate("document.querySelectorAll('details').forEach(d=>d.open=true)")
@@ -50,6 +63,7 @@ def guide(browser):
             p.evaluate("location.hash='demo-unsafe;extension'")
             expect(p.locator("#copy")).to_be_disabled()
             expect(p.locator("#command")).not_to_contain_text("unsafe")
+            expect(p.locator("#runPage")).to_have_attribute("href", "https://console.cloud.google.com/run")
             p.evaluate("location.hash='demo-hiyori/tokyo;extension'")
             expect(p.locator("#region")).to_be_disabled()
             expect(p.locator("#command")).not_to_contain_text("extension")

@@ -25,6 +25,8 @@ d=$(mktemp -d) && git clone --depth 1 https://github.com/heymian-dotcom/hiyori.g
 
 ## 同事點玩
 
+可以分開轉發[遊戲連結](https://heymian-dotcom.github.io/hiyori/#play)同[手機圖解（PDF）](https://heymian-dotcom.github.io/hiyori/team-guide.pdf)。圖解入面係操作示例，並無邀請碼。手機如果唔識開啟 `.secret`，可以只喺個人裝置嘅下載副本檔名最後加 `.txt`，用內置文字預覽。唔好用網上轉檔工具。Cloud Shell 嘅原檔名保持不變，方便有需要時撤回。
+
 用手機開 [共用入口](https://heymian-dotcom.github.io/hiyori/#play)，建議用 Safari 或 Chrome。見到「招待コードで新規登録」就係已接駁版本。輸入個人邀請碼、2 至 24 個字嘅暱稱同至少 10 個字嘅獨立密碼。**唔好用公司密碼。** 第一次可揀新進度、匯入舊版記錄、複製本機加密記錄或還原備份。原本嘅本機加密記錄會保留，兩邊之後唔會自動合併。
 
 下次揀「ログイン」，用同一個名同密碼就可以喺另一部手機繼續。試 AI 可以揀「海外監査 → 電話練習」，聽完或打開字幕之後，撳「AI添削」。確認輸入嘅係虛構內容，再提交。只有學員主動提交先會用模型。共用裝置請撳右上角頭像再撳「ログアウト」。

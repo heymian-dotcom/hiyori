@@ -11,6 +11,15 @@ function update() {
   byId('selectedRegion').textContent = tokyo ? '東京 asia-northeast1' : '香港 asia-east2'
   byId('noProject').hidden = ok
   byId('project').textContent = ok ? project : '未選擇'
+  document.querySelectorAll('[data-project]').forEach((node) => (node.textContent = ok ? project : '項目 ID'))
+  byId('regionCode').textContent = tokyo ? 'asia-northeast1' : 'asia-east2'
+  for (const [element, path] of Object.entries({
+    projectPage: 'home/dashboard',
+    budget: 'billing/budgets',
+    runPage: 'run',
+  })) {
+    byId(element).href = 'https://console.cloud.google.com/' + path + (ok ? '?project=' + project : '')
+  }
   byId('command').textContent =
     'd=$(mktemp -d) && git clone --depth 1 https://github.com/heymian-dotcom/hiyori.git "$d" && cd "$d" && python3 scripts/hiyori_cloud.py ' +
     project +
@@ -24,6 +33,13 @@ function update() {
     'https://console.cloud.google.com/security/secret-manager' +
     (ok ? '/secret/hiyori-coach-openai/versions?project=' + project : '')
 }
+document.querySelectorAll('button[data-step]').forEach((jump) => {
+  jump.addEventListener('click', () => {
+    const destination = byId(jump.dataset.step)
+    destination.focus({ preventScroll: true })
+    destination.scrollIntoView({ block: 'start' })
+  })
+})
 byId('region').addEventListener('change', () => {
   if (!button.disabled) location.hash = byId('project').textContent + '/' + byId('region').value
 })
