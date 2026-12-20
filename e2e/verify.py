@@ -15,7 +15,7 @@ from support import (
     CATALOG,
     KEY,
     LIVE,
-    ROOT,
+    OFFLINE,
     STATIC,
     STUB,
     btn,
@@ -222,9 +222,9 @@ def regression(browser, name):
 def portable(browser):
     # Both the normal single file and a deliberately live-compiled test file are inert.
     for root, kind in (
-        (ROOT, "file"),
+        (OFFLINE, "file"),
         (LIVE, "file"),
-        (ROOT, "hosted"),
+        (OFFLINE, "hosted"),
         (LIVE, "hosted"),
     ):
         with single_file_url(root, kind) as url, page_for(browser) as p:
@@ -255,7 +255,7 @@ def portable(browser):
             print(
                 "  portable",
                 kind,
-                "off" if root == ROOT else "live bundle",
+                "off" if root == OFFLINE else "live bundle",
                 "OK",
                 flush=True,
             )

@@ -108,7 +108,7 @@ java -jar cloud-firestore-emulator-v1.23.0.jar --host=127.0.0.1 --port=8937 --pr
 HIYORI_TEST_EMULATOR=127.0.0.1:8937 python -m pytest -q
 ```
 
-瀏覽器測試由根目錄執行。先關閉手動啟動嘅示範，保留 5173、8765 兩個埠。要有 Playwright 所需系統套件同日文字體。測試會另喺 `test-results/coach/` 建置攔截用嘅連線版，唔會改寫 `docs/`。每次用隔離瀏覽器資料、合成邀請碼、虛構答案同 `.invalid` 域名，冇付費請求。
+瀏覽器測試由根目錄執行。先關閉手動啟動嘅示範，保留 5173、8765 兩個埠。要有 Playwright 所需系統套件同日文字體。測試會另喺 `test-results/coach/` 建置本機版同攔截用嘅連線版，唔會使用或改寫公開嘅 `docs/`。每次用隔離瀏覽器資料、合成邀請碼、虛構答案同 `.invalid` 域名，冇付費請求。
 
 ```sh
 cd ..

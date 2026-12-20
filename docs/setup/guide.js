@@ -2,11 +2,14 @@
 const byId = (id) => document.getElementById(id)
 const button = byId('copy')
 function update() {
-  const parts = /^#([a-z][a-z0-9-]{4,28}[a-z0-9])(?:\/(tokyo|hk)(\/(?:retry|check))?)?$/.exec(location.hash)
+  const parts = /^#([a-z][a-z0-9-]{4,28}[a-z0-9])(?:\/(tokyo|hk)(\/(?:retry|check|team))?)?$/.exec(
+    location.hash,
+  )
   const ok = !!parts
   const project = ok ? parts[1] : 'YOUR_PROJECT_ID'
   const tokyo = parts?.[2] === 'tokyo'
-  const repair = !!parts?.[3]
+  const team = parts?.[3] === '/team'
+  const repair = !!parts?.[3] && !team
   const check = parts?.[3] === '/check'
   byId('title').textContent = check
     ? '查上次建置結果'
@@ -18,16 +21,31 @@ function update() {
     : repair
       ? 'Docker 上傳失敗可以用選項 11 接續。如果 Google 建置都失敗，先用選項 12 查原因。'
       : '先完成第 1 至 4 步，拎到服務網址就可以接駁遊戲。之後再開 AI 同派邀請碼。'
-  for (const id of ['choose', 'normalCopy', 'copyHelp']) byId(id).hidden = repair
+  if (team) {
+    byId('title').textContent = '管理團隊帳戶'
+    byId('intro').textContent =
+      '用原本嘅 Google 帳戶開選單。先核對服務，再派邀請碼或者啟用 AI，唔會重新安裝。'
+  }
+  for (const id of ['choose', 'normalCopy', 'copyHelp']) byId(id).hidden = repair || team
+  byId('teamStart').hidden = !team
+  byId('teamSteps').hidden = !team
+  byId('teamHelp').hidden = !team
+  byId('manageLink').hidden = !ok || team || repair
+  byId('inviteNumber').hidden = team
+  byId('aiNumber').hidden = team
+  if (team) byId('ai').before(byId('invite'))
+  else byId('invite').before(byId('ai'))
   byId('repair').hidden = !repair
   byId('repairAction').hidden = check
   byId('checkAction').hidden = !check
   byId('checkResult').hidden = !check
-  byId('normalSteps').hidden = check
-  byId('menuHelp').hidden = check
-  for (const id of ['install', 'address', 'ai', 'invite']) byId(id).hidden = check
-  button.textContent = check ? '複製檢查指令' : '複製安裝指令'
+  byId('normalSteps').hidden = check || team
+  byId('menuHelp').hidden = check || team
+  for (const id of ['install', 'address']) byId(id).hidden = check || team
+  for (const id of ['ai', 'invite']) byId(id).hidden = check
+  button.textContent = check ? '複製檢查指令' : team ? '複製管理指令' : '複製安裝指令'
   const base = '#' + project + (tokyo ? '/tokyo' : '/hk')
+  byId('manageLink').href = base + '/team'
   byId('checkLink').hidden = !ok
   byId('checkLink').href = base + '/check'
   byId('backLink').href = base + '/retry'
@@ -39,6 +57,7 @@ function update() {
   byId('region').value = tokyo ? 'tokyo' : 'hk'
   byId('selectedRegion').textContent = tokyo ? '東京 asia-northeast1' : '香港 asia-east2'
   byId('repairRegion').textContent = byId('selectedRegion').textContent
+  byId('teamRegion').textContent = byId('selectedRegion').textContent
   byId('noProject').hidden = ok
   byId('project').textContent = ok ? project : '未選擇'
   document.querySelectorAll('[data-project]').forEach((node) => (node.textContent = ok ? project : '項目 ID'))
@@ -55,7 +74,7 @@ function update() {
     'd=$(mktemp -d) && git clone --depth 1 https://github.com/heymian-dotcom/hiyori.git "$d" && cd "$d" && python3 scripts/hiyori_cloud.py ' +
     project +
     (tokyo ? ' --region asia-northeast1' : '') +
-    (check ? ' --check-build' : '')
+    (check ? ' --check-build' : team ? ' --manage' : '')
   button.disabled = !ok
   byId('status').textContent = ''
   byId('shell').href = 'https://shell.cloud.google.com/?show=terminal' + (ok ? '&project=' + project : '')
@@ -77,7 +96,7 @@ byId('region').addEventListener('change', () => {
 })
 window.addEventListener('hashchange', (event) => {
   update()
-  if ([event.oldURL, event.newURL].some((url) => /\/(?:check|retry)$/.test(url))) window.scrollTo(0, 0)
+  if ([event.oldURL, event.newURL].some((url) => /\/(?:check|retry|team)$/.test(url))) window.scrollTo(0, 0)
 })
 update()
 button.addEventListener('click', async () => {

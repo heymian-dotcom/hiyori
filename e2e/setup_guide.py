@@ -19,7 +19,8 @@ def guide(browser):
             p.goto(STATIC + "setup/index.html#demo-hiyori")
             expect(p.locator("#copy")).to_be_enabled()
             expect(p.locator("#shell")).to_have_attribute(
-                "href", "https://shell.cloud.google.com/?show=terminal&project=demo-hiyori"
+                "href",
+                "https://shell.cloud.google.com/?show=terminal&project=demo-hiyori",
             )
             p.locator("#copy").click()
             if enabled:
@@ -52,7 +53,7 @@ def guide(browser):
                 "https://console.cloud.google.com/security/secret-manager/secret/hiyori-coach-openai/versions?project=demo-hiyori",
             )
             for section in ("address", "ai", "invite", "install"):
-                p.locator(f'[data-step="{section}"]').click()
+                p.locator(f'#normalSteps [data-step="{section}"]').click()
                 expect(p.locator(f"#{section}")).to_be_in_viewport()
                 assert p.url.endswith("#demo-hiyori/tokyo")
             expect(p.locator("section h2")).to_have_count(6)
@@ -62,7 +63,8 @@ def guide(browser):
             expect(p.locator("#choose")).not_to_be_visible()
             expect(p.locator("#command")).to_have_text(value + " --region asia-northeast1")
             expect(p.locator("#buildPage")).to_have_attribute(
-                "href", "https://console.cloud.google.com/cloud-build/builds?project=demo-hiyori"
+                "href",
+                "https://console.cloud.google.com/cloud-build/builds?project=demo-hiyori",
             )
             expect(p.locator("[data-option]")).to_have_text(["11", "11", "11"])
             fits(p)
@@ -82,6 +84,23 @@ def guide(browser):
             expect(p.locator("#install")).to_be_visible()
             expect(p.locator("#command")).to_have_text(value + " --region asia-northeast1")
             p.evaluate("location.hash='demo-hiyori/tokyo'")
+            p.locator("#manageLink").click()
+            expect(p.locator("#teamStart")).to_be_visible()
+            expect(p.locator("#teamRegion")).to_contain_text("東京 asia-northeast1")
+            expect(p.locator("#normalSteps")).not_to_be_visible()
+            expect(p.locator("#install")).not_to_be_visible()
+            expect(p.locator("#address")).not_to_be_visible()
+            expect(p.locator("#copy")).to_have_text("複製管理指令")
+            p.locator("#copy").click()
+            expect(p.locator("#status")).to_contain_text("已複製" if enabled else "長按")
+            assert p.evaluate("window.line" if enabled else "getSelection().toString()") == (
+                value + " --region asia-northeast1 --manage"
+            )
+            for section in ("invite", "ai"):
+                p.locator(f'#teamSteps [data-step="{section}"]').click()
+                expect(p.locator(f"#{section}")).to_be_in_viewport()
+            fits(p)
+            p.evaluate("location.hash='demo-hiyori/tokyo'")
             expect(p.locator("#choose")).to_be_visible()
             p.locator("#region").select_option("hk")
             expect(p.locator("#command")).to_have_text(value)
@@ -97,5 +116,8 @@ def guide(browser):
             p.evaluate("location.hash='demo-hiyori/tokyo/check;extension'")
             expect(p.locator("#copy")).to_be_disabled()
             expect(p.locator("#command")).not_to_contain_text("extension")
+            p.evaluate("location.hash='demo-hiyori/tokyo/team;extension'")
+            expect(p.locator("#copy")).to_be_disabled()
+            expect(p.locator("#command")).not_to_contain_text("--manage")
             assert all(url.startswith(STATIC) and "demo-hiyori" not in url.split("#")[0] for url in requests)
             assert not p.evaluate("localStorage.length+sessionStorage.length")

@@ -4,7 +4,7 @@ import json
 import secrets
 
 from playwright.sync_api import expect
-from support import API, ROOT, STATIC, btn, fits, go, page_for, save, serve, state
+from support import API, OFFLINE, STATIC, btn, fits, go, page_for, save, serve, state
 
 
 def fill(p, name, password):
@@ -48,7 +48,7 @@ def register(p):
 def legacy(browser, db):
     with page_for(browser) as p:
         requests = []
-        p.route("**/*", lambda r: serve(r, ROOT))
+        p.route("**/*", lambda r: serve(r, OFFLINE))
         p.on("request", lambda r: requests.append(r.url))
         go(p, "play/Amanda", STATIC)
         p.locator(".memberSelect").wait_for()
@@ -144,7 +144,7 @@ def device(browser, label):
     # A transfer to another browser must require both the file and the original password.
     password = secrets.token_urlsafe(16)
     with page_for(browser, width=320) as p:
-        p.route("**/*", lambda r: serve(r, ROOT))
+        p.route("**/*", lambda r: serve(r, OFFLINE))
         go(p, "play", STATIC)
         p.locator(".memberSelect").wait_for()
         save(p, label + "-320-start")
@@ -166,7 +166,7 @@ def device(browser, label):
         p.go_back()
         expect(p.locator(".profile")).to_have_count(0)
     with page_for(browser) as p:
-        p.route("**/*", lambda r: serve(r, ROOT))
+        p.route("**/*", lambda r: serve(r, OFFLINE))
         go(p, "play", STATIC)
         btn(p, "自分の記録を作る").click()
         fill(p, "AyaRestored", secrets.token_urlsafe(16))

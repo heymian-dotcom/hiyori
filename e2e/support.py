@@ -20,6 +20,7 @@ from playwright.sync_api import expect
 
 ROOT = Path(__file__).resolve().parents[1]
 OUT = ROOT / "test-results" / "coach"
+OFFLINE = OUT / "offline"
 LIVE = OUT / "intercepted"
 LOCAL = "http://127.0.0.1:5173/"
 API = "http://127.0.0.1:8765/"
@@ -73,29 +74,34 @@ def check_portable(data):
 
 def prepare():
     OUT.mkdir(parents=True, exist_ok=True)
-    assert (ROOT / "Hiyori.html").exists(), "Run npm run build first"
     subprocess.run(["node", "scripts/catalog.js"], cwd=ROOT, check=True, env=UPSTREAM)
     canary = secrets.token_hex(24)
-    subprocess.run(
-        [
-            "node",
-            "node_modules/vite/bin/vite.js",
-            "build",
-            "--outDir",
-            str(LIVE / "docs"),
-            "--emptyOutDir",
-        ],
-        cwd=ROOT,
-        check=True,
-        env={
-            **UPSTREAM,
-            "HIYORI_COACH_MODE": "live",
-            "HIYORI_COACH_ORIGIN": STUB,
-            "VITE_UNRELATED_TEST_TEXT": canary,
-        },
-    )
-    subprocess.run(["node", str(ROOT / "scripts/portable.js")], cwd=LIVE, check=True, env=UPSTREAM)
-    for path in [ROOT, LIVE]:
+    # docs/ is the published application. Never run simulated logins against its real origin.
+    for path, mode in ((OFFLINE, "off"), (LIVE, "live")):
+        subprocess.run(
+            [
+                "node",
+                "node_modules/vite/bin/vite.js",
+                "build",
+                "--outDir",
+                str(path / "docs"),
+                "--emptyOutDir",
+            ],
+            cwd=ROOT,
+            check=True,
+            env={
+                **UPSTREAM,
+                "HIYORI_COACH_MODE": mode,
+                "HIYORI_COACH_ORIGIN": STUB,
+                "VITE_UNRELATED_TEST_TEXT": canary,
+            },
+        )
+        subprocess.run(
+            ["node", str(ROOT / "scripts/portable.js")],
+            cwd=path,
+            check=True,
+            env=UPSTREAM,
+        )
         for item in [path / "Hiyori.html", *(path / "docs").rglob("*")]:
             if not item.is_file():
                 continue
@@ -108,11 +114,11 @@ def prepare():
                 rb"|OPENAI_API_KEY|AIza[A-Za-z0-9_-]{35}|(?:github_pat_|gh[pousr]_)[a-zA-Z0-9_]{30,})",
                 data,
             ), item
-            if path == ROOT:
+            if path == OFFLINE:
                 # The static administrator guide describes the button shown after
                 # deployment. It must still ship no API URLs or playable coach code.
                 label = "AI添削".encode()
-                if item == ROOT / "docs/setup/index.html":
+                if item == OFFLINE / "docs/setup/index.html":
                     assert data == (ROOT / "public/setup/index.html").read_bytes()
                     assert data.count(label) == data.count("撳「AI添削」".encode()) == 1
                     assert b'<script defer src="guide.js?' in data and data.count(b"<script") == 1

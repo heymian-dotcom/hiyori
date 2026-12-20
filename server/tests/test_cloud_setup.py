@@ -57,7 +57,18 @@ class Fake(installer.Cloud):
                         }
                     }
                 },
-                "status": {"url": URL},
+                "status": {
+                    "url": URL,
+                    "conditions": [
+                        {"type": "RoutesReady", "status": "True"},
+                        {"type": "Ready", "status": "True"},
+                    ],
+                    "latestCreatedRevisionName": "hiyori-coach-00001-abc",
+                    "latestReadyRevisionName": "hiyori-coach-00001-abc",
+                    "traffic": [
+                        {"latestRevision": True, "revisionName": "hiyori-coach-00001-abc", "percent": 100}
+                    ],
+                },
             }
         if args[:2] == ("secrets", "describe"):
             return {"labels": {"hiyori": "learning"}} if self.created else None
@@ -172,26 +183,41 @@ def test_cli_pins_explicit_project_and_never_prints_provider_data(monkeypatch, c
     assert private not in str(error.value) + str(capsys.readouterr())
 
 
-def test_no_billable_request_in_validation(monkeypatch):
+@pytest.mark.parametrize("fault", [None, "origin", "method", "headers", "firestore", "status", "bad_route"])
+def test_no_billable_request_in_validation(monkeypatch, fault):
     requests = []
 
     class Http:
         def open(self, req, timeout):
             requests.append(req)
-            assert req.data is None and req.full_url in (URL + "/healthz", URL + "/v1/progress")
+            assert req.data is None and req.full_url == URL + "/v1/progress"
+            assert req.method in ("OPTIONS", "GET")
+            self.headers = {}
+            self.body = {}
             if req.method == "OPTIONS":
                 self.headers = {
                     "Access-Control-Allow-Origin": installer.UI,
-                    "Access-Control-Allow-Methods": "GET,POST,PUT",
+                    "Access-Control-Allow-Methods": "GET,POST,PUT" if fault != "method" else "GET,POST",
+                    "Access-Control-Allow-Headers": "Authorization, Content-Type"
+                    if fault != "headers"
+                    else "Content-Type",
                 }
                 self.status = 200
-            elif req.full_url.endswith("healthz"):
-                self.status = 200
-                self.headers = {}
             elif req.get_header("Origin") == installer.UI:
+                self.headers = {"Access-Control-Allow-Origin": installer.UI}
                 self.status = 401
+                self.body = {"code": "session_expired"}
+                if fault == "firestore" and req.get_header("Authorization"):
+                    self.status = 503
+                if fault == "status":
+                    self.status = 404
+                if fault == "bad_route":
+                    self.body = {"code": "bad_route"}
             else:
                 self.status = 403
+                self.body = {"code": "origin_denied"}
+                if fault == "origin":
+                    self.headers = {"Access-Control-Allow-Origin": "*"}
             return self
 
         def __enter__(self):
@@ -201,15 +227,52 @@ def test_no_billable_request_in_validation(monkeypatch):
             return None
 
         def read(self, n):
-            return json.dumps(
-                {"mode": "live", "status": "ok"} if self.status == 200 else {"code": "session_expired"}
-            ).encode()
+            return json.dumps(self.body).encode()
 
     monkeypatch.setattr(installer, "build_opener", lambda *_: Http())
+    if fault:
+        with pytest.raises(installer.Stop):
+            installer.health(URL, "members", 1)
+        return
     installer.health(URL, "live", 1)
     assert len(requests) == 4
+    assert not requests[0].get_header("Authorization") and requests[-1].get_header("Authorization")
     with pytest.raises(installer.Stop):
         installer.health("https://untrusted.invalid", "live", 1)
+
+
+@pytest.mark.parametrize("fault", ["old", "pending", "split", "stale"])
+def test_admin_never_trusts_revision_not_serving(cloud, fault):
+    cloud.setup()
+    status = cloud.created["status"]
+    if fault == "old":
+        status["latestCreatedRevisionName"] = "hiyori-coach-00002-xyz"
+    elif fault == "pending":
+        status["conditions"][-1]["status"] = "Unknown"
+    elif fault == "split":
+        status["traffic"][0]["percent"] = 50
+    else:
+        status["traffic"][0]["revisionName"] = "hiyori-coach-00000-xyz"
+    with pytest.raises(installer.Stop, match="最新版本"):
+        cloud.status()
+    assert not cloud.admin
+
+
+def test_management_mode_opens_with_status_without_setup(monkeypatch, capsys):
+    actions = []
+    answers = iter(["1", "11", "１２", "４", "３", "2", "0"])
+    monkeypatch.setattr(
+        installer.sys, "argv", ["hiyori_cloud.py", PROJECT, "--region", "asia-northeast1", "--manage"]
+    )
+    monkeypatch.setattr(installer.os, "umask", lambda _: None)
+    monkeypatch.setattr("builtins.input", lambda _: next(answers))
+    monkeypatch.setattr(installer.Cloud, "command", lambda c, action, *args: actions.append(action))
+    installer.main()
+    assert actions == ["status", "status", "invite", "connect"]
+    assert "接續安裝" not in capsys.readouterr().out
+    installer.sys.argv.insert(2, "setup")
+    with pytest.raises(installer.Stop, match="其他操作"):
+        installer.main()
 
 
 def test_invite_file_outside_git(cloud, tmp_path):

@@ -10,8 +10,12 @@
 [hidden] {
   display: none !important;
 }
-#repair > b {
+#repair > b,
+#teamStart > b {
   color: #165d4b;
+}
+#teamSteps {
+  grid-template-columns: 1fr 1fr;
 }
 body {
   margin: 0;

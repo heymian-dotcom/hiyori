@@ -258,7 +258,7 @@ class NoRedirect(HTTPRedirectHandler):
 def health(url, mode, attempts=12):
     """Unauthenticated, synthetic checks. No model, learner account or paid reservation."""
     check(
-        re.fullmatch(r"https://hiyori-coach-[a-z0-9.-]+\.run\.app", url),
+        mode in ("members", "live") and re.fullmatch(r"https://hiyori-coach-[a-z0-9.-]+\.run\.app", url),
         "Google 未回傳預期嘅 Cloud Run 網址，請核對服務。",
     )
     opener = build_opener(NoRedirect())
@@ -276,8 +276,15 @@ def health(url, mode, attempts=12):
     for iteration in range(attempts):
         try:
             stage = "Cloud Run"
-            code, _, body = request("/healthz")
-            if code != 200 or json.loads(body) != {"status": "ok", "mode": mode}:
+            # The Cloud Run frontend can answer /healthz itself with a 404.
+            # Test the same guarded route used by the game. The serving
+            # revision and expected mode are checked in service() via gcloud.
+            code, headers, body = request("/v1/progress", Origin=UI)
+            if (
+                code != 401
+                or headers.get("Access-Control-Allow-Origin") != UI
+                or json.loads(body) != {"code": "session_expired"}
+            ):
                 raise ValueError
             stage = "GitHub Pages 來源驗證"
             code, headers, _ = request(
@@ -292,18 +299,32 @@ def health(url, mode, attempts=12):
             if (
                 code != 200
                 or headers.get("Access-Control-Allow-Origin") != UI
-                or "PUT" not in headers.get("Access-Control-Allow-Methods", "")
+                or not {"GET", "POST", "PUT"}.issubset(
+                    item.strip() for item in headers.get("Access-Control-Allow-Methods", "").split(",")
+                )
+                or not {"authorization", "content-type"}.issubset(
+                    item.strip().lower()
+                    for item in headers.get("Access-Control-Allow-Headers", "").split(",")
+                )
             ):
                 raise ValueError
-            code, _, _ = request("/v1/progress", Origin="https://untrusted.invalid")
-            if code != 403:
+            code, headers, body = request("/v1/progress", Origin="https://untrusted.invalid")
+            if (
+                code != 403
+                or headers.get("Access-Control-Allow-Origin")
+                or json.loads(body) != {"code": "origin_denied"}
+            ):
                 raise ValueError
             stage = "Firestore 存取權限"
             # A random synthetic session must be looked up, then rejected by the application.
-            code, _, body = request(
+            code, headers, body = request(
                 "/v1/progress", Origin=UI, Authorization="Bearer " + secrets.token_urlsafe(32)
             )
-            if code != 401 or json.loads(body).get("code") != "session_expired":
+            if (
+                code != 401
+                or headers.get("Access-Control-Allow-Origin") != UI
+                or json.loads(body) != {"code": "session_expired"}
+            ):
                 raise ValueError
             return
         except (URLError, TimeoutError, OSError, ValueError, AttributeError):
@@ -446,9 +467,26 @@ class Cloud:
             and env.get("COACH_MODE") in ("live", "members"),
             "現有服務嘅資料庫或來源唔符合，已停止。",
         )
+        status = row.get("status") or {}
+        ready = next((c for c in status.get("conditions", []) if c.get("type") == "Ready"), {})
+        revision = status.get("latestReadyRevisionName")
+        traffic = [t for t in status.get("traffic", []) if t.get("percent") not in (None, 0, "0")]
+        check(
+            ready.get("status") == "True"
+            and revision
+            and revision == status.get("latestCreatedRevisionName")
+            and len(traffic) == 1
+            and str(traffic[0].get("percent")) == "100"
+            and (
+                traffic[0].get("revisionName") == revision
+                or (traffic[0].get("latestRevision") is True and not traffic[0].get("revisionName"))
+            ),
+            "Cloud Run 最新版本未就緒或未接收全部流量。請先睇服務狀態，稍後揀 4 再查。\n"
+            + f"https://console.cloud.google.com/run?project={self.project}",
+        )
         return {
             "mode": env["COACH_MODE"],
-            "url": row.get("status", {}).get("url", ""),
+            "url": status.get("url", ""),
             "image": containers[0]["image"],
             "model": env.get("OPENAI_MODEL"),
         }
@@ -1020,28 +1058,38 @@ def main():
     parser.add_argument("action", choices=OPTIONS, nargs="?")
     parser.add_argument("--region", default=REGION)
     parser.add_argument("--check-build", action="store_true", help="先檢查上次建置再開選單，唔會自動安裝")
+    parser.add_argument("--manage", action="store_true", help="核對現有服務，開啟團隊管理選單")
     parser.add_argument("--model", default=MODEL)
     args = parser.parse_args()
     check(re.fullmatch(r"gpt-[a-z0-9.-]{2,100}", args.model), "請指定支援結構化輸出嘅 OpenAI 模型名稱。")
     os.umask(0o077)
     cloud = Cloud(args.project, args.region)
+    if args.manage:
+        check(not args.action and not args.check_build, "開啟管理選單時請勿同時指定其他操作。")
+        cloud.command("status")
+        print("團隊管理　3 派一個邀請碼，2 接駁 OpenAI。唔需要重新安裝。")
     if args.check_build:
         check(not args.action, "檢查建置時請勿同時指定其他操作。")
         cloud.command("diagnose")
     if args.action:
         cloud.command(args.action, args.model)
         return
+    menu = {
+        str(i): action
+        for i, action in enumerate(OPTIONS, 1)
+        if not args.manage or action not in ("setup", "cloud-build", "diagnose")
+    }
     while True:
         print("\n日本語日和  ·  ", args.project, " / ", args.region)
-        for i, description in enumerate(OPTIONS.values(), 1):
-            print(f"{i:>2}   {description}")
+        for number, action in menu.items():
+            print(f"{number:>2}   {OPTIONS[action]}")
         choice = menu_input(" 0   離開\n請輸入數字 > ")
         if choice == "0":
             return
-        if choice not in [str(i + 1) for i in range(len(OPTIONS))]:
+        if choice not in menu:
             continue
         try:
-            cloud.command(list(OPTIONS)[int(choice) - 1], args.model)
+            cloud.command(menu[choice], args.model)
         except Stop as err:
             print(err, file=sys.stderr)
         except subprocess.CalledProcessError:

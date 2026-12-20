@@ -2,6 +2,14 @@
 
 遊戲用 GitHub Pages。團隊帳戶、跨裝置進度同文字批改由另一個 Google Cloud Run 服務處理。**只有安裝咗後端、完成 Pages 接駁、啟用 AI，同事再用自己嘅帳戶登入，先可以交答案批改。** 純本機版同訪客仍然可以玩。
 
+## 已有服務，手機斷線或者要派邀請碼
+
+Cloud Run 見到 `hiyori-coach` 綠剔，就先檢查現有服務。毋須重新建置。用原本嘅 Google 帳戶，喺[東京管理指引](https://heymian-dotcom.github.io/hiyori/setup/?v=6#YOUR_PROJECT_ID/tokyo/team)或者[香港管理指引](https://heymian-dotcom.github.io/hiyori/setup/?v=6#YOUR_PROJECT_ID/hk/team)將 `YOUR_PROJECT_ID` 換成實際 ID。揀返安裝時用嘅地區。
+
+1. 撳「複製管理指令」，再撳「打開 Google Cloud Shell」。舊選單顯示「請輸入數字」就先輸入 `0` 再按 Enter。已經見到 `$` 就直接貼指令，按 Enter。
+2. 指令最後有 `--manage`，會自動核對現有服務。通過之後揀 **3**，為一位同事下載一份邀請碼。每位同事要有自己嘅碼。想開通 AI，再跟下面第 7、8 步。
+3. 如果舊版安裝程式報錯，請用呢個新版選單重新檢查。Google 入口有時會直接向 `/healthz` 回覆 404。新版核對實際接收流量嘅版本，再用遊戲嘅 `/v1/progress` 檢查網站來源、登入要求同資料庫存取。唔需要真人帳戶，亦唔會提交答案。
+
 ## 第一次安裝
 
 請先核對 [OpenAI API 支援地區](https://developers.openai.com/api/docs/supported-countries)。如服務或學員喺未支援地區，包括目前未列入名單嘅香港，先跳過下文第 7、8 步。帳戶、存檔同邀請可以獨立運作。
