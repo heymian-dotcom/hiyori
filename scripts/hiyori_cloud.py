@@ -29,6 +29,10 @@ ACTOR = "hiyori-coach-run"
 SERVICE_TITLE = "Hiyori private learning runtime"
 ROLE = "hiyoriCoachRuntime"
 REPO = "hiyori-learning"
+SOURCE = "https://github.com/heymian-dotcom/hiyori.git"
+BUILDER = "hiyori-coach-build"
+BUILD_TITLE = "Hiyori learning image builder"
+PENDING = {"PENDING", "QUEUED", "WORKING"}
 SECRET = "hiyori-coach-openai"
 UI = "https://heymian-dotcom.github.io"
 LABEL = "hiyori=learning"
@@ -47,6 +51,54 @@ PERMISSIONS = {
 
 class Stop(Exception):
     """A safe, operator-readable diagnostic. Do not dump CLI output or request bodies."""
+
+
+class IdentityPending(Stop):
+    """IAM hasn't propagated a newly created service identity yet."""
+
+
+def push_image(command):
+    """Keep the same tag and Docker credential helper across bounded transport retries."""
+    for attempt in range(3):
+        print(f"上傳到 Google Artifact Registry（第 {attempt + 1} 次，最多 3 次）。", flush=True)
+        result = subprocess.run(command, capture_output=True, text=True, errors="replace")
+        if result.returncode == 0:
+            return
+        # CLI output may include a temporary URL or a credential-helper message.
+        # Never echo it. Only retry transient upload problems, never access failures.
+        info = (result.stdout + result.stderr).lower()
+        if re.search(r"unauthorized|unauthenticated|permission|denied|forbidden|credential|x509:", info):
+            raise Stop("容器未上傳。請核對 Google 登入、項目、容器倉庫寫入權限同憑證設定。")
+        if not re.search(
+            r"connection refused|connection reset|timed? ?out|timeout|unexpected eof|"
+            r"temporary failure|network is unreachable|no such host|bad gateway|service unavailable|"
+            r"\b(?:502|503|504)\b",
+            info,
+        ):
+            raise Stop("容器上傳失敗。已保留原有資源。可用選項 11 改由 Google Cloud Build 接續。")
+        if attempt < 2:
+            print("暫時連唔到容器倉庫，稍後會重試同一個映像，唔會重新建置。", flush=True)
+            time.sleep((3, 10)[attempt])
+    raise Stop("容器倉庫連線仍然失敗。請揀 11，改由 Google Cloud Build 接續。唔使刪除任何資料。")
+
+
+def public_revision():
+    """The alternate path only builds an exact commit from the game's public main branch."""
+
+    def git(*args):
+        result = subprocess.run(["git", "-C", str(ROOT), *args], capture_output=True, text=True)
+        check(result.returncode == 0, "請用安裝指引重新下載公開版本，再揀 11。")
+        return result.stdout.strip()
+
+    revision = git("rev-parse", "--verify", "HEAD^{commit}")
+    check(
+        re.fullmatch(r"[0-9a-f]{40}", revision)
+        and git("rev-parse", "--verify", "refs/remotes/origin/main") == revision
+        and git("config", "--get", "remote.origin.url").removesuffix(".git") == SOURCE.removesuffix(".git")
+        and not git("status", "--porcelain", "--", "server", "scripts/hiyori_cloud.py"),
+        "只可以用未改動過嘅日語遊戲 GitHub 版本。請跟手機指引重新下載，再揀 11。",
+    )
+    return revision
 
 
 def check(test, message):
@@ -143,6 +195,8 @@ class Cloud:
         self.project = project
         self.region = region
         self.actor = f"{ACTOR}@{project}.iam.gserviceaccount.com"
+        self.builder = f"{BUILDER}@{project}.iam.gserviceaccount.com"
+        self.build_page = "https://console.cloud.google.com/cloud-build/builds?project=" + project
         self.principal = "--member=serviceAccount:" + self.actor
         self.location = "--region=" + region
         self.repo = region + "-docker.pkg.dev"
@@ -190,13 +244,17 @@ class Cloud:
                 raise Stop("請喺 Google Cloud Shell 登入同授權 gcloud，然後再試。")
             if "SERVICE_DISABLED" in err or "has not been used in project" in err:
                 name = re.search(r"\b([a-z][a-z0-9-]+\.googleapis\.com)\b", err)
-                allowed = {"cloudbilling", "serviceusage", *API}
+                allowed = {"cloudbilling", "serviceusage", "cloudbuild", *API}
                 if name and name[1].split(".")[0] in allowed:
                     link = f"https://console.cloud.google.com/apis/library/{name[1]}?project={self.project}"
                     raise Stop(
                         f"{job} 需要先啟用 {name[1]}。核對項目同費用後撳「有効にする」，再重試。\n{link}"
                     )
                 raise Stop(f"{job} 需要啟用相關服務。請核對 Google Cloud 項目嘅 API 設定後重試。")
+            if args[:3] == ("artifacts", "repositories", "add-iam-policy-binding") and re.search(
+                r"service account.*?(?:does not exist|not found)", err, re.I
+            ):
+                raise IdentityPending("建置帳戶授權仍未生效，請稍後再揀 11。")
             if "BILLING" in err or "billing account" in err.lower():
                 raise Stop("請檢查項目嘅帳單連結，完成後再試。\n" + self.billing_url)
             if "PERMISSION_DENIED" in err or "permission" in err.lower():
@@ -406,8 +464,126 @@ class Cloud:
                 shutil.which("docker-credential-gcloud"), "Google Docker 登入工具未就緒，請改用 Cloud Shell。"
             )
             Path(config, "config.json").write_text(json.dumps({"credHelpers": {self.repo: "gcloud"}}))
-            subprocess.run(["docker", "--config", config, "push", image], check=True)
+            push_image(["docker", "--config", config, "push", image])
         return image
+
+    def prepare_builder(self):
+        row = self.g("iam", "service-accounts", "describe", self.builder, optional=True)
+        if row is None:
+            self.g("iam", "service-accounts", "create", BUILDER, "--display-name=" + BUILD_TITLE)
+        else:
+            check(
+                row.get("email") == self.builder
+                and row.get("displayName") == BUILD_TITLE
+                and not row.get("disabled"),
+                "同名建置帳戶未能核實，未更改權限。",
+            )
+        for attempt in range(4):
+            try:
+                self.g(
+                    "artifacts",
+                    "repositories",
+                    "add-iam-policy-binding",
+                    REPO,
+                    "--location=" + self.region,
+                    "--member=serviceAccount:" + self.builder,
+                    "--role=roles/artifactregistry.writer",
+                    "--condition=None",
+                )
+                return
+            except IdentityPending:
+                if attempt == 3:
+                    raise
+                time.sleep(5 * (attempt + 1))
+
+    def cloud_build(self, revision):
+        """No local Docker push, source bucket, API key or learner data. Resume an interrupted build."""
+        print("3 / 4　由 Google Cloud Build 建置同上傳。請保留呢個畫面。", flush=True)
+        self.g("services", "enable", "cloudbuild.googleapis.com")
+        marker = "hiyori-coach-" + revision
+        image = self.repository + ":build-" + revision
+        identity = f"projects/{self.project}/serviceAccounts/{self.builder}"
+        # Submission uses Cloud Build's native gitSource support. It never sends the
+        # operator's working directory, Google credentials, local changes or .secret files.
+        builds = self.g("builds", "list", self.location, "--filter=tags=" + marker, "--limit=10")
+        active = next(
+            (b for b in builds if marker in b.get("tags", []) and b.get("status") in PENDING | {"SUCCESS"}),
+            None,
+        )
+        if active:
+            print("發現同一版本嘅建置記錄，繼續檢查，唔會再提交。", flush=True)
+            build_id = active.get("id", "")
+        else:
+            self.prepare_builder()
+            plan = {
+                "steps": [
+                    {
+                        "name": "gcr.io/cloud-builders/docker",
+                        "args": ["build", "--platform=linux/amd64", "--tag", image, "."],
+                        "env": ["DOCKER_BUILDKIT=1"],
+                    }
+                ],
+                "images": [image],
+                "tags": [marker],
+                "options": {"logging": "NONE"},
+                "timeout": "900s",
+            }
+            with tempfile.TemporaryDirectory() as folder:
+                config = Path(folder, "build.json")
+                config.write_text(json.dumps(plan), encoding="utf-8")
+                result = self.g(
+                    "builds",
+                    "submit",
+                    SOURCE,
+                    self.location,
+                    "--git-source-revision=" + revision,
+                    "--git-source-dir=server",
+                    "--config=" + str(config),
+                    "--service-account=" + identity,
+                    "--async",
+                    "--suppress-logs",
+                )
+            build_id = result.get("id", "")
+        check(
+            re.fullmatch(r"[a-z0-9-]{5,100}", build_id),
+            "未能核對建置編號。請先睇建置記錄。\n" + self.build_page,
+        )
+        print("建置編號", build_id, "　中途斷線可用相同地區再揀 11。", flush=True)
+        print(self.build_page, flush=True)
+        for attempt in range(100):
+            job = self.g("builds", "describe", build_id, self.location)
+            state = job.get("status")
+            if state == "SUCCESS":
+                source = job.get("source", {}).get("gitSource", {})
+                images = job.get("results", {}).get("images", [])
+                account = job.get("serviceAccount", "").split("/serviceAccounts/")[-1]
+                check(
+                    job.get("id") == build_id
+                    and marker in job.get("tags", [])
+                    and source.get("url") == SOURCE
+                    and source.get("dir") == "server"
+                    and source.get("revision") == revision
+                    and account == self.builder
+                    and len(images) == 1
+                    and images[0].get("name") == image
+                    and re.fullmatch(r"sha256:[a-f0-9]{64}", images[0].get("digest", "")),
+                    "建置來源、身份或映像未能核實，未部署。\n" + self.build_page,
+                )
+                return self.repository + "@" + images[0]["digest"]
+            if state not in PENDING:
+                reason = job.get("failureInfo", {}).get("type", "")
+                if not re.fullmatch(r"[A-Z_]{2,50}", reason):
+                    reason = ""
+                raise Stop(f"Google 建置未成功 {reason}。未重送。請檢查建置記錄。\n" + self.build_page)
+            if attempt % 3 == 0:
+                print(
+                    "Google 正在建置容器，唔使再輸入指令。"
+                    if state == "WORKING"
+                    else "等候 Google 開始建置。",
+                    flush=True,
+                )
+            time.sleep(10)
+        raise Stop("建置仍然進行緊。可稍後揀 11 繼續檢查，唔使再揀 1。\n" + self.build_page)
 
     def deploy(self, image, version=None, model=MODEL):
         values = {
@@ -454,20 +630,30 @@ class Cloud:
         )
         return self.status()
 
-    def setup(self):
+    def setup(self, remote=False):
         self.verify(billing=True)
-        check(shutil.which("docker"), "請用有 Docker 嘅 Google Cloud Shell。")
-        subprocess.run(
-            ["docker", "info", "--format", "{{.ServerVersion}}"], check=True, stdout=subprocess.DEVNULL
-        )
+        if remote:
+            revision = public_revision()
+            print("替代方法會由 Google Cloud Build 喺所選地區讀取 GitHub 公開版本", revision[:10])
+            print("只建立專用建置帳戶同授予日語容器倉庫寫入權限。Cloud Build 可能另收費。")
+            print("已建立嘅日語資料庫同存檔會保留。毋須輸入任何密鑰。")
+        else:
+            check(shutil.which("docker"), "請用有 Docker 嘅 Google Cloud Shell，或者揀 11。")
+            subprocess.run(
+                ["docker", "info", "--format", "{{.ServerVersion}}"], check=True, stdout=subprocess.DEVNULL
+            )
         print("呢個步驟會喺所選項目啟用服務，建立公開嘅 Cloud Run 入口、獨立 Firestore、")
         print("容器倉庫、一個空白 Secret 及專用權限。Google Cloud 可能收費。")
         print("Firestore 位置建立後唔可以直接改。今次地區", REGION_NAMES.get(self.region, ""), self.region)
         print("AI 保持關閉。")
         confirm("確認呢個係你嘅日文學習項目，並開始安裝？")
         if self.provision():
-            image = self.build()
+            image = self.cloud_build(revision) if remote else self.build()
             print("4 / 4　部署同檢查帳戶服務。")
+            if remote and self.service():
+                print("期間已有服務上線，保留原有部署。")
+                self.status()
+                return
             self.deploy(image)
         print("只喺 OpenAI 支援嘅地區先接駁。未支援地區可以直接去選項 3 建立團隊帳戶。")
         print("如適用，請喺下方 Google Secret Manager 頁面新增一個版本。")
@@ -582,6 +768,8 @@ class Cloud:
     def command(self, action, model=MODEL):
         if action == "setup":
             self.setup()
+        elif action == "cloud-build":
+            self.setup(remote=True)
         elif action == "connect":
             self.connect(model)
         elif action in ("invite", "reset"):
@@ -625,6 +813,7 @@ OPTIONS = {
     "reset": "為已核實身份嘅同事重設密碼",
     "block": "停用一個帳戶",
     "withdraw": "撤回未使用嘅邀請碼或重設碼",
+    "cloud-build": "上傳失敗時由 Google Cloud Build 接續安裝",
 }
 
 

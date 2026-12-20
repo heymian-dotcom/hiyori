@@ -23,6 +23,14 @@ d=$(mktemp -d) && git clone --depth 1 https://github.com/heymian-dotcom/hiyori.g
 8. 返 Cloud Shell 選 **2**。核對密鑰版本、模型、配額同費用，輸入 `y` 先會接駁同開放批改。程式只取版本號，唔會讀出密鑰或提交答案。
 9. 選 **3**，確認下載 `.secret` 文字檔。每人一次，兩人就分開執行兩次。用核准嘅私人途徑分別交付，唔好連同遊戲網址放入群組。邀請碼七日內有效，成功登記一次即失效。選 **0** 離開。日後可重新執行第 4 步，原有進度會留喺 Firestore。
 
+## 第 3 步上傳失敗或者手機斷線
+
+如果 Docker 顯示「FINISHED」，之後上傳去 Artifact Registry 出現 `connection refused`，唔需要刪除或轉移 Firestore。新版選項 1 只會為暫時網絡故障重試同一個映像，最多嘗試三次。權限或者憑證錯誤唔會自動重試。
+
+1. 舊版管理選單先揀 0。喺同一個 Git 目錄可執行 `git pull --ff-only`，或者照第 4 步喺新嘅 Cloud Shell 重新下載。重開選單要用返同一個項目同地區。
+2. 揀 **11**，核對費用後確認。Google 會喺所選地區用 [Cloud Build](https://cloud.google.com/build/pricing) 讀取呢個公開 GitHub 倉庫嘅指定提交，只建置 `server`。會啟用 Cloud Build API，同埋為 `hiyori-coach-build` 專用身份授予日語容器倉庫嘅 Writer 權限。唔會向建置身份授予 Firestore 或 Secret 讀取權，唔使用預設 Compute 身份。呢個步驟可能有額外費用，唔會自動開啟 OpenAI。
+3. 等到「已通過」再複製服務網址。中途斷線可用同一個版本再揀 11，會先查進行中或成功嘅建置。只有來源、身份同映像摘要確認後先會部署。Google Cloud Build 歷史會保留作業狀態。不另設原始碼暫存桶或建置日誌。失敗之後再次提交，或者改用另一個提交版本，可能會另計費用。
+
 ## 同事點玩
 
 可以分開轉發[遊戲連結](https://heymian-dotcom.github.io/hiyori/#play)同[手機圖解（PDF）](https://heymian-dotcom.github.io/hiyori/team-guide.pdf)。圖解入面係操作示例，並無邀請碼。手機如果唔識開啟 `.secret`，可以只喺個人裝置嘅下載副本檔名最後加 `.txt`，用內置文字預覽。唔好用網上轉檔工具。Cloud Shell 嘅原檔名保持不變，方便有需要時撤回。
@@ -44,6 +52,7 @@ d=$(mktemp -d) && git clone --depth 1 https://github.com/heymian-dotcom/hiyori.g
 | 8　重設密碼 | 先核實本人，輸入原登入名。原密碼同所有已登入裝置即時失效。重設碼一小時有效，喺註冊畫面用原名同新密碼重設。保留進度同配額。 |
 | 9　停用 | 停用指定登入名並取消全部登入。保留進度，需新重設碼先可重新啟用。 |
 | 10　撤回 | 用下載檔案代號撤回未使用嘅碼。已登記嘅帳戶請用 9。 |
+| 11　接續上傳 | 改由 Google Cloud Build 讀取公開版本，喺同一地區建置、上傳同部署。 |
 
 原始私密檔案喺 `~/.hiyori/PROJECT_ID/private/`，權限 0600。Cloud Shell 關閉後可能清除舊檔，請用合適嘅密碼管理工具。碼遺失或外洩就撤回，已登記嘅帳戶可以停用同重設。管理指令需要 Google ADC，Cloud Shell 預設提供。管理員功能唔會部署為公開 API。程式使用本機 Python 3.11 以上嘅虛擬環境，不需長效 Google 金鑰。
 

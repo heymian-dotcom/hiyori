@@ -262,3 +262,152 @@ def test_api_activation_hint_only_links_to_known_service(monkeypatch):
         assert ("https://" in msg) is (service != "other")
         if service != "other":
             assert f"apis/library/{service}.googleapis.com?project={PROJECT}" in msg
+
+
+@pytest.mark.parametrize(
+    "response,attempts,ok",
+    [
+        (["dial tcp 192.0.2.1:443: connect: connection refused", ""], 2, True),
+        (["connection reset", "unexpected EOF", "503 service unavailable"], 3, False),
+        (["denied: access", "connection refused"], 1, False),
+        (["unknown"], 1, False),
+    ],
+)
+def test_docker_retry_only_transient_same_tag(response, attempts, ok, monkeypatch, capsys):
+    command = ["docker", "push", "same-tag"]
+    calls, delays = [], []
+    private = os.urandom(24).hex()
+
+    def run(args, **kw):
+        calls.append(args)
+        assert kw["capture_output"]
+        err = response.pop(0)
+        return SimpleNamespace(returncode=int(bool(err)), stdout="", stderr=err + private)
+
+    monkeypatch.setattr(installer.subprocess, "run", run)
+    monkeypatch.setattr(installer.time, "sleep", delays.append)
+    if ok:
+        installer.push_image(command)
+    else:
+        with pytest.raises(installer.Stop) as err:
+            installer.push_image(command)
+        assert private not in str(err.value)
+    assert calls == [command] * attempts and len(delays) == attempts - 1
+    assert private not in str(capsys.readouterr())
+
+
+REVISION = "b" * 40
+
+
+def remote_job(c):
+    return {
+        "id": "synthetic-12345",
+        "status": "SUCCESS",
+        "source": {"gitSource": {"url": installer.SOURCE, "revision": REVISION, "dir": "server"}},
+        "tags": ["hiyori-coach-" + REVISION],
+        "serviceAccount": f"projects/{c.project}/serviceAccounts/{c.builder}",
+        "results": {
+            "images": [{"name": c.repository + ":build-" + REVISION, "digest": "sha256:" + "4" * 64}]
+        },
+    }
+
+
+def test_remote_install_after_local_upload_failure_without_recreating_data(cloud, monkeypatch):
+    app = Fake("asia-northeast1")
+    monkeypatch.setattr(installer, "public_revision", lambda: REVISION)
+    monkeypatch.setattr(installer.shutil, "which", lambda tool: tool if tool == "gcloud" else None)
+    remote = remote_job(app)
+    app.extra[("firestore", "databases", "list")] = [
+        {
+            "name": "projects/demo-hiyori/databases/hiyori-coach",
+            "locationId": app.region,
+            "type": "FIRESTORE_NATIVE",
+        }
+    ]
+    app.extra[("artifacts", "repositories", "describe")] = {
+        "format": "DOCKER",
+        "labels": {"hiyori": "learning"},
+    }
+    app.extra[("iam", "service-accounts", "describe", app.actor)] = {
+        "email": app.actor,
+        "displayName": installer.SERVICE_TITLE,
+    }
+    app.extra[("secrets", "describe")] = {"labels": {"hiyori": "learning"}}
+    app.extra[("iam", "roles", "describe")] = {"includedPermissions": sorted(installer.PERMISSIONS)}
+    g = app.g
+    captured = []
+    waits = []
+    monkeypatch.setattr(installer.time, "sleep", waits.append)
+
+    def intercept(*args, **kwargs):
+        if args[:2] == ("builds", "submit"):
+            assert args[2] == installer.SOURCE
+            assert "--git-source-dir=server" in args
+            assert "--git-source-revision=" + REVISION in args
+            assert "--service-account=" + remote["serviceAccount"] in args
+            path = Path(next(a.split("=", 1)[1] for a in args if a.startswith("--config=")))
+            plan = json.loads(path.read_text())
+            assert plan["options"] == {"logging": "NONE"}
+            assert plan["images"] == [remote["results"]["images"][0]["name"]]
+            assert len(plan["steps"]) == 1 and plan["steps"][0]["name"] == "gcr.io/cloud-builders/docker"
+            assert "OPENAI" not in str(plan) and "secret" not in str(plan)
+            captured.append(path)
+            return {"id": remote["id"]}
+        if args[:2] == ("builds", "describe"):
+            return remote if waits else {"status": "WORKING"}
+        return g(*args, **kwargs)
+
+    monkeypatch.setattr(app, "g", intercept)
+    app.command("cloud-build")
+    assert waits == [10] and len(captured) == 1 and not captured[0].exists()
+    assert not any(
+        a[:3] in [("firestore", "databases", "create"), ("secrets", "create", installer.SECRET)]
+        for a in app.calls
+    )
+    grant = next(a for a in app.calls if a[:3] == ("artifacts", "repositories", "add-iam-policy-binding"))
+    assert "--member=serviceAccount:" + app.builder in grant
+    assert "--role=roles/artifactregistry.writer" in grant and grant[3] == installer.REPO
+    assert not any(app.builder in str(a) for a in app.calls if a[0] in {"projects", "secrets", "firestore"})
+    deployed = next(a for a in app.calls if a[:2] == ("run", "deploy"))
+    assert "--image=" + app.repository + "@sha256:" + "4" * 64 in deployed
+    assert "--clear-secrets" in deployed and not app.admin
+    app.command("cloud-build")
+    assert len(captured) == 1 and len([a for a in app.calls if a[:2] == ("run", "deploy")]) == 1
+
+
+@pytest.mark.parametrize("alter", ["ok", "identity", "source", "digest", "failed", "name"])
+def test_resume_build_never_repeats_submission_or_accepts_another_image(cloud, alter):
+    job = remote_job(cloud)
+    cloud.extra[("builds", "list")] = [{**job, "status": "QUEUED"}]
+    cloud.extra[("builds", "describe")] = job
+    if alter == "identity":
+        job["serviceAccount"] = cloud.actor
+    elif alter == "source":
+        job["source"]["gitSource"]["revision"] = "a" * 40
+    elif alter == "digest":
+        job["results"]["images"][0]["digest"] = "latest"
+    elif alter == "failed":
+        job["status"] = "FAILURE"
+    elif alter == "name":
+        job["results"]["images"][0]["name"] = "unrelated"
+    if alter == "ok":
+        assert cloud.cloud_build(REVISION) == cloud.repository + "@sha256:" + "4" * 64
+    else:
+        with pytest.raises(installer.Stop):
+            cloud.cloud_build(REVISION)
+    assert not any(a[:2] in (("builds", "submit"), ("run", "deploy")) for a in cloud.calls)
+
+
+def test_cloud_build_declined_or_unknown_service_account(cloud, monkeypatch):
+    monkeypatch.setattr(installer, "public_revision", lambda: REVISION)
+    monkeypatch.setattr("builtins.input", lambda _: "n")
+    with pytest.raises(installer.Stop):
+        cloud.command("cloud-build")
+    assert not any(a[0] in ("services", "builds", "run") for a in cloud.calls)
+    cloud.extra[("iam", "service-accounts", "describe", cloud.builder)] = {
+        "email": cloud.builder,
+        "displayName": "Unrelated",
+    }
+    with pytest.raises(installer.Stop):
+        cloud.cloud_build(REVISION)
+    assert not any("add-iam-policy-binding" in a for a in cloud.calls)

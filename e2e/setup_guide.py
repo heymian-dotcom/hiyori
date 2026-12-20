@@ -56,6 +56,18 @@ def guide(browser):
                 expect(p.locator(f"#{section}")).to_be_in_viewport()
                 assert p.url.endswith("#demo-hiyori/tokyo")
             expect(p.locator("section h2")).to_have_count(6)
+            p.evaluate("location.hash='demo-hiyori/tokyo/retry'")
+            expect(p.locator("#repair")).to_be_visible()
+            expect(p.locator("#repairRegion")).to_contain_text("東京 asia-northeast1")
+            expect(p.locator("#choose")).not_to_be_visible()
+            expect(p.locator("#command")).to_have_text(value + " --region asia-northeast1")
+            expect(p.locator("#buildPage")).to_have_attribute(
+                "href", "https://console.cloud.google.com/cloud-build/builds?project=demo-hiyori"
+            )
+            expect(p.locator("[data-option]")).to_have_text(["11", "11", "11"])
+            fits(p)
+            p.evaluate("location.hash='demo-hiyori/tokyo'")
+            expect(p.locator("#choose")).to_be_visible()
             p.locator("#region").select_option("hk")
             expect(p.locator("#command")).to_have_text(value)
             p.evaluate("document.querySelectorAll('details').forEach(d=>d.open=true)")

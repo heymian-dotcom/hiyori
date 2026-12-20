@@ -11,9 +11,9 @@
     />
     <meta name="theme-color" content="#fffbf5" />
     <title>日本語日和 · Google Cloud 安裝指引</title>
-    <link rel="stylesheet" href="guide.css?v=3" />
+    <link rel="stylesheet" href="guide.css?v=4" />
     <link rel="icon" href="../art/shiba.webp" />
-    <script defer src="guide.js?v=3"></script>
+    <script defer src="guide.js?v=4"></script>
   </head>
   <body>
     <main>
@@ -21,8 +21,8 @@
         <img src="../art/shiba.webp" alt="" width="50" height="50" /><b lang="ja">日本語日和</b
         ><span>管理員指引</span>
       </header>
-      <h1>用 Google Cloud 開通團隊版</h1>
-      <p>先完成第 1 至 4 步，拎到服務網址就可以接駁遊戲。之後再開 AI 同派邀請碼。</p>
+      <h1 id="title">用 Google Cloud 開通團隊版</h1>
+      <p id="intro">先完成第 1 至 4 步，拎到服務網址就可以接駁遊戲。之後再開 AI 同派邀請碼。</p>
       <div class="project">Google Cloud 項目 <strong id="project"></strong></div>
       <p hidden id="noProject">
         如果未顯示項目，請先跟<a href="https://github.com/heymian-dotcom/hiyori/blob/main/server/DEPLOY.md"
@@ -35,7 +35,7 @@
         <button type="button" data-step="ai">接駁 AI</button>
         <button type="button" data-step="invite">派邀請碼</button>
       </nav>
-      <section>
+      <section id="choose">
         <h2><span>1</span>確認項目同地區</h2>
         <select id="region" aria-label="Google Cloud 地區">
           <option value="hk">香港　asia-east2</option>
@@ -71,8 +71,16 @@
         </details>
       </section>
       <section>
-        <h2><span>2</span>複製指令，開 Cloud Shell</h2>
-        <p>先複製，再用同一個 Google 帳戶登入。</p>
+        <h2 id="normalCopy"><span>2</span>複製指令，開 Cloud Shell</h2>
+        <p id="copyHelp">先複製，再用同一個 Google 帳戶登入。</p>
+        <div id="repair" hidden>
+          <b id="repairRegion"></b>
+          <p>舊選單先打 <kbd>0</kbd> ↩，見到 <kbd>$</kbd> 就貼下面嘅指令。唔使刪除已建立嘅資料庫。</p>
+          <p>
+            見到新選單，揀 <kbd>11</kbd> ↩。Google Cloud Build 可能另收費。核對項目同地區後，同意先打
+            <kbd>y</kbd> ↩。
+          </p>
+        </div>
         <button id="copy" disabled>複製安裝指令</button>
         <p id="status" role="status"></p>
         <a
@@ -126,11 +134,11 @@
           <small>選單示意</small
           ><samp
             >日本語日和<br /><span data-project></span> / <span id="regionCode"></span><br />請輸入數字 &gt;
-            <b>1</b></samp
+            <b data-option>1</b></samp
           >
         </div>
         <p>
-          見到選單先輸入 <kbd>1</kbd> 再撳 <kbd>↩</kbd>。Google
+          見到選單先輸入 <kbd data-option>1</kbd> 再撳 <kbd>↩</kbd>。Google
           如果要求授權，核對自己嘅帳戶同項目，再撳「承認」或「Authorize」。
         </p>
         <p>
@@ -148,7 +156,35 @@
           </ol>
           <p>
             途中斷線可以重開第 2 步。先揀 <kbd>4</kbd> 睇狀態。確認原本地區仲未裝好，先重新揀
-            <kbd>1</kbd>。唔好刪除已經建立嘅資料庫。
+            <kbd data-option>1</kbd>。唔好刪除已經建立嘅資料庫。
+          </p>
+        </details>
+        <details>
+          <summary>第 3 / 4 步上傳顯示 connection refused</summary>
+          <p>
+            如果畫面有「FINISHED」同「push」，代表建置完成，但連唔到 Google 容器倉庫。舊版可以先用
+            <kbd>1</kbd> 重試一次。新版會自動重試上傳，最多三次。
+          </p>
+          <p>
+            如果繼續失敗，可以用 <kbd>11</kbd> 交俾 Google Cloud Build
+            喺同一地區重新建置同上傳。服務會讀取呢個遊戲嘅公開 GitHub 版本，建立獨立建置帳戶，可能另收 Google
+            費用。唔需要 OpenAI 密鑰。
+          </p>
+          <p>
+            斷線後可重開同地區嘅選單，再揀
+            <kbd>11</kbd>。佢會先查同一版本嘅進行中或成功記錄。已經失敗嘅建置再提交可能另計費用。
+          </p>
+          <a class="action" id="retryLink" href="#retry">開啟上傳修復指引 →</a>
+          <p>
+            可以喺
+            <a
+              id="buildPage"
+              href="https://console.cloud.google.com/cloud-build/builds"
+              target="_blank"
+              rel="noopener noreferrer"
+              >Cloud Build 記錄</a
+            >
+            核對狀態。如果見到「SUCCESS」，請等選單完成第 4 步。
           </p>
         </details>
       </section>
