@@ -310,7 +310,7 @@ export function Library({ initialLevel }) {
   )
 }
 export function Achievements() {
-  const { p, today, user } = useStudy()
+  const { p, today, account } = useStudy()
   const list = badges(p, today)
   return (
     <>
@@ -318,9 +318,9 @@ export function Achievements() {
       <div className="summary">
         <section className="panel userSummary">
           <div className="summaryTop">
-            <Art className={'avatar ' + user} id={user} />
+            <Art className={'avatar ' + (p.avatar || 'shiba')} id={p.avatar || 'shiba'} />
             <div>
-              <h2>{user}</h2>
+              <h2>{account.name}</h2>
               <span>Lv. {Math.floor(p.xp / 100) + 1}</span>
             </div>
             <b>

@@ -2,10 +2,12 @@
 
 import json
 import os
+import secrets
 import sys
 from unittest.mock import patch
 
 import httpx
+from accounts import create, exit_profile, register, sign_in
 from anyio.from_thread import start_blocking_portal
 from playwright.sync_api import expect
 from support import (
@@ -30,6 +32,7 @@ from coach.api import create_app  # noqa: E402
 from coach.contracts import Submission  # noqa: E402
 from coach.demo import fixture  # noqa: E402
 from coach.ledger import Ledger, MemoryStore, new_secret  # noqa: E402
+from coach.members import Members  # noqa: E402
 from coach.provider import OpenAIProvider  # noqa: E402
 from coach.settings import Limits, Settings  # noqa: E402
 
@@ -48,8 +51,9 @@ def roundtrip(browser):
         openai_project="proj_synthetic",
     )
     ledger = Ledger(MemoryStore(), config.limits)
-    code = new_secret()
-    ledger.register(code)
+    code = secrets.token_urlsafe(18)
+    password = new_secret()
+    Members(ledger).invite(code)
     submitted = []
     calls = []
 
@@ -75,7 +79,11 @@ def roundtrip(browser):
                     "role": "assistant",
                     "status": "completed",
                     "content": [
-                        {"type": "output_text", "text": json.dumps(fixture(task)), "annotations": []}
+                        {
+                            "type": "output_text",
+                            "text": json.dumps(fixture(task)),
+                            "annotations": [],
+                        }
                     ],
                 }
             ],
@@ -106,27 +114,38 @@ def roundtrip(browser):
                     submitted.append(Submission.model_validate(req.post_data_json))
             # Feed the browser's actual headers and bytes into the ASGI app.
             incoming = client.build_request(
-                req.method, req.url, headers=req.all_headers(), content=req.post_data_buffer
+                req.method,
+                req.url,
+                headers=req.all_headers(),
+                content=req.post_data_buffer,
             )
             response = loop.call(client.send, incoming)
             assert response.headers["access-control-allow-origin"] == config.origin
             return r.fulfill(
-                status=response.status_code, body=response.content, headers=dict(response.headers)
+                status=response.status_code,
+                body=response.content,
+                headers=dict(response.headers),
             )
 
         try:
             p.route("**/*", route)
+            go(p, "play", STATIC)
+            create(p, "Pilot001", password, invite=code)
+            register(p)
             go(p, "call/aoki", STATIC)
             listen(p)
             btn(p, "答えてからお手本を見る").click()
-            btn(p, "言えた").click()
+            with p.expect_response(
+                lambda r: r.request.method == "PUT" and r.url.endswith("/progress")
+            ) as update:
+                btn(p, "言えた").click()
+            assert update.value.status == 200
             listen(p)
-            original = state(p)
+            original = [doc for key, doc in ledger.store.docs.items() if key.startswith("progress/")]
+            assert len(original) == 1 and json.loads(original[0]["data"])["callProgress"] == {"aoki": [True]}
             open_panel(p)
-            p.locator(".coachLogin input").fill(code)
-            btn(p, "学習用ログイン").click()
             expect(p.locator(".coachAccount")).to_contain_text("あと3回")
-            assert operations == ["login"] and not calls
+            assert operations == ["register", "progress", "progress"] and not calls
             reply(p, "日本時間の午後四時までにお願いします。", ["conflict"])
             expect(p.locator(".coachRewrite")).to_contain_text("午後5時")
             expect(p.locator(".coachAccount")).to_contain_text("あと2回")
@@ -145,12 +164,30 @@ def roundtrip(browser):
             p.locator(".coachConfirm input").check()
             expect(btn(p, "AIに添削を頼む")).to_be_disabled()
             with p.expect_response(lambda r: r.request.method == "POST" and r.url.endswith("/logout")) as out:
-                btn(p, "ログアウト").click()
+                exit_profile(p)
             assert out.value.status == 204
-            assert operations == ["login", "coach", "coach", "coach", "logout"]
+            assert operations == [
+                "register",
+                "progress",
+                "progress",
+                "coach",
+                "coach",
+                "coach",
+                "logout",
+            ]
             assert calls == ["phone-aoki-1", "phone-two-0", "bridge-49"]
             assert len({s.request_id for s in submitted}) == 3
-            assert state(p) == original
+            assert [v for k, v in ledger.store.docs.items() if k.startswith("progress/")] == original
+            assert not state(p) and not p.evaluate("localStorage.length+sessionStorage.length")
+            sign_in(p, "Pilot001", password)
+            go(p, "call/aoki", STATIC)
+            listen(p)
+            open_panel(p)
+            expect(p.locator(".coachAccount")).to_contain_text("あと0回")
+            expect(p.locator(".coach")).to_have_attribute("data-exercise", "phone-aoki-1")
+            go(p, "home", STATIC)
+            with p.expect_response(lambda r: r.request.method == "POST" and r.url.endswith("/logout")):
+                exit_profile(p)
             assert not any(k.startswith("sessions/") for k in ledger.store.docs)
         finally:
             loop.call(client.aclose)

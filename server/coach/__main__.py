@@ -16,7 +16,7 @@ def main():
         else "127.0.0.1",
         port=int(os.getenv("PORT", "8765")),
         access_log=False,
-        proxy_headers=hosted and cfg.mode == "live",
+        proxy_headers=hosted and cfg.mode in ("live", "members"),
         forwarded_allow_ips="*" if hosted else "127.0.0.1",
         timeout_keep_alive=5,
     )

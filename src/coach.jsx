@@ -14,12 +14,14 @@ import {
   Undo2,
 } from 'lucide-react'
 import { Help, useStudy } from './ui'
+import { memberClient } from './memberClient'
 import { activeCoach, CoachError, messages, send, states, submission, verifiedReply } from './coachClient'
 import './coach.css'
 
 const config = __COACH__
 const demo = config.mode === 'mock'
 const enabled = activeCoach(config, window.location, window.HIYORI)
+export const members = enabled ? memberClient(config) : null
 const Auth = createContext(null)
 const revoke = (token) =>
   send(config, 'logout', { token, controller: new AbortController(), keepalive: true })
@@ -27,17 +29,22 @@ const revoke = (token) =>
 // The owner is remounted when the local learner changes. No credential, draft,
 // response or request history belongs in the game profile.
 export function CoachSession({ children }) {
-  const { notify } = useStudy()
-  const current = useRef(null)
-  const [session, setSession] = useState(null)
+  const { notify, account, lock } = useStudy()
+  const member = account?.kind === 'cloud'
+  const current = useRef(account?.ticket || null)
+  const [session, setSession] = useState(current.current)
   const [expired, setExpired] = useState(false)
   const [generation, reset] = useState(0)
   function clear() {
     const token = current.current?.token
     current.current = null
-    if (token) revoke(token).catch(() => notify(messages.logout_failed))
+    if (token && !member) revoke(token).catch(() => notify(messages.logout_failed))
   }
   function logout(expired = false) {
+    if (member) {
+      lock(expired)
+      return
+    }
     clear()
     setSession(null)
     setExpired(expired)
@@ -53,7 +60,7 @@ export function CoachSession({ children }) {
     setSession(current.current)
   }
   useLayoutEffect(() => {
-    if (!enabled) return
+    if (!enabled || member) return
     function hide() {
       logout()
       reset((n) => n + 1)
@@ -65,14 +72,16 @@ export function CoachSession({ children }) {
     }
   }, [])
   useLayoutEffect(() => {
-    if (!session) return
+    if (!session || member) return
     const wait = Date.parse(session.expires_at) - Date.now()
     const timer = setTimeout(() => logout(true), Math.max(0, wait))
     return () => clearTimeout(timer)
   }, [session?.expires_at])
-  if (!enabled) return children
+  if (!enabled || (!member && !demo) || (member && !session?.coach_enabled)) return children
   return (
-    <Auth.Provider value={{ session, login, logout, balance, expired, generation }}>{children}</Auth.Provider>
+    <Auth.Provider value={{ session, login, logout, balance, expired, generation, member }}>
+      {children}
+    </Auth.Provider>
   )
 }
 
@@ -188,7 +197,7 @@ function useKeyboard(editor, block, writing) {
   }, [writing])
 }
 
-function Panel({ id, goals, onRetry, session, login, logout, balance, expired }) {
+function Panel({ id, goals, onRetry, session, login, logout, balance, expired, member }) {
   const { p } = useStudy()
   const uid = useId()
   const [open, setOpen] = useState(false)
@@ -199,7 +208,6 @@ function Panel({ id, goals, onRetry, session, login, logout, balance, expired })
   const [submitted, markSubmitted] = useState(false)
   const [pending, wait] = useState('')
   const [scenario, simulate] = useState('normal')
-  const code = useRef()
   const editor = useRef()
   const block = useRef()
   const title = useRef()
@@ -295,11 +303,6 @@ function Panel({ id, goals, onRetry, session, login, logout, balance, expired })
         // on the next exercise if this panel unmounts before the reply.
         balance(null)
       }
-      if (endpoint === 'login') {
-        data = { code: code.current.value.trim() }
-        code.current.value = ''
-        if (!/^[A-Za-z0-9_-]{43}$/.test(data.code)) throw new CoachError('invalid_code')
-      }
       if (endpoint === 'demo') data = {}
       const response = await send(config, endpoint, {
         controller,
@@ -376,7 +379,7 @@ function Panel({ id, goals, onRetry, session, login, logout, balance, expired })
                   ? '・残り未確認'
                   : '・本日あと' + session.remaining_today + '回')}
           </span>
-          {session && (
+          {session && !member && (
             <button type="button" onClick={leave}>
               ログアウト
             </button>
@@ -394,28 +397,12 @@ function Panel({ id, goals, onRetry, session, login, logout, balance, expired })
             </div>
           )}
         {!result && <Privacy />}
-        {!session && (
+        {!session && demo && (
           <div className="coachLogin">
-            {!demo && (
-              <label>
-                学習コード
-                <input
-                  ref={code}
-                  type="password"
-                  autoComplete="off"
-                  autoCapitalize="off"
-                  spellCheck={false}
-                  maxLength={64}
-                  disabled={!!pending}
-                />
-              </label>
-            )}
-            <button type="button" disabled={!!pending} onClick={() => run(demo ? 'demo' : 'login')}>
-              {demo ? 'デモにログイン' : '学習用ログイン'}
+            <button type="button" disabled={!!pending} onClick={() => run('demo')}>
+              デモにログイン
             </button>
-            <small>
-              {!demo && 'プレイヤー名とは別の専用コードです。'}ログインだけでは回答は送信されません。
-            </small>
+            <small>ログインだけでは回答は送信されません。</small>
           </div>
         )}
         {issue && issue !== 'daily_limit' && (

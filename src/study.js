@@ -7,6 +7,15 @@ export const drills = [
   { id: 'flash', icon: 'flash', title: '復習カード', desc: '会話を復習' },
 ]
 export const goal = 30
+export const dailyTargets = [10, 30, 50]
+export const studyTopics = {
+  auto: 'おまかせ',
+  audit: '内部監査',
+  finance: '経理・財務',
+  office: '職場の会話',
+}
+export const dailyTarget = (profile) =>
+  dailyTargets.includes(profile.dailyTarget) ? profile.dailyTarget : goal
 export const pad = (v) => String(v).padStart(2, '0')
 export function dayKey(d = new Date()) {
   return [d.getFullYear(), pad(d.getMonth() + 1), pad(d.getDate())].join('-')
@@ -55,7 +64,14 @@ export function emptyProfile() {
 export function recommended(p, today) {
   const course = mainPath.filter((l) => stages.indexOf(l.level) >= stages.indexOf(p.level))
   const open = course.find((l) => !p.done.includes(l.number))
-  if (open) return open
+  if (open) {
+    // Keep the level progression and all of the original lesson IDs. Favour the
+    // learner's chosen subject only within the next unfinished level.
+    return (
+      course.find((l) => l.level === open.level && l.topic === p.studyTopic && !p.done.includes(l.number)) ||
+      open
+    )
+  }
   const due = course.flatMap((l) => l.turns).find((t) => p.memory[t.id]?.due <= today)
   return due ? lessons[due.number - 1] : course[Math.floor(Date.parse(today) / 86400000) % course.length]
 }
@@ -191,7 +207,7 @@ export function finish(p, r, today) {
   }
 }
 export function claim(p, today) {
-  if (p.rewards.includes(today) || !(p.days[today] >= goal)) return p
+  if (p.rewards.includes(today) || !(p.days[today] >= dailyTarget(p))) return p
   return { ...p, rewards: [...p.rewards, today], xp: p.xp + 10 }
 }
 export function badges(p, today) {

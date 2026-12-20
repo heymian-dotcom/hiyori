@@ -1,10 +1,7 @@
 """Run in memory by default. Set HIYORI_TEST_EMULATOR=127.0.0.1:8937 to repeat on local Firestore."""
 
 import asyncio
-import os
-import re
 from datetime import timedelta
-from uuid import uuid4
 
 import pytest
 from conftest import Clock, auth, build, request_id, sign_in, task, web
@@ -12,35 +9,6 @@ from conftest import Clock, auth, build, request_id, sign_in, task, web
 from coach.contracts import Problem
 from coach.ledger import Ledger, MemoryStore, new_secret
 from coach.settings import Limits
-
-EMULATOR = os.getenv("HIYORI_TEST_EMULATOR")
-
-
-@pytest.fixture(params=["memory", "firestore"] if EMULATOR else ["memory"])
-def stores(request, monkeypatch):
-    if request.param == "memory":
-        shared = MemoryStore()
-        yield shared, shared
-        return
-
-    if not re.fullmatch(r"127\.0\.0\.1:[0-9]{1,5}", EMULATOR):
-        pytest.fail("Only a loopback Firestore emulator is allowed")
-    monkeypatch.setenv("FIRESTORE_EMULATOR_HOST", EMULATOR)
-    from google.auth.credentials import AnonymousCredentials
-    from google.cloud import firestore
-
-    from coach.firestore import Firestore
-
-    name = "hiyori-coach-" + uuid4().hex[:12]
-    clients = [
-        firestore.Client(project="demo-hiyori", credentials=AnonymousCredentials(), database=name)
-        for _ in range(2)
-    ]
-    stores = tuple(Firestore(client) for client in clients)
-    stores[0].run(lambda tx: tx.set("config/coach", {"enabled": True}))
-    yield stores
-    for client in clients:
-        client.close()
 
 
 async def test_two_services_two_tokens_one_uuid_even_after_midnight(stores):

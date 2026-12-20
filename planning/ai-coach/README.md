@@ -1,6 +1,6 @@
 # 日本語日和｜AI 商務日語教練開發計劃
 
-**V2.0 已按 [完整 Codex Prompt](./CODEX-PROMPT.txt) 喺獨立分支實作。** 以下保留原開發計劃。試玩同技術資料請睇 [本機示範](./V2.md)、[驗收結果](./VERIFICATION.md) 同 [學習服務](../../server/README.md)。未使用真模型，未更新公開網站。
+**V2.1 新增個人帳戶、一次性邀請碼同跨裝置進度。** 操作見 [Google Cloud 手冊](../../server/DEPLOY.md)、[本機示範](V2.md) 同 [技術說明](../../server/README.md)。以下保留 [最初嘅 V2.0 開發指令](CODEX-PROMPT.txt) 同原始規劃，現行帳戶設計請以手冊為準。
 
 ## 試玩完之後可以咁同 Codex 講
 

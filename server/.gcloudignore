@@ -10,6 +10,9 @@ coach/**
 !coach/contracts.py
 !coach/firestore.py
 !coach/ledger.py
+!coach/members.py
+!coach/progress.py
+!coach/progress.json
 !coach/provider.py
 !coach/settings.py
 !coach/teacher.txt

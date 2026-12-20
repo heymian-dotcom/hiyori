@@ -1,7 +1,8 @@
-"""Learning service. No course progress, recordings or phone service access."""
+"""Learning service with separate authenticated progress and opt-in coaching."""
 
 import asyncio
 import re
+import secrets
 import time
 from contextlib import asynccontextmanager
 
@@ -13,19 +14,21 @@ from starlette.requests import ClientDisconnect
 
 from .contracts import Feedback, Login, Problem, Submission, decode
 from .ledger import Ledger, MemoryStore, new_secret
+from .members import Credentials, Join, Members
+from .progress import Save
 from .settings import Settings
 
 NO_STORE = {"Cache-Control": "no-store", "X-Content-Type-Options": "nosniff"}
 MAX_BYTES = 8192
 
 
-async def body(request: Request) -> dict:
+async def body(request: Request, limit=MAX_BYTES) -> dict:
     if request.headers.get("content-type", "").split(";")[0].strip().lower() != "application/json":
         raise Problem(422, "invalid_request")
     raw = bytearray()
     try:
         async for part in request.stream():
-            if len(raw) + len(part) > MAX_BYTES:
+            if len(raw) + len(part) > limit:
                 raise Problem(422, "invalid_request")
             raw.extend(part)
         return decode(raw.decode("utf-8"))
@@ -51,16 +54,19 @@ def error(problem, remaining=None):
     return reply(data, problem.status)
 
 
-def create_app(config: Settings | None = None, *, ledger=None, provider=None):
+def create_app(config: Settings | None = None, *, ledger=None, provider=None, legacy_codes=False):
     config = config or Settings.from_env()
     if config.mode == "mock":
         ledger = ledger or Ledger(MemoryStore(), config.limits)
-    elif config.mode == "live" and ledger is None and provider is None:
+    elif config.mode in ("live", "members") and ledger is None and provider is None:
         from .firestore import Firestore
-        from .provider import OpenAIProvider
 
         ledger = Ledger(Firestore.from_config(config), config.limits)
-        provider = OpenAIProvider(config)
+        if config.mode == "live":
+            from .provider import OpenAIProvider
+
+            provider = OpenAIProvider(config)
+    members = Members(ledger, coaching=config.mode != "members") if ledger else None
 
     @asynccontextmanager
     async def lifespan(app):
@@ -84,7 +90,7 @@ def create_app(config: Settings | None = None, *, ledger=None, provider=None):
         app.add_middleware(
             CORSMiddleware,
             allow_origins=[config.origin],
-            allow_methods=["GET", "POST"],
+            allow_methods=["GET", "POST", "PUT"],
             allow_headers=["Authorization", "Content-Type"]
             + (["X-Hiyori-Demo"] if config.mode == "mock" else []),
             max_age=600,
@@ -104,7 +110,7 @@ def create_app(config: Settings | None = None, *, ledger=None, provider=None):
             raise Problem(403, "origin_denied")
         if request.url.query:
             raise Problem(422, "invalid_request")
-        if config.mode == "live":
+        if config.mode in ("live", "members"):
             if request.url.scheme != "https":
                 raise Problem(403, "https_required")
             if "x-hiyori-demo" in request.headers:
@@ -126,6 +132,15 @@ def create_app(config: Settings | None = None, *, ledger=None, provider=None):
 
     if config.mode == "mock":
 
+        @app.post("/v1/demo-invite")
+        async def demo_invitation(request: Request):
+            guard(request)
+            if await body(request):
+                raise Problem(422, "invalid_request")
+            code = secrets.token_urlsafe(18)
+            await db(members.invite, code)
+            return reply({"invite": code})
+
         @app.post("/v1/demo")
         async def demo(request: Request):
             guard(request)
@@ -135,7 +150,7 @@ def create_app(config: Settings | None = None, *, ledger=None, provider=None):
             code = new_secret()
             await db(ledger.register, code)
             return reply(await db(ledger.login, code))
-    else:
+    elif config.mode == "off" or legacy_codes:
 
         @app.post("/v1/login")
         async def login(request: Request):
@@ -146,6 +161,38 @@ def create_app(config: Settings | None = None, *, ledger=None, provider=None):
             except ValueError:
                 raise Problem(401, "invalid_code") from None
             return reply(await db(ledger.login, data.code))
+
+    async def identify(request, registering):
+        guard(request)
+        await db(ledger.login_attempt)
+        try:
+            data = (Join if registering else Credentials).model_validate(await body(request))
+        except ValueError:
+            raise Problem(422, "invalid_registration" if registering else "invalid_credentials") from None
+        return reply(await db(members.join if registering else members.login, data))
+
+    @app.post("/v1/members/register")
+    async def register_member(request: Request):
+        return await identify(request, True)
+
+    @app.post("/v1/members/login")
+    async def login_member(request: Request):
+        return await identify(request, False)
+
+    @app.get("/v1/progress")
+    async def read_progress(request: Request):
+        guard(request)
+        return reply(await db(members.read, bearer(request)))
+
+    @app.put("/v1/progress")
+    async def save_progress(request: Request):
+        guard(request)
+        token = bearer(request)
+        try:
+            change = Save.model_validate(await body(request, 512 * 1024))
+        except ValueError:
+            raise Problem(422, "invalid_progress") from None
+        return reply(await db(members.save, token, change))
 
     @app.post("/v1/logout")
     async def logout(request: Request):
@@ -161,6 +208,8 @@ def create_app(config: Settings | None = None, *, ledger=None, provider=None):
     @app.post("/v1/coach")
     async def coach(request: Request):
         guard(request)
+        if config.mode == "members":
+            raise Problem(503, "disabled")
         token = bearer(request)
         try:
             task = Submission.model_validate(await body(request))

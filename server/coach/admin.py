@@ -3,6 +3,7 @@
 import argparse
 import json
 import os
+import secrets
 import stat
 from collections import Counter
 from datetime import date, datetime, time, timedelta
@@ -12,6 +13,7 @@ from google.cloud.firestore_v1.base_query import FieldFilter
 
 from .firestore import Firestore
 from .ledger import HK, Ledger, new_secret
+from .members import Members
 from .settings import Limits, Settings, database_settings
 
 
@@ -32,8 +34,8 @@ def private_path(path: Path) -> Path:
     return directory / path.name
 
 
-def issue(ledger, path):
-    secret = new_secret()
+def issue(ledger, path, *, invitation=False, reset_for=None):
+    secret = secrets.token_urlsafe(18) if invitation else new_secret()
     path = private_path(path)
     fd = os.open(path, os.O_CREAT | os.O_EXCL | os.O_WRONLY | os.O_NOFOLLOW, 0o600)
     with os.fdopen(fd, "w", encoding="ascii") as output:
@@ -42,7 +44,10 @@ def issue(ledger, path):
         os.fsync(output.fileno())
     # If Firestore reports an ambiguous error, keep this operator-only file
     # so the operator can revoke the code before attempting a fresh issue.
-    ledger.register(secret)
+    if invitation:
+        Members(ledger).invite(secret, reset_for)
+    else:
+        ledger.register(secret)
 
 
 def revoke(ledger, path):
@@ -58,7 +63,11 @@ def revoke(ledger, path):
             or meta.st_size > 45
         ):
             raise ValueError("Private code file required")
-        ledger.revoke(source.read().strip())
+        code = source.read().strip()
+        if len(code) == 24:
+            Members(ledger).withdraw(code)
+        else:
+            ledger.revoke(code)
 
 
 def usage(client, day: date):
@@ -83,7 +92,11 @@ def summarize(rows, day: date):
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     commands = parser.add_subparsers(dest="command", required=True)
-    commands.add_parser("issue").add_argument("--out", type=Path, required=True)
+    commands.add_parser("invite").add_argument("--out", type=Path, required=True)
+    reset = commands.add_parser("reset-member")
+    reset.add_argument("--name", required=True)
+    reset.add_argument("--out", type=Path, required=True)
+    commands.add_parser("disable-member").add_argument("--name", required=True)
     commands.add_parser("revoke").add_argument("--file", type=Path, required=True)
     commands.add_parser("usage").add_argument(
         "--date", type=date.fromisoformat, default=datetime.now(HK).date()
@@ -95,8 +108,10 @@ def main():
         project, database = database_settings()
         store = Firestore.from_config(Settings(project=project, database=database))
         ledger = Ledger(store, Limits())
-        if args.command == "issue":
-            issue(ledger, args.out)
+        if args.command in ("invite", "reset-member"):
+            issue(ledger, args.out, invitation=True, reset_for=getattr(args, "name", None))
+        elif args.command == "disable-member":
+            Members(ledger).disable(args.name)
         elif args.command == "revoke":
             revoke(ledger, args.file)
         elif args.command == "usage":

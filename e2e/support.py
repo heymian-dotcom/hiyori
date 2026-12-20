@@ -25,12 +25,23 @@ LOCAL = "http://127.0.0.1:5173/"
 API = "http://127.0.0.1:8765/"
 STATIC = "https://pages.invalid/hiyori/"
 STUB = "https://study.invalid"
-KEY = "hiyori-v1"
+KEY = "hiyori-guest-v2"
 CATALOG = json.loads((ROOT / "server/coach/catalog.json").read_text(encoding="utf-8"))
 UPSTREAM = {
     k: v
     for k, v in os.environ.items()
-    if k in ("PATH", "HOME", "USERPROFILE", "SystemRoot", "SYSTEMROOT", "LANG", "TMP", "TEMP", "TMPDIR")
+    if k
+    in (
+        "PATH",
+        "HOME",
+        "USERPROFILE",
+        "SystemRoot",
+        "SYSTEMROOT",
+        "LANG",
+        "TMP",
+        "TEMP",
+        "TMPDIR",
+    )
 }
 
 
@@ -66,7 +77,14 @@ def prepare():
     subprocess.run(["node", "scripts/catalog.js"], cwd=ROOT, check=True, env=UPSTREAM)
     canary = secrets.token_hex(24)
     subprocess.run(
-        ["node", "node_modules/vite/bin/vite.js", "build", "--outDir", str(LIVE / "docs"), "--emptyOutDir"],
+        [
+            "node",
+            "node_modules/vite/bin/vite.js",
+            "build",
+            "--outDir",
+            str(LIVE / "docs"),
+            "--emptyOutDir",
+        ],
         cwd=ROOT,
         check=True,
         env={
@@ -140,7 +158,13 @@ def mock_server(browser):
     text = log.read_text(encoding="utf-8")
     assert all(
         x not in text
-        for x in ("Bearer ", "日本時間の午後四時", "本日中に概要", "answer_ja", "OPENAI_API_KEY")
+        for x in (
+            "Bearer ",
+            "日本時間の午後四時",
+            "本日中に概要",
+            "answer_ja",
+            "OPENAI_API_KEY",
+        )
     )
 
 
@@ -184,7 +208,10 @@ def serve(route, root):
     headers = {"Accept-Ranges": "bytes", "Content-Type": kind}
     match = re.fullmatch(r"bytes=(\d+)-(\d*)", route.request.headers.get("range", ""))
     if match:
-        start, end = int(match[1]), min(int(match[2]) if match[2] else len(data) - 1, len(data) - 1)
+        start, end = (
+            int(match[1]),
+            min(int(match[2]) if match[2] else len(data) - 1, len(data) - 1),
+        )
         headers["Content-Range"] = f"bytes {start}-{end}/{len(data)}"
         return route.fulfill(status=206, headers=headers, body=data[start : end + 1])
     return route.fulfill(headers=headers, body=data)
@@ -210,11 +237,13 @@ def fits(p):
 
 
 def state(p):
-    return p.evaluate("JSON.parse(localStorage.getItem('hiyori-v1'))")
+    return p.evaluate("JSON.parse(sessionStorage.getItem('hiyori-guest-v2'))")
 
 
 def go(p, path, root=LOCAL):
-    p.goto(root + "#" + path, wait_until="domcontentloaded")
+    url = root + "#" + path
+    if p.url != url:
+        p.goto(url, wait_until="domcontentloaded")
 
 
 def listen(p, audio=False):
@@ -260,7 +289,10 @@ def reply(p, text, states):
 @contextmanager
 def page_for(browser, width=390, mobile=True):
     context = browser.new_context(
-        viewport={"width": width, "height": 844}, is_mobile=mobile, has_touch=mobile, locale="ja-JP"
+        viewport={"width": width, "height": 844},
+        is_mobile=mobile,
+        has_touch=mobile,
+        locale="ja-JP",
     )
     p = context.new_page()
     p.set_default_timeout(8000)

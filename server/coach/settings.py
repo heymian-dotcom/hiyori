@@ -34,7 +34,7 @@ class Limits:
 
 @dataclass(frozen=True)
 class Settings:
-    mode: Literal["off", "mock", "live"] = "off"
+    mode: Literal["off", "mock", "members", "live"] = "off"
     origin: str = ""
     limits: Limits = field(default_factory=Limits)
     model: str = ""
@@ -55,9 +55,9 @@ class Settings:
             if not re.fullmatch(r"http://(127\.0\.0\.1|localhost):[0-9]{1,5}", origin):
                 raise RuntimeError("Mock must use a local origin")
             return cls(mode="mock", origin=origin)
-        if mode == "off" or env.get("COACH_ENABLE_LIVE") != "yes":
+        if mode == "off" or (mode != "members" and env.get("COACH_ENABLE_LIVE") != "yes"):
             return cls()
-        if mode != "live":
+        if mode not in {"members", "live"}:
             raise RuntimeError("Invalid coach mode")
         try:
             origin = env["COACH_ORIGIN"]
@@ -69,9 +69,11 @@ class Settings:
                 or parts.port == 0
             ):
                 raise ValueError
+            project, database = database_settings()
+            if mode == "members":
+                return cls("members", origin, project=project, database=database)
             key = env["OPENAI_API_KEY"]
             model = env["OPENAI_MODEL"]
-            project, database = database_settings()
             openai_project = env.get("OPENAI_PROJECT_ID", "")
             if (
                 not key.isascii()

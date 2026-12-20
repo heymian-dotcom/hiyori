@@ -9,7 +9,7 @@ import secrets
 from collections.abc import Callable
 from datetime import UTC, datetime, timedelta, timezone
 from threading import Lock
-from typing import Protocol
+from typing import Protocol, TypeVar
 
 from .contracts import Login, Problem
 from .settings import Limits
@@ -31,8 +31,11 @@ class Transaction(Protocol):
     def delete(self, key: str) -> None: ...
 
 
+T = TypeVar("T")
+
+
 class Store(Protocol):
-    def run[T](self, op: Callable[[Transaction], T]) -> T: ...
+    def run(self, op: Callable[[Transaction], T]) -> T: ...
 
 
 class _MemoryTransaction:
@@ -147,13 +150,19 @@ class Ledger:
     def logout(self, token: str):
         self.store.run(lambda tx: tx.delete("sessions/" + digest(token)))
 
-    def _identity(self, tx, token, now):
+    def _identity(self, tx, token, now, *, member_only=False):
         session = tx.get("sessions/" + digest(token))
         if not session or session["expires_at"] <= now:
             raise Problem(401, "session_expired")
         # Revoking a code also invalidates every unexpired session on every instance.
         person = tx.get(session["code_key"])
-        if not person or person["uid"] != session["uid"]:
+        if (
+            not person
+            or person["uid"] != session["uid"]
+            or person.get("blocked")
+            or person.get("version") != session.get("version")
+            or (member_only and not session["code_key"].startswith("members/"))
+        ):
             raise Problem(401, "session_expired")
         return person["uid"]
 

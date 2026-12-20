@@ -1,8 +1,8 @@
-# 日本語日和 V2.0　獨立學習服務
+# 日本語日和 V2.1　獨立學習服務
 
 [試玩同例句](../planning/ai-coach/V2.md)　·　[驗收結果](../planning/ai-coach/VERIFICATION.md)　·　[正式連線、停用同還原](DEPLOY.md)
 
-Python 3.12、FastAPI、Pydantic、官方 OpenAI Python SDK 同 Firestore。呢個服務只處理虛構日語練習。冇自由對話、音訊上載、語音轉寫、電話系統、真實撥號、雲端存檔或自動計分。控制器只供應回饋，無權選擇下一題、改自評或派 XP。
+Python 3.12、FastAPI、Pydantic、官方 OpenAI Python SDK 同 Firestore。服務按帳戶分開儲存進度同處理虛構日語練習。冇自由對話、音訊上載、語音轉寫、電話系統、真實撥號或自動計分。控制器只供應回饋，無權選擇下一題、改自評或派 XP。
 
 ## 本機快速啟動
 
@@ -18,7 +18,8 @@ npm ci && npm run coach:mock
 | --- | --- | --- |
 | `off` 預設 | `npm run dev` 或 `npm run build`。Vite 直接用 `src/coachOff.jsx`，唔包含教練客戶端。 | 無設定時只提供健康狀態，教練操作回 503。 |
 | `mock` 本機 | 啟動器明確設定 `HIYORI_COACH_MODE=mock`。只喺回環網址顯示「デモ」。 | `COACH_MODE=mock`，綁定 `127.0.0.1:8765`。用記憶體同固定例句。啟動器只傳入指定系統環境欄位，示範環境冇安裝 OpenAI 或 Firestore SDK。 |
-| `live` 待批准 | 建置時明確設定 `HIYORI_COACH_MODE=live` 同 `HIYORI_COACH_ORIGIN`，只接受公開 HTTPS 服務來源。 | `COACH_MODE=live`、`COACH_ENABLE_LIVE=yes`、有效設定、學習碼登入及獨立 Firestore 開關同配額全部有效先可送出。 |
+| `members` 帳戶 | 前端用 `live` 建置。登入後只顯示存檔同原有課程。 | `COACH_MODE=members`，使用獨立嘅具名 Firestore，唔讀取 OpenAI 金鑰。 |
+| `live` 連線 | 建置時明確設定 `HIYORI_COACH_MODE=live` 同 `HIYORI_COACH_ORIGIN`，只接受公開 HTTPS 服務來源。 | `COACH_MODE=live`、`COACH_ENABLE_LIVE=yes`、有效設定、帳戶登入及獨立 Firestore 開關同配額全部有效先可送出。 |
 
 `file:` 同 `window.HIYORI` 一律關閉。前端唔自動讀取 `.env`，亦唔需要 `VITE_*`。伺服器只讀取程序環境，參考 [無秘密設定範例](.env.example)。啟動器以外亦可以喺 `server/` 安裝依賴後執行 `python -m coach`。`GET /healthz` 只回程序狀態同模式，唔測試模型、權限或者收費。
 
@@ -26,7 +27,7 @@ npm ci && npm run coach:mock
 
 1. 喺 `src/calls.js` 改電話，喺 `src/holding.js` 改會議。原有假名、音檔 ID 同課號照用。
 2. 喺根目錄跑 `npm run coach:catalog`。`scripts/catalog.js` 沿 `callTurn` 走每一條路徑，用實際 `t.id`、角色、情境、對白、當輪自評同示範生成電話資料。會議取頭兩位講者、情境同 `proposals` 嘅 goals、line、phrase、note。只去除日文讀音括號。
-3. 一併保留 `server/coach/catalog.json` 同 `src/catalogVersion.js`。內容嘅 SHA-256 前 20 個十六進位字元組成版本。`npm run coach:check`、`npm test`、`npm run build` 同伺服器啟動時都會檢查相應檔案。前後端版本唔同回 409，唔用錯題扣額。
+3. 一併保留 `server/coach/catalog.json`、存檔驗證表 `server/coach/progress.json` 同 `src/catalogVersion.js`。內容嘅 SHA-256 前 20 個十六進位字元組成版本。`npm run coach:check`、`npm test`、`npm run build` 同伺服器啟動時都會檢查相應檔案。前後端版本唔同回 409，唔用錯題扣額。
 4. 每題目標順序固定為 `g1`、`g2`。現有電話 5 人各 5 句，會議第 49 至 54 課各兩項要求。新增合適題目時要同步更新示範資料、數量斷言同驗收路徑。
 
 ## API 邊界
@@ -35,10 +36,14 @@ npm ci && npm run coach:mock
 
 | 路徑 | 用法 |
 | --- | --- |
-| `POST /v1/login` | 正式版只接受一個 `code` 字串，回傳 `token`、`expires_at`、`remaining_today`。登入嘗試每分鐘合計 12 次，包括錯碼。 |
+| `POST /v1/members/register` | 一次性 `invite`、`name`、`password`。建立身份同消耗邀請碼喺同一宗交易完成。重設碼只限原帳戶。 |
+| `POST /v1/members/login` | 名稱同密碼。回傳 `token`、`expires_at`、`remaining_today`、`coach_enabled`、`progress` 同 `revision`。註冊同登入共享每分鐘 12 次嘅保護。 |
+| `GET /v1/progress` | 讀取登入帳戶嘅結構化進度同版本。冇指定另一個學員 ID 嘅欄位。 |
+| `PUT /v1/progress` | 只接受 `revision` 同 `progress`。驗證課程、日期、關卡、收藏同自評結構，限制 512 KiB。完全相同嘅重送安全，過期版本寫入不同內容會回 409。 |
+| `POST /v1/demo-invite` | 只供本機示範產生一次性邀請碼。正式版同帳戶版均冇呢條路由。 |
 | `POST /v1/demo` | 示範專用，傳空 JSON 物件，由伺服器建立暫時身份。正式版冇呢條路由。 |
 | `GET /v1/session` | 手動查今日本人同全體名額之中較少嘅可用次數。 |
-| `POST /v1/logout` | 撤銷登入憑證，成功回 204。撤銷學習碼則令用同一個碼換取嘅全部登入失效。 |
+| `POST /v1/logout` | 撤銷登入憑證，成功回 204。停用帳戶或發出重設碼會令該帳戶嘅所有現有登入失效。 |
 | `POST /v1/coach` | 每次提交一個新答案。只接受下面五個欄位。 |
 
 | 欄位 | 約束 |
@@ -53,19 +58,25 @@ npm ci && npm run coach:mock
 
 | HTTP 狀態 | 學員可以點做 |
 | --- | --- |
-| 401 | 核對學習碼或重新登入，再次確認先提交。 |
+| 401 | 核對邀請碼或重新登入，再次確認先提交。 |
 | 403 | 核對 HTTPS 同 Origin。Pages 來源係 `https://heymian-dotcom.github.io`，冇 `/hiyori` 路徑。 |
-| 409 | 教材不符就更新頁面。重複請求嘅舊結果唔會快取或重新產生。裝置時差太大要先校準。 |
+| 409 | 如果係進度衝突，請先備份未儲存嘅修改，再登入讀取較新進度。教材不符就更新頁面。重複請求嘅舊結果唔會快取或重新產生。裝置時差太大要先校準。 |
 | 422 | 核對 JSON、題號同字數，唔扣額。 |
 | 429 | 分鐘限制稍後再試。每日限額按香港日界重設。 |
 | 502、503、504 | 拒答、不完整、輸出有誤、服務停用、連線或超時。可用原有示範同自評。被接納後可能已扣額，唔會自動重試。 |
+
+## 進度同身份
+
+- 用戶名先做 NFKC 正規化再忽略大小寫，Firestore 只用摘要查帳戶。每人隨機分配一個 ID，密碼以獨立隨機鹽同 scrypt 驗證。新邀請碼有效七日，重設碼一小時。登入憑證只喺記憶體，預設半小時到期。
+- 只有明確登入先可以讀寫屬於該身份嘅進度。分數來自前端自評，唔應用於競賽或人事評核。權限、批改額度同其他帳戶嘅進度唔受用戶提交嘅遊戲數值影響。停用 AI 保留帳戶功能。
+- 兩名學員嘅舊共用位置可以逐份轉入。新本機存檔用獨立鹽、PBKDF2-SHA256 同 AES-GCM，密碼唔會上傳。團隊版嘅登入密碼只透過 HTTPS 交畀指定服務驗證。日常使用見 [管理員指南](DEPLOY.md)。
 
 ## 真實接駁程式
 
 - [老師指令](coach/teacher.txt) 逐字保留完整 Prompt 第六節，另喺 [provider.py](coach/provider.py) 加 N1 同輸出規則。只將今題可信資料放入 instructions。學員答案獨立放喺 user 訊息嘅 JSON，冇對話歷史、姓名、請求 ID、憑證、分數或其他題目。
 - 用官方 `AsyncOpenAI.responses.create`，`text.format.type=json_schema`、`strict=true`、`store=false`、`max_retries=0`、`truncation=disabled`，停用工具同重新導向。唔接受用戶自訂供應商、模型或系統訊息。正式型號由管理員核實項目權限及結構化輸出支援後設定，冇後備模型。
 - 呼叫前以成個 JSON 嘅 UTF-8 bytes 加 512 預留空間作 byte-level BPE 保守估算，上限 8192。呢個係本機預算檢查，實際 token 以供應商回傳為準。輸出最多 1200 tokens，包括可能嘅推理用量。連接最多 4 秒，模型總時限 18 秒，前端等待 24 秒。收唔到可信完整結果就顯示安全提示。
-- `ledger.py` 喺同一宗 Firestore 交易查開關、憑證、學習碼、重複 ID、個人及全體每日同滑動分鐘限制，再一併預留。資料庫只會因明確中止而重做交易。寫入結果不確定時，只讀核對，唔會再次預留或呼叫模型。模型呼叫永遠喺交易以外。已預留後就算取消、崩潰或超時，都唔會自動退額或重送。
+- `ledger.py` 喺同一宗 Firestore 交易查開關、憑證、帳戶版本、重複 ID、個人及全體每日同滑動分鐘限制，再一併預留。資料庫只會因明確中止而重做交易。寫入結果不確定時，只讀核對，唔會再次預留或呼叫模型。模型呼叫永遠喺交易以外。已預留後就算取消、崩潰或超時，都唔會自動退額或重送。
 - 參考 [Responses API](https://developers.openai.com/api/reference/python/resources/responses/methods/create)、[Structured Outputs](https://developers.openai.com/api/docs/guides/structured-outputs)、[官方 Python SDK](https://github.com/openai/openai-python)、[資料處理政策](https://developers.openai.com/api/docs/guides/your-data)。`store=false` 唔係零資料保留保證，濫用監察等上游政策另計。
 
 ## 重現測試
@@ -97,7 +108,7 @@ java -jar cloud-firestore-emulator-v1.23.0.jar --host=127.0.0.1 --port=8937 --pr
 HIYORI_TEST_EMULATOR=127.0.0.1:8937 python -m pytest -q
 ```
 
-瀏覽器測試由根目錄執行。先關閉手動啟動嘅示範，保留 5173、8765 兩個埠。要有 Playwright 所需系統套件同日文字體。測試會另喺 `test-results/coach/` 建置攔截用嘅連線版，唔會改寫 `docs/`。每次用隔離瀏覽器資料、合成學習碼、虛構答案同 `.invalid` 域名，冇付費請求。
+瀏覽器測試由根目錄執行。先關閉手動啟動嘅示範，保留 5173、8765 兩個埠。要有 Playwright 所需系統套件同日文字體。測試會另喺 `test-results/coach/` 建置攔截用嘅連線版，唔會改寫 `docs/`。每次用隔離瀏覽器資料、合成邀請碼、虛構答案同 `.invalid` 域名，冇付費請求。
 
 ```sh
 cd ..

@@ -6,6 +6,7 @@ import secrets
 from datetime import UTC, datetime, timedelta
 from uuid import UUID
 
+from accounts import device, exit_profile, legacy, mock_accounts, sign_in
 from playwright.sync_api import Error, expect, sync_playwright
 from roundtrip import roundtrip
 from support import (
@@ -55,7 +56,7 @@ def anchor_tests(browser, name):
         assert p.locator(".coach").get_attribute("data-exercise") == "phone-aoki-1"
         save(p, name + "-390-collapsed")
         original = state(p)
-        assert original["Amanda"]["callProgress"]["aoki"] == [True]
+        assert original["callProgress"]["aoki"] == [True]
         p.locator(".coachToggle").press("Enter")
         expect(p.locator(".coachPrivacy")).to_contain_text("OpenAI")
         expect(p.locator(".coachPrivacy")).to_contain_text("社外秘")
@@ -132,7 +133,11 @@ def anchor_tests(browser, name):
         expect(p.locator(".selfCheck")).to_be_visible()
         btn(p, "もう一度").click()
         expect(p.locator(".selfCheck")).to_have_count(0)
-        reply(p, "今日は要点だけ共有し、数値が確定したら正式版を提出します。", ["met", "met"])
+        reply(
+            p,
+            "今日は要点だけ共有し、数値が確定したら正式版を提出します。",
+            ["met", "met"],
+        )
         assert len(traffic) == 5 and state(p) == original
         btn(p, "お手本と比べる").click()
         assert p.locator(".selfCheck input:checked").count() == 0
@@ -140,7 +145,7 @@ def anchor_tests(browser, name):
         p.locator(".selfCheck label").first.click()
         p.locator(".selfCheck label").last.click()
         btn(p, "達成する +10 XP").click()
-        assert state(p)["Amanda"]["xp"] == 10
+        assert state(p)["xp"] == 10
         btn(p, "次の場面へ").click()
         expect(p.locator(".coach")).to_have_attribute("data-exercise", "bridge-50")
         open_panel(p)
@@ -154,11 +159,12 @@ def anchor_tests(browser, name):
         open_panel(p)
         btn(p, "ログアウト").click()
         expect(p.locator(".coachAccount")).to_contain_text("未ログイン")
-        assert list(p.evaluate("Object.keys(localStorage)")) == [KEY]
+        assert list(p.evaluate("Object.keys(sessionStorage)")) == [KEY]
         assert all(
-            x not in p.evaluate("JSON.stringify(localStorage)") for x in (AOKI, BRIDGE, "token", "answer_ja")
+            x not in p.evaluate("JSON.stringify([localStorage,sessionStorage])")
+            for x in (AOKI, BRIDGE, "token", "answer_ja")
         )
-        assert not p.evaluate("sessionStorage.length")
+        assert not p.evaluate("localStorage.length")
 
 
 def regression(browser, name):
@@ -183,7 +189,7 @@ def regression(browser, name):
                     "伝わりました！" if choices[2] and any(choices[:2]) else "お疲れさま！"
                 )
                 expect(p.locator(".tally")).to_contain_text("+0" if path else "+10")
-                assert state(p)["Amanda"]["xp"] == 10 * (index + 1)
+                assert state(p)["xp"] == 10 * (index + 1)
                 if path < 7:
                     btn(p, "もう一度").click()
         for n in range(49, 55):
@@ -199,7 +205,7 @@ def regression(browser, name):
             for item in p.locator(".selfCheck label").all():
                 item.click()
             btn(p, "達成する +10 XP").click()
-            assert state(p)["Amanda"]["xp"] == 50 + 10 * (n - 48)
+            assert state(p)["xp"] == 50 + 10 * (n - 48)
         assert reached == set(CATALOG["exercises"]) and calls == []
         p.clock.set_fixed_time(datetime.now(UTC) + timedelta(days=1))
         p.evaluate("window.dispatchEvent(new Event('focus'))")
@@ -209,69 +215,17 @@ def regression(browser, name):
             btn(p, "答えてからお手本を見る").click()
             btn(p, "難しかった").click()
         expect(p.locator(".tally")).to_contain_text("+10")
-        assert state(p)["Amanda"]["xp"] == 120
-
-
-def legacy(browser, db):
-    with page_for(browser) as p:
-        requests = []
-        p.route("**/*", lambda r: serve(r, ROOT))
-        p.on("request", lambda r: requests.append(r.url))
-        go(p, "play", STATIC)
-        p.locator(".playerSelect").wait_for()
-        p.evaluate("db=>localStorage.setItem('hiyori-v1',JSON.stringify(db))", db)
-        p.reload()
-        btn(p, "Amanda").click()
-        p.locator("header").wait_for()
-        expect(p.locator(".profile")).to_contain_text("Amanda")
-        go(p, "cases/phone", STATIC)
-        expect(p.locator('.contact[href="#call/aoki"]')).to_contain_text("続きから")
-        p.locator('.contact[href="#call/aoki"]').click()
-        expect(p.locator(".phoneScene")).to_contain_text("2 / 3")
-        btn(p, "字幕").click()
-        expect(p.locator(".promptText")).to_contain_text("何時")
-        assert not p.locator(".coach").count()
-        p.reload()
-        btn(p, "字幕").click()
-        expect(p.locator(".promptText")).to_contain_text("何時")
-        assert state(p) == db
-        go(p, "play/Iris", STATIC)
-        expect(p.locator(".profile")).to_contain_text("Iris")
-        go(p, "call/aoki", STATIC)
-        btn(p, "字幕").click()
-        expect(p.locator(".promptText")).to_contain_text("どちらか")
-        assert state(p) == {**db, "user": "Iris"}
-        go(p, "courses/bridge/49", STATIC)
-        btn(p, "お手本と比べる").click()
-        assert p.locator(".selfCheck input").count() == 2 and not p.locator(".coach").count()
-        go(p, "courses/bank", STATIC)
-        p.locator(".holdingHero").wait_for()
-        go(p, "courses/holding", STATIC)
-        p.locator(".holdingHero").wait_for()
-        go(p, "courses/senpai", STATIC)
-        p.locator(".holdingHero").wait_for(state="detached")
-        go(p, "play/Amanda/N1", STATIC)
-        expect(p).to_have_url(STATIC + "#cases/n1")
-        expect(p.locator(".profile")).to_contain_text("Amanda")
-        go(p, "library/N1", STATIC)
-        p.locator(".library").wait_for()
-        go(p, "play/Iris/N1", STATIC)
-        expect(p).to_have_url(STATIC + "#cases/n1")
-        expect(p.locator(".profile")).to_contain_text("Iris")
-        go(p, "play/Amanda", STATIC)
-        expect(p).to_have_url(STATIC + "#cases")
-        expect(p.locator(".profile")).to_contain_text("Amanda")
-        p.wait_for_function("JSON.parse(localStorage.getItem('hiyori-v1')).user==='Amanda'")
-        assert state(p) == db
-        go(p, "practice", STATIC)
-        expect(p.locator("main.practice")).to_be_visible()
-        assert state(p)["Amanda"]["record"] == db["Amanda"]["record"]
-        assert all(u.startswith(STATIC) and "/v1/" not in u and "healthz" not in u for u in requests)
+        assert state(p)["xp"] == 120
 
 
 def portable(browser):
     # Both the normal single file and a deliberately live-compiled test file are inert.
-    for root, kind in ((ROOT, "file"), (LIVE, "file"), (ROOT, "hosted"), (LIVE, "hosted")):
+    for root, kind in (
+        (ROOT, "file"),
+        (LIVE, "file"),
+        (ROOT, "hosted"),
+        (LIVE, "hosted"),
+    ):
         with single_file_url(root, kind) as url, page_for(browser) as p:
             net = []
             p.on(
@@ -297,7 +251,13 @@ def portable(browser):
             btn(p, "お手本と比べる").click()
             assert not p.locator(".coach").count()
             assert net == ([] if kind == "file" else [url])
-            print("  portable", kind, "off" if root == ROOT else "live bundle", "OK", flush=True)
+            print(
+                "  portable",
+                kind,
+                "off" if root == ROOT else "live bundle",
+                "OK",
+                flush=True,
+            )
 
 
 def errors(browser, name):
@@ -379,8 +339,8 @@ def late_and_switch(browser, name):
         p.locator(".coach textarea").fill("次の回答")
         expect(p.locator(".coach textarea")).to_have_value("次の回答")
         assert not p.locator(".coachNotes").count()
-        assert state(p)["Amanda"]["xp"] == 0
-        assert state(p)["Amanda"]["callProgress"]["two"] == [False]
+        assert state(p)["xp"] == 0
+        assert state(p)["callProgress"]["two"] == [False]
         go(p, "courses/bridge/49")
         open_panel(p)
         expect(p.locator(".coach textarea")).to_have_value("")
@@ -388,33 +348,40 @@ def late_and_switch(browser, name):
         p.wait_for_function("typeof window.release==='function'")
         p.locator(".profile").click()
         with p.expect_response(lambda r: r.url == API + "v1/logout" and r.request.method == "POST") as logout:
-            p.locator(".profileOptions").get_by_role("button", name="Iris").click()
+            btn(p, "終了").click()
         assert logout.value.status == 204
         old = logout.value.request.header_value("authorization")
         denied = p.request.get(
-            API + "v1/session", headers={"Authorization": old, "Origin": "http://127.0.0.1:5173"}
+            API + "v1/session",
+            headers={"Authorization": old, "Origin": "http://127.0.0.1:5173"},
         )
         assert denied.status == 401
         p.evaluate("window.release();window.hold=false")
-        expect(p.locator(".profile")).to_contain_text("Iris")
+        assert state(p) is None
+        p.locator(".tryGuest").click()
+        go(p, "courses/bridge/49")
+        expect(p.locator(".profile")).to_contain_text("ゲスト")
         open_panel(p)
         expect(p.locator(".coachAccount")).to_contain_text("未ログイン")
         expect(p.locator(".coach textarea")).to_have_value("")
         assert not p.locator(".coachNotes").count()
         db = state(p)
-        assert db["Iris"]["xp"] == 0 and not db["Iris"]["callProgress"]
+        assert db["xp"] == 0 and not db["callProgress"]
         login(p)
         p.locator(".coach textarea").fill("消える下書き")
         with p.expect_response(lambda r: r.url == API + "v1/logout" and r.request.method == "POST") as logout:
             go(p, "play/Amanda")
         assert logout.value.status == 204
+        expect(p.locator(".memberSelect")).to_be_visible()
+        assert not state(p) and not p.locator(".coach").count()
+        p.locator(".tryGuest").click()
         go(p, "call/two")
         listen(p)
         open_panel(p)
         expect(p.locator(".coachAccount")).to_contain_text("未ログイン")
         expect(p.locator(".coach textarea")).to_have_value("")
-        assert state(p)["Amanda"] == db["Amanda"] and state(p)["Iris"] == db["Iris"]
-        assert not p.evaluate("sessionStorage.length")
+        assert state(p) == db
+        assert not p.evaluate("localStorage.length")
 
 
 def intercepted_live(browser, name):
@@ -436,7 +403,7 @@ def intercepted_live(browser, name):
             headers = {
                 "Access-Control-Allow-Origin": "https://pages.invalid",
                 "Access-Control-Allow-Headers": "content-type,authorization",
-                "Access-Control-Allow-Methods": "POST,GET",
+                "Access-Control-Allow-Methods": "POST,GET,PUT",
             }
             if req.method == "OPTIONS":
                 return request.fulfill(status=204, headers=headers)
@@ -445,10 +412,25 @@ def intercepted_live(browser, name):
             if "referer" in req.headers or "x-hiyori-demo" in req.headers or "?" in req.url:
                 errors.append("unexpected client metadata")
             if operation == "login":
-                if req.post_data_json != {"code": credential}:
-                    return request.fulfill(status=401, headers=headers, json={"code": "invalid_code"})
+                if not req.url.endswith("/members/login") or req.post_data_json != {
+                    "name": "Aya",
+                    "password": credential,
+                }:
+                    return request.fulfill(
+                        status=401,
+                        headers=headers,
+                        json={"code": "invalid_credentials"},
+                    )
                 return request.fulfill(
-                    headers=headers, json={"token": token, "expires_at": expiry, "remaining_today": 12}
+                    headers=headers,
+                    json={
+                        "token": token,
+                        "expires_at": expiry,
+                        "remaining_today": 12,
+                        "revision": 3,
+                        "coach_enabled": True,
+                        "progress": db["Amanda"],
+                    },
                 )
             if req.header_value("authorization") != "Bearer " + token:
                 errors.append("missing authorization")
@@ -459,14 +441,23 @@ def intercepted_live(browser, name):
                 return request.abort()
             data = req.post_data_json
             if (
-                set(data) != {"exercise_id", "answer_ja", "level", "catalog_version", "request_id"}
+                set(data)
+                != {
+                    "exercise_id",
+                    "answer_ja",
+                    "level",
+                    "catalog_version",
+                    "request_id",
+                }
                 or data["level"] != "N1"
             ):
                 errors.append("incorrect submission")
             attempt = actions.count("coach")
             if attempt == 1:
                 return request.fulfill(
-                    status=504, headers=headers, json={"code": "timeout", "remaining_today": 11}
+                    status=504,
+                    headers=headers,
+                    json={"code": "timeout", "remaining_today": 11},
                 )
             if attempt == 2:
                 return request.fulfill(status=200, headers=headers, body="bad JSON")
@@ -474,7 +465,11 @@ def intercepted_live(browser, name):
                 return request.fulfill(
                     status=200,
                     headers=headers,
-                    json={"request_id": "unrelated", "remaining_today": 10, "feedback": {}},
+                    json={
+                        "request_id": "unrelated",
+                        "remaining_today": 10,
+                        "feedback": {},
+                    },
                 )
             return request.fulfill(
                 headers=headers,
@@ -499,32 +494,19 @@ def intercepted_live(browser, name):
                 errors.append("credential logged") if any(x in m.text for x in [credential, token]) else None
             ),
         )
-        go(p, "play", STATIC)
-        p.locator(".playerSelect").wait_for()
         db = fixture_db()
-        p.evaluate("db=>localStorage.setItem('hiyori-v1',JSON.stringify(db))", db)
-        p.reload()
-        btn(p, "Amanda").click()
+        go(p, "play", STATIC)
+        p.locator(".memberSelect").wait_for()
+        assert not actions
+        save(p, name + "-390-live")
+        sign_in(p, "Aya", secrets.token_urlsafe(15), success=False)
+        p.locator("[name=secret]").fill(credential)
+        p.locator(".memberSubmit").click()
         p.locator("header").wait_for()
         go(p, "call/aoki", STATIC)
         listen(p)
         open_panel(p)
-        assert p.locator(".coachScenario").count() == 0
-        assert not actions
-        p.locator(".toast").wait_for(state="detached")
-        save(p, name + "-390-login")
-        p.locator(".coach textarea").fill(AOKI)
-        login_field = p.locator(".coachLogin input")
-        login_field.fill("Amanda")
-        btn(p, "学習用ログイン").click()
-        expect(p.locator(".coachWarning")).to_contain_text("学習コード")
-        assert not actions
-        login_field.fill(secrets.token_urlsafe(32))
-        btn(p, "学習用ログイン").click()
-        p.wait_for_function("!document.querySelector('.coachLogin input').disabled")
-        expect(p.locator(".coachWarning")).to_contain_text("学習コード")
-        login_field.fill(credential)
-        btn(p, "学習用ログイン").click()
+        assert p.locator(".coachScenario,.coachLogin").count() == 0
         expect(p.locator(".coachAccount")).to_contain_text("あと12回")
         assert actions == ["login", "login"]
         expect(btn(p, "AIに添削を頼む")).to_be_disabled()
@@ -544,10 +526,11 @@ def intercepted_live(browser, name):
             x in p.evaluate("JSON.stringify([localStorage,sessionStorage])")
             for x in (credential, token, AOKI)
         )
-        assert state(p) == db
-        btn(p, "ログアウト").click()
-        p.wait_for_function("!document.querySelector('.coachNotes')")
-        expect(p.locator(".coachAccount")).to_contain_text("未ログイン")
+        assert not state(p)
+        go(p, "home", STATIC)
+        with p.expect_response(lambda r: r.url.endswith("/v1/logout") and r.request.method == "POST"):
+            exit_profile(p)
+        assert not p.locator(".coachNotes,.coachAccount").count()
         assert actions == ["login", "login"] + ["coach"] * 4 + ["logout"]
         assert not errors, errors
     # A portable marker also disables the coach under an otherwise eligible HTTPS URL.
@@ -555,7 +538,10 @@ def intercepted_live(browser, name):
         calls = []
         p.add_init_script("window.HIYORI={}")
         p.route("**/*", lambda route: serve(route, LIVE))
-        p.on("request", lambda r: calls.append(1) if not r.url.startswith(STATIC) else None)
+        p.on(
+            "request",
+            lambda r: calls.append(1) if not r.url.startswith(STATIC) else None,
+        )
         go(p, "call/lin", STATIC)
         btn(p, "字幕").click()
         assert not p.locator(".coach").count() and not calls
@@ -564,7 +550,10 @@ def intercepted_live(browser, name):
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument(
-        "--browsers", choices=["chromium", "webkit"], nargs="+", default=["chromium", "webkit"]
+        "--browsers",
+        choices=["chromium", "webkit"],
+        nargs="+",
+        default=["chromium", "webkit"],
     )
     options = parser.parse_args()
     prepare()
@@ -577,6 +566,12 @@ def main():
                     for test in (anchor_tests, errors, late_and_switch, regression):
                         test(browser, name)
                         print(name, test.__name__, "OK", flush=True)
+                # A new process resets demo-only shared login budgets between the suites.
+                with mock_server(name + "-users"):
+                    mock_accounts(browser, name)
+                    print(name, "independent accounts and concurrent saves OK", flush=True)
+                device(browser, name)
+                print(name, "encrypted backups and restore OK", flush=True)
                 legacy(browser, db)
                 print(name, "existing progress and links OK", flush=True)
                 portable(browser)

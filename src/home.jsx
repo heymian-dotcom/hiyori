@@ -25,7 +25,8 @@ import { HoldingLink } from './branch'
 import { Help } from './ui'
 import { ClassroomLink } from './classroom'
 import { lessons, topics, stages, stageLabels, dayNumber } from './course'
-import { goal, claim, drills, reviewDeck, recommended, week, startRound } from './study'
+import { MyProfile, Plan, LevelSelect, SampleSpeaker, Backup } from './profiles'
+import { dailyTarget, claim, drills, reviewDeck, recommended, week, startRound } from './study'
 
 export const pages = [
   ['home', 'ホーム', House],
@@ -35,7 +36,7 @@ export const pages = [
   ['achievements', '学習記録', Trophy],
 ]
 export function Header({ page }) {
-  const { user, p, streak, go } = useStudy()
+  const { account, p, streak, go } = useStudy()
   const [show, set] = useState(false)
   return (
     <>
@@ -61,9 +62,13 @@ export function Header({ page }) {
               <Star size={25} /> {p.xp} XP
             </button>
             <i className="divider" />
-            <button className="profile" aria-label={'プロフィールと設定　' + user} onClick={() => set(true)}>
-              <Art id={user} className={'avatar ' + user} />
-              <span>{user}</span>
+            <button
+              className="profile"
+              aria-label={'プロフィールと設定　' + account.name}
+              onClick={() => set(true)}
+            >
+              <Art id={p.avatar || 'shiba'} className={'avatar ' + (p.avatar || 'shiba')} />
+              <span>{account.name}</span>
               <ChevronDown size={16} strokeWidth={2.6} />
             </button>
           </div>
@@ -74,44 +79,20 @@ export function Header({ page }) {
   )
 }
 function Profile({ close }) {
-  const { user, switchUser, p, update, notify, go } = useStudy()
+  const { p, update, notify, go } = useStudy()
   return (
     <Modal title="プロフィールと設定" close={close}>
-      <div className="profileOptions">
-        {['Amanda', 'Iris'].map((who) => (
-          <button
-            key={who}
-            className={who === user ? 'chosen' : ''}
-            onClick={() => {
-              if (who !== user) switchUser(who)
-              close()
-            }}
-          >
-            <Art id={who} className={'avatar ' + who} />
-            {who}
-            {who === user && <Check size={18} />}
-          </button>
-        ))}
-      </div>
+      <MyProfile close={close} />
       <h3>
-        <Settings2 size={20} /> {user} さんのレベル
+        <Settings2 size={20} /> 学習レベル
       </h3>
-      <div className="levels levelSelector" role="group" aria-label="学習レベル">
-        {stages.map((n, i) => (
-          <button
-            key={n}
-            className={p.level === n ? 'chosen' : ''}
-            aria-pressed={p.level === n}
-            onClick={() => {
-              update({ ...p, level: n })
-              notify('おすすめを' + n + 'から表示します')
-            }}
-          >
-            {n}
-            <small>{stageLabels[i]}</small>
-          </button>
-        ))}
-      </div>
+      <LevelSelect
+        p={p}
+        update={(profile) => {
+          update(profile)
+          notify('おすすめを' + profile.level + 'から表示します')
+        }}
+      />
       {p.level === 'N1' ? (
         <>
           <p>会議の含み、文書読解、役員への提案を練習する上級編です。</p>
@@ -128,6 +109,7 @@ function Profile({ close }) {
       ) : (
         <p>今のレベルを終えると自動で次へ。「レッスン」から自由に選ぶこともできます。</p>
       )}
+      <Plan p={p} update={update} />
       <h3>音声の速さ</h3>
       <div className="levels">
         {[0.9, 1, 1.15].map((speed) => (
@@ -141,9 +123,9 @@ function Profile({ close }) {
           </button>
         ))}
       </div>
-      <p className="muted">
-        学習記録はこのブラウザに一人ずつ保存されます。録音はその場で聞くだけで、送信も保存もされません。
-      </p>
+      <SampleSpeaker />
+      <p className="muted">録音はその場で聞くだけで、送信も保存もされません。</p>
+      <Backup />
       <ShareLink />
     </Modal>
   )
@@ -205,6 +187,7 @@ export function LearningCard() {
   const { p, update, today, streak } = useStudy()
   const [open, set] = useState(false)
   const xp = p.days[today] || 0
+  const goal = dailyTarget(p)
   const eligible = xp >= goal
   const received = p.rewards.includes(today)
   return (

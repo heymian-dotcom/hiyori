@@ -1,6 +1,7 @@
 """All network tests stay in-process or on a deliberately named local emulator."""
 
 import os
+import re
 import secrets
 import socket
 from datetime import UTC, datetime
@@ -116,7 +117,7 @@ def build(provider=None, store=None, limits=None, clock=None, config=None):
     code = new_secret()
     ledger.register(code)
     provider = provider or Counter()
-    app = create_app(config, ledger=ledger, provider=provider)
+    app = create_app(config, ledger=ledger, provider=provider, legacy_codes=True)
     return SimpleNamespace(
         config=config, store=store, app=app, ledger=ledger, code=code, provider=provider, clock=clock
     )
@@ -125,3 +126,33 @@ def build(provider=None, store=None, limits=None, clock=None, config=None):
 @pytest.fixture
 def service():
     return build()
+
+
+EMULATOR = os.getenv("HIYORI_TEST_EMULATOR")
+
+
+@pytest.fixture(params=["memory", "firestore"] if EMULATOR else ["memory"])
+def stores(request, monkeypatch):
+    if request.param == "memory":
+        shared = MemoryStore()
+        yield shared, shared
+        return
+
+    if not re.fullmatch(r"127\.0\.0\.1:[0-9]{1,5}", EMULATOR):
+        pytest.fail("Only a loopback Firestore emulator is allowed")
+    monkeypatch.setenv("FIRESTORE_EMULATOR_HOST", EMULATOR)
+    from google.auth.credentials import AnonymousCredentials
+    from google.cloud import firestore
+
+    from coach.firestore import Firestore
+
+    name = "hiyori-coach-" + uuid4().hex[:12]
+    clients = [
+        firestore.Client(project="demo-hiyori", credentials=AnonymousCredentials(), database=name)
+        for _ in range(2)
+    ]
+    stores = tuple(Firestore(client) for client in clients)
+    stores[0].run(lambda tx: tx.set("config/coach", {"enabled": True}))
+    yield stores
+    for client in clients:
+        client.close()

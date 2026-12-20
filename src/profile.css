@@ -1,0 +1,556 @@
+/* Private account entry and study settings */
+.accountWelcome {
+  width: min(520px, calc(100% - 32px));
+  margin-top: clamp(16px, 5vh, 48px);
+}
+.accountWelcome .startScreen {
+  box-shadow:
+    0 5px #7054290a,
+    0 16px 42px #8853110a;
+}
+.gateBody {
+  padding: 23px 34px 28px;
+  text-align: center;
+}
+.gateMeta,
+.gateTop,
+.gateTop span,
+.gatePrivacy,
+.invitation,
+.gateTransfer,
+.memberSubmit,
+.tryGuest,
+.memberId,
+.memberId small,
+.memberId button,
+.planOptions button,
+.syncNotice,
+.planOptions h3,
+.backupBox small {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+}
+.gateMeta {
+  color: #236b72;
+  font-size: 14px;
+  font-weight: 750;
+  letter-spacing: 0.02em;
+  gap: 12px;
+}
+.gateMeta i {
+  width: 4px;
+  height: 4px;
+  border-radius: 50%;
+  background: #97b3ac;
+}
+.gateMeta b {
+  background: #fff2d4;
+  color: #915822;
+  border-radius: 12px;
+  padding: 2px 9px;
+  font-size: 12px;
+}
+.accountWelcome h1 {
+  font-size: clamp(18px, 5.2vw, 25px);
+  margin: 10px 0 20px;
+  line-height: 1.45;
+}
+.gateBody .memberSelect {
+  display: grid;
+  grid-template-columns: 1fr;
+  gap: 13px;
+}
+.gateBody .memberSelect button,
+.memberSubmit {
+  min-height: 54px;
+  padding: 10px 18px;
+  gap: 12px;
+  border-radius: 16px;
+  font-size: 17px;
+  font-weight: 750;
+  letter-spacing: 0.03em;
+}
+.gateBody .memberSelect button {
+  flex-direction: row;
+}
+.gateBody .memberSelect button span {
+  flex: 1;
+  text-align: left;
+}
+.gateBody .memberSelect button > svg {
+  margin: 0;
+  display: block;
+}
+.gateBody .memberSelect .loginChoice,
+.memberSubmit {
+  width: 100%;
+  background: #19765f;
+  color: white;
+  box-shadow: 0 4px #105743;
+  border: 1px solid #19765f;
+}
+.gateBody .memberSelect .loginChoice:hover,
+.memberSubmit:hover:not(:disabled) {
+  background: #146a55;
+}
+.gateBody .memberSelect .newChoice {
+  background: #f4fbf8;
+  color: #14644f;
+  border: 1px solid #acd7c8;
+  box-shadow: 0 3px #d5eee5;
+}
+.gateBody .memberSelect .newChoice:hover {
+  background: #e6f7ef;
+}
+.gatePrivacy {
+  margin: 21px auto 0;
+  align-items: flex-start;
+  gap: 9px;
+  text-align: left;
+  color: #477c70;
+}
+.gatePrivacy svg {
+  margin-top: 2px;
+}
+.gatePrivacy p,
+.gateBody > small,
+.gateNote,
+.myPlan > small,
+.speakerSettings > small,
+.modal .myHint,
+.backupBox p {
+  font-size: 13px;
+  line-height: 1.6;
+  color: #75685d;
+  font-weight: 500;
+}
+.gateBody > small,
+.myPlan > small,
+.speakerSettings > small {
+  display: block;
+  margin-top: 9px;
+}
+.gateBody .help,
+.backupBox .help {
+  margin: 6px 0 0;
+}
+.gateBody .help > div,
+.backupBox .help > div {
+  text-align: left;
+}
+.gateTransfer,
+.tryGuest {
+  margin: 14px auto 0;
+  min-height: 42px;
+  font-size: 14px;
+  color: #216c5a;
+  font-weight: 750;
+}
+.gateTransfer:hover,
+.tryGuest:hover {
+  text-decoration: underline;
+}
+.tryGuest {
+  margin-top: 14px;
+  width: 100%;
+  padding-top: 16px;
+  border-top: 1px dashed #e6d8cb;
+  color: #776152;
+}
+.gateTop {
+  justify-content: space-between;
+  margin-bottom: 15px;
+}
+.gateTop > button,
+.gateTop > img {
+  height: 42px;
+  width: 42px;
+}
+.gateTop > button {
+  border-radius: 50%;
+  background: #fbf6ed;
+  display: grid;
+  place-items: center;
+}
+.gateTop > span {
+  font-size: 14px;
+  font-weight: 750;
+  color: #236b60;
+}
+.gateTop > img {
+  object-fit: contain;
+}
+.gateForm h1:focus {
+  outline: none;
+}
+.gateForm h1 {
+  margin-bottom: 6px;
+}
+.gateForm > p {
+  font-size: 14px;
+}
+.gateForm form,
+.backupBox form {
+  text-align: left;
+}
+.gateForm fieldset {
+  padding: 0;
+  margin: 0;
+  border: none;
+  min-width: 0;
+}
+.gateForm label,
+.backupBox label,
+.gateForm h3,
+.myPlan h3,
+.speakerSettings h3 {
+  display: block;
+  font-size: 15px;
+  font-weight: 750;
+  margin: 19px 0 0;
+}
+.gateForm input:not([type='checkbox']),
+.gateForm select,
+.backupBox input {
+  display: block;
+  width: 100%;
+  margin-top: 7px;
+  font-size: 16px;
+  font-weight: 500;
+  border: 1px solid #d8ccba;
+  background: #fffdf9;
+  border-radius: 13px;
+  color: var(--ink);
+  padding: 11px 13px;
+  min-height: 48px;
+  line-height: 1.6;
+}
+.gateForm input::placeholder,
+.backupBox input::placeholder {
+  color: #988b7e;
+  font-size: 14px;
+}
+.gateForm input[type='file']::file-selector-button {
+  border: none;
+  border-radius: 8px;
+  background: #dff2ee;
+  color: #175d4d;
+  font: inherit;
+  font-size: 13px;
+  padding: 6px 9px;
+}
+.gateForm .invitation {
+  position: relative;
+  margin-top: 7px;
+}
+.gateForm .invitation svg {
+  position: absolute;
+  left: 14px;
+  color: #7d693c;
+}
+.gateForm .invitation input:not([type='checkbox']) {
+  padding-left: 40px;
+  margin: 0;
+  background: #fffcf0;
+}
+.gateForm .demoIssue {
+  margin: 8px 0 0;
+  font-size: 14px;
+}
+.gateForm .gateConsent {
+  display: flex;
+  gap: 9px;
+  font-size: 14px;
+  line-height: 1.6;
+  align-items: flex-start;
+}
+.gateConsent input {
+  width: 20px;
+  height: 20px;
+  margin: 2px 0 0;
+  flex-shrink: 0;
+  accent-color: var(--teal);
+}
+.gateForm h3,
+.myPlan h3,
+.speakerSettings h3 {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  margin: 23px 0 10px;
+}
+.gateForm .levelSelector {
+  margin-top: 10px;
+}
+.gateForm .levelSelector .chosen {
+  color: #b24825;
+  background: #fff1e7;
+  border-color: #ff9872;
+  box-shadow: 0 3px #ffbca0;
+}
+.gateNote {
+  margin-top: 20px;
+  background: #faf6ee;
+  border-radius: 14px;
+  padding: 12px 15px;
+}
+.formProblem,
+.modal .formProblem {
+  color: #952d20;
+  background: #fff0e9;
+  border-radius: 11px;
+  padding: 12px 14px;
+  font-size: 14px;
+  text-align: left;
+  margin: 15px 0;
+}
+.memberSubmit {
+  margin-top: 20px;
+}
+.memberSubmit:disabled {
+  opacity: 0.7;
+}
+.memberSubmit .lucide-loader-circle {
+  animation: accountSpin 1.5s linear infinite;
+}
+@keyframes accountSpin {
+  to {
+    transform: rotate(1turn);
+  }
+}
+.profile span,
+.summaryTop h2 {
+  display: block;
+  max-width: 110px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.summaryTop > div {
+  min-width: 0;
+}
+.summaryTop h2 {
+  max-width: 100%;
+}
+.headerInner .profile .avatar,
+.memberId .avatar,
+.userSummary .avatar {
+  aspect-ratio: 1;
+  object-fit: contain;
+}
+.memberId {
+  justify-content: flex-start;
+  margin: 18px 0 15px;
+  gap: 12px;
+}
+.memberId .avatar {
+  width: 48px;
+  flex-shrink: 0;
+}
+.memberId > div {
+  min-width: 0;
+}
+.memberId b {
+  display: block;
+  font-size: 17px;
+  overflow-wrap: anywhere;
+}
+.memberId small {
+  font-size: 12px;
+  color: #536f64;
+  gap: 4px;
+  flex-wrap: wrap;
+  justify-content: flex-start;
+  margin-top: 4px;
+}
+.memberId button {
+  margin-left: auto;
+  padding: 10px 12px;
+  background: #f8f2e9;
+  border-radius: 13px;
+  font-size: 13px;
+  font-weight: 700;
+  flex-shrink: 0;
+}
+.portraitList {
+  display: grid;
+  grid-template-columns: repeat(7, minmax(0, 1fr));
+  gap: 7px;
+}
+.portraitList button {
+  border: 2px solid transparent;
+  background: #fff7eb;
+  border-radius: 50%;
+  aspect-ratio: 1;
+  overflow: hidden;
+  display: grid;
+  place-items: center;
+  min-width: 0;
+}
+.portraitList img {
+  width: 100%;
+  aspect-ratio: 1;
+}
+.portraitList [aria-pressed='true'] {
+  border-color: var(--teal);
+  background: #d8f6ed;
+  box-shadow: 0 0 0 2px #c2e4d5;
+}
+.planOptions {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 9px;
+}
+.planOptions.targets {
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+}
+.planOptions button {
+  min-height: 45px;
+  font-size: 14px;
+  padding: 6px 2px;
+  border-radius: 13px;
+  border: 1px solid #e9dfd2;
+  font-weight: 700;
+  gap: 6px;
+}
+.planOptions button[aria-pressed='true'] {
+  background: #e9faf3;
+  color: #176454;
+  border-color: #73b9a6;
+  box-shadow: 0 2px #afdccc;
+}
+.planOptions img {
+  max-width: 30px;
+  border-radius: 50%;
+}
+.backupBox {
+  margin-top: 17px;
+}
+.backupBox > .link {
+  margin: auto;
+  font-size: 14px;
+}
+.backupBox form {
+  padding: 2px 15px 15px;
+  background: #fcf7ee;
+  border-radius: 14px;
+  margin-top: 9px;
+}
+.backupBox .secondary,
+.retrySave {
+  margin: 15px auto 0;
+  font-size: 14px;
+  min-height: 45px;
+  width: 100%;
+}
+.backupBox small {
+  margin-top: 11px;
+  color: #216c5a;
+}
+.syncNotice {
+  position: fixed;
+  z-index: 20;
+  top: calc(9px + env(safe-area-inset-top));
+  left: 50%;
+  transform: translateX(-50%);
+  padding: 11px 12px;
+  font-size: 14px;
+  border-radius: 14px;
+  background: #fff2db;
+  color: #803611;
+  width: min(96%, 490px);
+  box-shadow: 0 3px 20px #4930172e;
+  border: 1px solid #f3c584;
+}
+.syncNotice button {
+  padding: 9px 12px;
+  white-space: nowrap;
+  border-radius: 10px;
+  background: #904524;
+  color: white;
+  font-weight: 750;
+}
+@media (max-width: 1100px) {
+  .rightNav .profile span {
+    max-width: 78px;
+  }
+}
+@media (max-width: 760px) {
+  .rightNav .profile span {
+    display: none;
+  }
+}
+@media (max-width: 520px) {
+  .accountWelcome {
+    width: calc(100% - 24px);
+    margin: 12px auto 18px;
+  }
+  .gateBody {
+    padding: 18px 20px 20px;
+  }
+  .gatePrivacy {
+    margin-top: 19px;
+  }
+  .gateMeta {
+    font-size: 13px;
+    gap: 10px;
+  }
+  .gateBody .memberSelect button,
+  .memberSubmit {
+    font-size: 16px;
+    min-height: 52px;
+    padding: 8px 15px;
+  }
+  .gateBody .memberSelect button > svg {
+    width: 20px;
+    height: 20px;
+  }
+  .gateForm .levelSelector,
+  .modal .levelSelector {
+    gap: 8px;
+  }
+  .gateForm .levelSelector button,
+  .modal .levelSelector button {
+    min-height: 58px;
+    height: auto;
+    padding: 8px 0;
+  }
+  .memberId {
+    gap: 8px;
+  }
+  .memberId .avatar {
+    width: 39px;
+  }
+  .memberId button {
+    font-size: 12px;
+    padding: 11px 9px;
+    gap: 5px;
+  }
+  .portraitList {
+    gap: 5px;
+  }
+}
+@media (max-width: 365px) {
+  .gateBody {
+    padding-inline: 14px;
+  }
+  .gateMeta {
+    gap: 7px;
+  }
+  .memberId .avatar {
+    display: none;
+  }
+  .planOptions button {
+    font-size: 13px;
+  }
+  .portraitList {
+    gap: 4px;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .memberSubmit .lucide-loader-circle {
+    animation: none;
+  }
+}

@@ -1,7 +1,7 @@
 import React, { useState, useRef, useEffect } from 'react'
 import { createRoot } from 'react-dom/client'
 import { Context, Modal, stopSound } from './ui'
-import { dayKey, emptyProfile, streak } from './study'
+import { dayKey, streak } from './study'
 import Home, { Header, pages } from './home'
 import { Courses, Library, Achievements } from './pages'
 import { Practice, Results } from './practice'
@@ -10,7 +10,8 @@ import './classroom.css'
 import './branch.css'
 import './cases.css'
 import './advanced.css'
-import { Welcome } from './welcome'
+import './profile.css'
+import { Entrance, useLearner, SyncAlert, route } from './session'
 import { PhoneSession } from './phone'
 import { calls } from './calls'
 import { World } from './world'
@@ -18,30 +19,17 @@ import { lessons } from './course'
 import { written } from './field'
 import { CoachSession } from 'virtual:hiyori-coach'
 
-const key = 'hiyori-v1'
-const initial = { user: 'Amanda', Amanda: emptyProfile(), Iris: emptyProfile() }
-function load() {
-  try {
-    return JSON.parse(localStorage.getItem(key)) || initial
-  } catch {
-    return initial
-  }
-}
-function route() {
-  return location.hash.slice(1) || 'home'
-}
-function App() {
-  const [db, setDB] = useState(load)
+function Game({ account, leave, welcome }) {
+  const learner = useLearner(account, leave)
+  const { p, update, lock } = learner
+  const user = p.speaker || 'Amanda'
   const [path, setPath] = useState(route)
   const [today, setToday] = useState(dayKey)
   const [message, setMessage] = useState('')
   const [pending, ask] = useState(null)
   const [result, setResult] = useState(null)
   const timer = useRef()
-  const user = db.user,
-    p = db[user]
   const [page, category, number] = path.split('/')
-  const shareN1 = [category, number].some((s) => s?.toLowerCase() === 'n1')
   const inPractice = page === 'practice' && p.record
   const viewingResult = page === 'result' && result
   const notify = (msg) => {
@@ -59,9 +47,14 @@ function App() {
     function hash() {
       stopSound()
       ask(null)
+      if (route().split('/')[0] === 'play') {
+        lock()
+        return
+      }
       setPath(route())
       window.scrollTo(0, 0)
     }
+    if (welcome) notify(welcome)
     const check = () => setToday(dayKey())
     window.addEventListener('hashchange', hash)
     // Handle a shared fragment applied while the first frame was rendering.
@@ -70,41 +63,11 @@ function App() {
     const t = setInterval(check, 20000)
     return () => {
       clearInterval(t)
+      clearTimeout(timer.current)
       window.removeEventListener('hashchange', hash)
       window.removeEventListener('focus', check)
     }
   }, [])
-  useEffect(() => {
-    try {
-      localStorage.setItem(key, JSON.stringify(db))
-    } catch {
-      notify('保存できません。ブラウザの保存設定を確認してください。')
-    }
-  }, [db])
-  function update(profile) {
-    setDB((current) => ({ ...current, [user]: profile }))
-  }
-  function join(who) {
-    stopSound()
-    const destination = shareN1 ? 'cases/n1' : 'cases'
-    setDB((current) => ({ ...current, user: who }))
-    setResult(null)
-    ask(null)
-    try {
-      history.replaceState(null, '', '#' + destination)
-    } catch {
-      location.hash = destination
-    }
-    setPath(destination)
-    window.scrollTo(0, 0)
-    notify('こんにちは、' + who + '！')
-  }
-  function switchUser(who) {
-    setDB((current) => ({ ...current, user: who }))
-    setResult(null)
-    if (page !== 'courses' && page !== 'cases') go('home')
-    notify('こんにちは、' + who + '！')
-  }
   function enter(record) {
     setResult(null)
     setMessage('')
@@ -127,13 +90,11 @@ function App() {
       else ask(round)
     } else enter(round)
   }
-  const value = { user, p, today, streak: streak(p.days, today), switchUser, update, start, notify, go }
+  const value = { ...learner, user, today, streak: streak(p.days, today), start, notify, go }
   const regular = pages.some(([id]) => id === page) ? page : 'home'
   const screen = (
     <>
-      {page === 'play' ? (
-        <Welcome profile={category} onPick={join} advanced={shareN1} />
-      ) : page === 'call' && Object.hasOwn(calls, category) ? (
+      {page === 'call' && Object.hasOwn(calls, category) ? (
         <PhoneSession key={user + category} who={category} />
       ) : inPractice ? (
         <Practice
@@ -208,8 +169,9 @@ function App() {
   )
   return (
     <Context.Provider value={value}>
-      <CoachSession key={user + (page === 'play' ? '-welcome' : '')}>{screen}</CoachSession>
+      <CoachSession>{screen}</CoachSession>
+      <SyncAlert />
     </Context.Provider>
   )
 }
-createRoot(document.getElementById('root')).render(<App />)
+createRoot(document.getElementById('root')).render(<Entrance Game={Game} />)

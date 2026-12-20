@@ -1,0 +1,636 @@
+#!/usr/bin/env python3
+"""Interactive, single-project installer and operator menu for Google Cloud Shell.
+
+This file runs only on the owner's machine or Cloud Shell. No OpenAI credential,
+Google token or learner password is accepted as input or printed by the installer.
+"""
+
+import argparse
+import hashlib
+import json
+import os
+import re
+import secrets
+import shutil
+import subprocess
+import sys
+import tempfile
+import time
+from datetime import datetime, timezone
+from pathlib import Path
+from urllib.error import HTTPError, URLError
+from urllib.request import HTTPRedirectHandler, Request, build_opener
+
+ROOT = Path(__file__).resolve().parents[1]
+SERVER = ROOT / "server"
+NAME = "hiyori-coach"
+ACTOR = "hiyori-coach-run"
+SERVICE_TITLE = "Hiyori private learning runtime"
+ROLE = "hiyoriCoachRuntime"
+REPO = "hiyori-learning"
+SECRET = "hiyori-coach-openai"
+UI = "https://heymian-dotcom.github.io"
+LABEL = "hiyori=learning"
+REGION = "asia-east2"
+MODEL = "gpt-5.4-mini-2026-03-17"
+API = ("iam", "cloudresourcemanager", "run", "artifactregistry", "firestore", "secretmanager")
+PERMISSIONS = {
+    "datastore.databases.get",
+    "datastore.entities.get",
+    "datastore.entities.create",
+    "datastore.entities.update",
+    "datastore.entities.delete",
+}
+
+
+class Stop(Exception):
+    """A safe, operator-readable diagnostic. Do not dump CLI output or request bodies."""
+
+
+def check(test, message):
+    if not test:
+        raise Stop(message)
+
+
+def confirm(what):
+    check(input(what + "  輸入 y 確認，其他鍵退出 > ").strip().lower() == "y", "已停止，冇繼續執行。")
+
+
+def private_directory(path):
+    path.mkdir(parents=True, exist_ok=True, mode=0o700)
+    check(
+        not path.is_symlink() and path.stat().st_uid == os.getuid() and not (path.stat().st_mode & 0o077),
+        "管理員目錄需要只限你本人讀寫。",
+    )
+    return path.resolve()
+
+
+class NoRedirect(HTTPRedirectHandler):
+    def redirect_request(self, *args):
+        return None
+
+
+def health(url, mode, attempts=12):
+    """Unauthenticated, synthetic checks. No model, learner account or paid reservation."""
+    check(
+        re.fullmatch(r"https://hiyori-coach-[a-z0-9.-]+\.run\.app", url),
+        "Google 未回傳預期嘅 Cloud Run 網址，請核對服務。",
+    )
+    opener = build_opener(NoRedirect())
+
+    def request(path, method="GET", **headers):
+        req = Request(url + path, method=method, headers=headers)
+        try:
+            result = opener.open(req, timeout=15)
+        except HTTPError as err:
+            result = err
+        with result:
+            return result.status, result.headers, result.read(1024)
+
+    stage = "Cloud Run"
+    for iteration in range(attempts):
+        try:
+            stage = "Cloud Run"
+            code, _, body = request("/healthz")
+            if code != 200 or json.loads(body) != {"status": "ok", "mode": mode}:
+                raise ValueError
+            stage = "GitHub Pages 來源驗證"
+            code, headers, _ = request(
+                "/v1/progress",
+                "OPTIONS",
+                Origin=UI,
+                **{
+                    "Access-Control-Request-Method": "PUT",
+                    "Access-Control-Request-Headers": "authorization,content-type",
+                },
+            )
+            if (
+                code != 200
+                or headers.get("Access-Control-Allow-Origin") != UI
+                or "PUT" not in headers.get("Access-Control-Allow-Methods", "")
+            ):
+                raise ValueError
+            code, _, _ = request("/v1/progress", Origin="https://untrusted.invalid")
+            if code != 403:
+                raise ValueError
+            stage = "Firestore 存取權限"
+            # A random synthetic session must be looked up, then rejected by the application.
+            code, _, body = request(
+                "/v1/progress", Origin=UI, Authorization="Bearer " + secrets.token_urlsafe(32)
+            )
+            if code != 401 or json.loads(body).get("code") != "session_expired":
+                raise ValueError
+            return
+        except (URLError, TimeoutError, OSError, ValueError, AttributeError):
+            if iteration + 1 < attempts:
+                time.sleep(min(15, 2**iteration))
+    raise Stop(stage + " 檢查未通過。IAM 授權可能仲生效緊，稍後用 status 再查。")
+
+
+class Cloud:
+    def __init__(self, project, region=REGION):
+        check(
+            re.fullmatch(r"[a-z][a-z0-9-]{4,28}[a-z0-9]", project), "請用 Project ID，唔好用數字編號或網址。"
+        )
+        check(re.fullmatch(r"[a-z]+-[a-z]+[0-9]", region), "請核對地區代號。")
+        self.project = project
+        self.region = region
+        self.actor = f"{ACTOR}@{project}.iam.gserviceaccount.com"
+        self.principal = "--member=serviceAccount:" + self.actor
+        self.location = "--region=" + region
+        self.repo = region + "-docker.pkg.dev"
+        self.repository = f"{self.repo}/{project}/{REPO}/coach"
+        self.role = f"projects/{project}/roles/{ROLE}"
+        self.condition = (
+            f"expression=resource.name=='projects/{project}/databases/{NAME}',title=HiyoriLearningOnly"
+        )
+        self.home = Path.home() / ".hiyori" / project
+        self.billing_url = "https://console.cloud.google.com/billing/linkedaccount?project=" + project
+        self.secret_url = f"https://console.cloud.google.com/security/secret-manager/secret/{SECRET}/versions?project={project}"
+
+    def g(self, *args, optional=False):
+        # Bind every invocation, including Artifact Registry and IAM, to a single project.
+        command = [
+            "gcloud",
+            *args,
+            "--project=" + self.project,
+            "--quiet",
+            "--format=json",
+            "--verbosity=error",
+        ]
+        result = subprocess.run(command, capture_output=True, text=True)
+        if result.returncode:
+            err = result.stderr
+            if optional and re.search(
+                r"NOT_FOUND|not found|does not exist|Cannot find service|could not be found", err, re.I
+            ):
+                return None
+            job = " ".join(args[:2])
+            if "billing" in args[:2] or "BILLING" in err:
+                raise Stop("請檢查項目嘅帳單連結，完成後再試。\n" + self.billing_url)
+            if "active account" in err or "reauthenticat" in err.lower():
+                raise Stop("請喺 Google Cloud Shell 登入同授權 gcloud，然後再試。")
+            if "PERMISSION_DENIED" in err or "permission" in err.lower():
+                raise Stop(f"Google 拒絕 {job}。請核對專案同登入身份，或搵項目管理員協助。")
+            if "already exists" in err.lower() or "ALREADY_EXISTS" in err:
+                raise Stop(f"{job} 遇到同名資源，請用 status 核對再試。")
+            hint = next(
+                (
+                    term
+                    for term in (
+                        "NOT_FOUND",
+                        "INVALID_ARGUMENT",
+                        "FAILED_PRECONDITION",
+                        "RESOURCE_EXHAUSTED",
+                        "UNAVAILABLE",
+                        "UNAUTHENTICATED",
+                    )
+                    if term in err
+                ),
+                "",
+            )
+            raise Stop(f"{job} 未完成 {hint}。請核對項目 ID、地區、服務配額同權限。")
+        return json.loads(result.stdout) if result.stdout.strip() else {}
+
+    def verify(self, billing=False):
+        check(shutil.which("gcloud"), "請喺已登入嘅 Google Cloud Shell 執行。")
+        data = self.g("projects", "describe", self.project)
+        check(
+            data.get("projectId") == self.project and data.get("lifecycleState") == "ACTIVE",
+            "項目 ID 或狀態唔符合，未建立資源。",
+        )
+        print("已核對項目", self.project, "  地區", self.region)
+        if billing:
+            check(
+                self.g("billing", "projects", "describe", self.project).get("billingEnabled") is True,
+                "請先喺 Google Cloud 連結帳單帳戶。\n" + self.billing_url,
+            )
+            print("帳單已連結。")
+
+    def service(self):
+        row = self.g("run", "services", "describe", NAME, self.location, optional=True)
+        if row is None:
+            return None
+        spec = row.get("spec", {}).get("template", {}).get("spec", {})
+        containers = spec.get("containers", [])
+        check(
+            row.get("metadata", {}).get("labels", {}).get("hiyori") == "learning"
+            and spec.get("serviceAccountName") == self.actor
+            and len(containers) == 1
+            and re.fullmatch(
+                re.escape(self.repository) + r"(?::[a-zA-Z0-9._-]+|@sha256:[0-9a-f]{64})",
+                containers[0].get("image", ""),
+            ),
+            "同名服務嘅標籤、容器或身份唔符合。為免改到其他服務，已停止。",
+        )
+        env = {item["name"]: item.get("value") for item in containers[0].get("env", [])}
+        check(
+            env.get("COACH_PROJECT") == self.project
+            and env.get("COACH_DATABASE") == NAME
+            and env.get("COACH_ORIGIN") == UI
+            and env.get("COACH_MODE") in ("live", "members"),
+            "現有服務嘅資料庫或來源唔符合，已停止。",
+        )
+        return {
+            "mode": env["COACH_MODE"],
+            "url": row.get("status", {}).get("url", ""),
+            "image": containers[0]["image"],
+            "model": env.get("OPENAI_MODEL"),
+        }
+
+    def status(self):
+        state = self.service()
+        check(state, "未搵到已安裝嘅日語服務。請執行 setup。")
+        health(state["url"], state["mode"])
+        print("已通過 Cloud Run、網頁來源同 Firestore 認證檢查。")
+        print("部署模式", state["mode"], "  未執行任何付費模型測試。")
+        print("請只將下一行公開服務網址交畀協助接駁 GitHub Pages 嘅人。")
+        print(state["url"])
+        return state
+
+    def provision(self):
+        print("1 / 4　啟用需要嘅 Google Cloud 服務。")
+        self.g("services", "enable", *(name + ".googleapis.com" for name in API))
+        current = self.service()
+        if current:
+            print("已經裝好服務，保留而家嘅設定同所有進度。")
+            self.status()
+            return False
+
+        repo = self.g(
+            "artifacts", "repositories", "describe", REPO, "--location=" + self.region, optional=True
+        )
+        svc = self.g("iam", "service-accounts", "describe", self.actor, optional=True)
+        db = next(
+            (x for x in self.g("firestore", "databases", "list") if x["name"].endswith("/databases/" + NAME)),
+            None,
+        )
+        secret = self.g("secrets", "describe", SECRET, optional=True)
+        role = self.g("iam", "roles", "describe", ROLE, optional=True)
+        if repo:
+            check(
+                repo.get("format") == "DOCKER" and repo.get("labels", {}).get("hiyori") == "learning",
+                "發現同名容器倉庫，未改動。",
+            )
+        if svc:
+            check(
+                svc.get("email") == self.actor
+                and svc.get("displayName") == SERVICE_TITLE
+                and not svc.get("disabled"),
+                "同名服務帳戶未能確認或已停用，未改動。",
+            )
+        if db:
+            check(
+                repo and svc and db.get("type") == "FIRESTORE_NATIVE" and db.get("locationId") == self.region,
+                "發現未能核實嘅同名資料庫。請核對地區或使用新項目。",
+            )
+        if secret:
+            check(secret.get("labels", {}).get("hiyori") == "learning", "同名密鑰未能確認，未改動。")
+        if role:
+            check(
+                not role.get("deleted") and set(role.get("includedPermissions", [])) == PERMISSIONS,
+                "同名 IAM 角色嘅權限唔符合，未改動。",
+            )
+
+        print("2 / 4　建立獨立資料庫同服務身份，限制可存取範圍。")
+        if not repo:
+            self.g(
+                "artifacts",
+                "repositories",
+                "create",
+                REPO,
+                "--location=" + self.region,
+                "--repository-format=docker",
+                "--labels=" + LABEL,
+            )
+        if not svc:
+            self.g("iam", "service-accounts", "create", ACTOR, "--display-name=" + SERVICE_TITLE)
+        if not db:
+            self.g(
+                "firestore",
+                "databases",
+                "create",
+                "--database=" + NAME,
+                "--location=" + self.region,
+                "--type=firestore-native",
+                "--delete-protection",
+            )
+        if not role:
+            self.g(
+                "iam",
+                "roles",
+                "create",
+                ROLE,
+                "--title=" + SERVICE_TITLE,
+                "--permissions=" + ",".join(sorted(PERMISSIONS)),
+                "--stage=GA",
+            )
+        self.g(
+            "projects",
+            "add-iam-policy-binding",
+            self.project,
+            self.principal,
+            "--role=" + self.role,
+            "--condition=" + self.condition,
+        )
+        rules = self.g("firestore", "fields", "ttls", "list", "--database=" + NAME)
+        for group in ("invitations", "sessions", "limits", "requests"):
+            match = "/collectionGroups/" + group + "/fields/"
+            existing = next((r for r in rules if match in r.get("name", "")), None)
+            if (
+                existing
+                and existing["name"].endswith("/expires_at")
+                and existing.get("ttlConfig", {}).get("state") in {"ACTIVE", "CREATING"}
+            ):
+                continue
+            check(not existing or existing["name"].endswith("/expires_at"), "已有另一個清理欄位，未改動。")
+            self.g(
+                "firestore",
+                "fields",
+                "ttls",
+                "update",
+                "expires_at",
+                "--database=" + NAME,
+                "--collection-group=" + group,
+                "--enable-ttl",
+                "--async",
+            )
+        if not secret:
+            self.g(
+                "secrets",
+                "create",
+                SECRET,
+                "--replication-policy=user-managed",
+                "--locations=" + self.region,
+                "--labels=" + LABEL,
+            )
+        return True
+
+    def build(self):
+        print("3 / 4　只上傳學習服務嘅容器。準備過程可能需要幾分鐘。")
+        tag = secrets.token_hex(8)
+        image = self.repository + ":" + tag
+        subprocess.run(["docker", "build", "--platform=linux/amd64", "--tag", image, str(SERVER)], check=True)
+        with tempfile.TemporaryDirectory() as config:
+            # Credential helper only. No login file or OAuth token in Git or the Docker context.
+            check(
+                shutil.which("docker-credential-gcloud"), "Google Docker 登入工具未就緒，請改用 Cloud Shell。"
+            )
+            Path(config, "config.json").write_text(json.dumps({"credHelpers": {self.repo: "gcloud"}}))
+            subprocess.run(["docker", "--config", config, "push", image], check=True)
+        return image
+
+    def deploy(self, image, version=None, model=MODEL):
+        values = {
+            "COACH_MODE": "live" if version else "members",
+            "COACH_PROJECT": self.project,
+            "COACH_DATABASE": NAME,
+            "COACH_ORIGIN": UI,
+        }
+        secret = "--clear-secrets"
+        if version:
+            check(
+                re.fullmatch(r"[1-9][0-9]*", str(version)) and re.fullmatch(r"[a-zA-Z0-9._:-]{1,128}", model),
+                "請核對 Secret 版本號同模型名稱。",
+            )
+            values.update(
+                COACH_ENABLE_LIVE="yes",
+                OPENAI_MODEL=model,
+                COACH_DAILY="20",
+                COACH_TOTAL_DAILY="40",
+                COACH_PER_MINUTE="4",
+                COACH_TOTAL_PER_MINUTE="10",
+                COACH_LOGINS_PER_MINUTE="12",
+                COACH_SESSION_SECONDS="1800",
+            )
+            secret = "--set-secrets=OPENAI_API_KEY=" + SECRET + ":" + str(version)
+        self.g(
+            "run",
+            "deploy",
+            NAME,
+            self.location,
+            "--image=" + image,
+            "--service-account=" + self.actor,
+            "--allow-unauthenticated",
+            "--min=0",
+            "--max=2",
+            "--cpu=1",
+            "--memory=512Mi",
+            "--concurrency=8",
+            "--timeout=45s",
+            "--port=8080",
+            "--labels=" + LABEL,
+            "--set-env-vars=" + ",".join(k + "=" + v for k, v in values.items()),
+            secret,
+        )
+        return self.status()
+
+    def setup(self):
+        self.verify(billing=True)
+        check(shutil.which("docker"), "請用有 Docker 嘅 Google Cloud Shell。")
+        subprocess.run(
+            ["docker", "info", "--format", "{{.ServerVersion}}"], check=True, stdout=subprocess.DEVNULL
+        )
+        print("呢個步驟會喺所選項目啟用服務，建立公開嘅 Cloud Run 入口、獨立 Firestore、")
+        print("容器倉庫、一個空白 Secret 及專用權限。Google Cloud 可能收費。")
+        print("Firestore 位置建立後唔可以直接改。預設香港 asia-east2。AI 保持關閉。")
+        confirm("確認呢個係你嘅日文學習項目，並開始安裝？")
+        if self.provision():
+            image = self.build()
+            print("4 / 4　部署同檢查帳戶服務。")
+            self.deploy(image)
+        print("如要接駁 AI，請喺下方 Google Secret Manager 頁面新增一個版本。")
+        print(self.secret_url)
+        print("只喺 Google 嘅 Secret 值欄輸入學習專用 OpenAI API Key，唔好貼入終端或對話。")
+        print("加好之後用 connect 接駁。未有密鑰亦可以先建立獨立帳戶。")
+
+    def operator(self, *args):
+        # Use the person's existing Google Application Default Credentials.
+        # Never download a service-account key, clone credentials or print tokens.
+        package_files = sorted(SERVER.glob("requirements*.txt"))
+        stamp = hashlib.sha256(b"".join(f.read_bytes() for f in package_files)).hexdigest()[:16]
+        base = private_directory(self.home)
+        venv = base / ("tools-" + stamp)
+        python = venv / "bin" / "python"
+        if not (venv / "ready").is_file():
+            print("首次使用管理功能，準備獨立工具，需時一兩分鐘。")
+            candidates = [sys.executable, "python3.12", "python3.13", "python3.11", "python3.14"]
+            sdk_bin = Path(shutil.which("gcloud")).resolve().parent.parent
+            candidates.append(str(sdk_bin / "platform/bundledpythonunix/bin/python3"))
+            for candidate in candidates:
+                if not shutil.which(candidate):
+                    continue
+                valid = subprocess.run([candidate, "-c", "import sys;sys.exit(sys.version_info < (3,11))"])
+                if (
+                    valid.returncode == 0
+                    and subprocess.run([candidate, "-m", "venv", str(venv)], capture_output=True).returncode
+                    == 0
+                ):
+                    break
+            else:
+                raise Stop("管理功能需要 Python 3.11 或更新版本同 venv。")
+            subprocess.run(
+                [
+                    str(python),
+                    "-m",
+                    "pip",
+                    "install",
+                    "--disable-pip-version-check",
+                    "--only-binary=:all:",
+                    "--quiet",
+                    "-r",
+                    str(SERVER / "requirements.txt"),
+                ],
+                check=True,
+            )
+            (venv / "ready").touch(mode=0o600)
+        env = {
+            **os.environ,
+            "COACH_PROJECT": self.project,
+            "COACH_DATABASE": NAME,
+            "GOOGLE_CLOUD_PROJECT": self.project,
+        }
+        for key in list(env):
+            if key.startswith(("OPENAI_", "FIRESTORE_EMULATOR", "GOOGLE_SDK_PYTHON_LOGGING")):
+                del env[key]
+        result = subprocess.run([str(python), "-m", "coach.admin", *args], env=env, cwd=SERVER)
+        check(result.returncode == 0, "操作未確認。請核對 Google Cloud Shell 授權、帳戶名稱同資料庫權限。")
+
+    def connect(self, model=MODEL):
+        self.verify(billing=True)
+        service = self.status()
+        meta = self.g("secrets", "describe", SECRET)
+        check(meta.get("labels", {}).get("hiyori") == "learning", "密鑰唔屬於日語學習服務，已停止。")
+        versions = self.g("secrets", "versions", "list", SECRET, "--filter=state=ENABLED")
+        enabled = [int(v["name"].rsplit("/", 1)[1]) for v in versions if v["state"] == "ENABLED"]
+        check(enabled, "未有可用嘅密鑰版本。請喺呢度撳「新增版本」後再試。\n" + self.secret_url)
+        version = max(enabled)
+        print(f"會接駁 OpenAI {model}，引用 Secret Manager 版本 {version}。")
+        print("只限已註冊同事主動交答案。個人每日最多 20 次，團隊合共 40 次，香港午夜重設。")
+        print("OpenAI API 同 Google Cloud 分開計費。安裝程式唔會自動提交答案。")
+        confirm("確認接駁同開放付費 AI 批改？")
+        self.operator("disable")
+        self.g(
+            "secrets",
+            "add-iam-policy-binding",
+            SECRET,
+            self.principal,
+            "--role=roles/secretmanager.secretAccessor",
+        )
+        state = self.deploy(service["image"], version, model)
+        check(state["mode"] == "live" and state["model"] == model, "新版設定未能確認。批改繼續暫停。")
+        self.operator("enable")
+        print("已開放批改。服務未驗證 OpenAI 餘額或真實模型回答，請用虛構教材試一次。")
+
+    def issue(self, reset=False):
+        self.verify()
+        self.status()
+        target = []
+        if reset:
+            name = input("核實身份後，輸入同事原有嘅遊戲登入名 > ").strip()
+            check(name and not name.startswith("-"), "請核對登入名。")
+            confirm("會即時停用舊密碼同登出所有裝置，保留進度，重設碼有效一小時。繼續？")
+            target = ["--name", name]
+        folder = private_directory(private_directory(self.home) / "private")
+        label = "reset" if reset else "invite"
+        date = datetime.now(timezone.utc).strftime("%Y%m%d-%H%M")  # noqa: UP017 - Cloud Shell may start on Python 3.10
+        path = folder / (label + "-" + date + "-" + secrets.token_hex(3) + ".secret")
+        self.operator("reset-member" if reset else "invite", *target, "--out", str(path))
+        print("重設碼有效一小時，只限原有登入名。" if reset else "註冊邀請碼有效七日，只可以用一次。")
+        print("只私下交畀一位同事。唔好貼入群組、網址、GitHub 或者 AI 對話。")
+        print("檔案代號", path.name)
+        if shutil.which("cloudshell"):
+            print("請確認 Cloud Shell 嘅私人檔案下載提示。")
+            done = subprocess.run(["cloudshell", "download", str(path)])
+            if done.returncode == 0:
+                return
+        print("請喺自己嘅電腦安全下載私密檔案", path)
+
+    def command(self, action, model=MODEL):
+        if action == "setup":
+            self.setup()
+        elif action == "connect":
+            self.connect(model)
+        elif action in ("invite", "reset"):
+            self.issue(reset=action == "reset")
+        else:
+            self.verify()
+            if action == "status":
+                self.status()
+            elif action == "usage":
+                self.operator("usage")
+            elif action == "pause":
+                self.operator("disable")
+                print("已停止新嘅 AI 批改，登入同進度服務保留。")
+            elif action == "resume":
+                check(self.status()["mode"] == "live", "請先用 connect 設定 OpenAI。")
+                confirm("確認重新開放可能產生費用嘅 AI 批改？")
+                self.operator("enable")
+            elif action == "block":
+                name = input("要停用嘅遊戲登入名 > ").strip()
+                check(name and not name.startswith("-"), "請核對登入名。")
+                confirm("會登出呢個帳戶所有裝置，停用登入並保留進度。繼續？")
+                self.operator("disable-member", "--name", name)
+            elif action == "withdraw":
+                filename = input("未用嘅邀請或重設碼檔案代號，唔好輸入碼本身 > ").strip()
+                check(
+                    re.fullmatch(r"(?:invite|reset)-[0-9]{8}-[0-9]{4}-[0-9a-f]{6}\.secret", filename),
+                    "請輸入原本下載時顯示嘅 .secret 檔名。",
+                )
+                self.operator("revoke", "--file", str(self.home / "private" / filename))
+                print("已處理未使用嘅碼。已登記嘅帳戶請另用 block。")
+
+
+OPTIONS = {
+    "setup": "安裝帳戶同進度服務",
+    "connect": "接駁 OpenAI 同開放批改",
+    "invite": "為一位同事下載一次性邀請碼",
+    "status": "檢查服務、顯示可交畀開發者嘅網址",
+    "usage": "睇今日團隊用量",
+    "pause": "暫停 AI 批改",
+    "resume": "重新開放 AI 批改",
+    "reset": "為已核實身份嘅同事重設密碼",
+    "block": "停用一個帳戶",
+    "withdraw": "撤回未使用嘅邀請碼或重設碼",
+}
+
+
+def main():
+    parser = argparse.ArgumentParser(description="日本語日和 · Google Cloud 安裝同管理")
+    parser.add_argument("project", help="日語學習專用 Google Cloud Project ID")
+    parser.add_argument("action", choices=OPTIONS, nargs="?")
+    parser.add_argument("--region", default=REGION)
+    parser.add_argument("--model", default=MODEL)
+    args = parser.parse_args()
+    check(re.fullmatch(r"gpt-[a-z0-9.-]{2,100}", args.model), "請指定支援結構化輸出嘅 OpenAI 模型名稱。")
+    os.umask(0o077)
+    cloud = Cloud(args.project, args.region)
+    if args.action:
+        cloud.command(args.action, args.model)
+        return
+    while True:
+        print("\n日本語日和  ·  ", args.project, " / ", args.region)
+        for i, description in enumerate(OPTIONS.values(), 1):
+            print(f"{i:>2}   {description}")
+        choice = input(" 0   離開\n請輸入數字 > ").strip()
+        if choice in ("", "0"):
+            return
+        if choice not in [str(i + 1) for i in range(len(OPTIONS))]:
+            continue
+        try:
+            cloud.command(list(OPTIONS)[int(choice) - 1], args.model)
+        except Stop as err:
+            print(err, file=sys.stderr)
+        except subprocess.CalledProcessError:
+            print("本機安裝工具出錯，未確認成功。請核對上一個步驟。", file=sys.stderr)
+
+
+if __name__ == "__main__":
+    try:
+        main()
+    except Stop as error:
+        sys.exit(str(error))
+    except (EOFError, KeyboardInterrupt):
+        sys.exit("\n已停止。已完成嘅設定會保留。")
+    except (OSError, subprocess.CalledProcessError, ValueError, KeyError, TypeError):
+        sys.exit("未確認操作成功。請檢查 Google Cloud Shell、項目同版本。")
