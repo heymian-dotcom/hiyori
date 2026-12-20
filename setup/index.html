@@ -32,6 +32,12 @@
       <section>
         <h2><span>1</span>用 Cloud Shell 安裝</h2>
         <p>已經見到「日本語日和」選單，就直接去第 2 步。未開始嘅話，用下面兩個掣。</p>
+        <label for="region">Google Cloud 地區</label>
+        <select id="region">
+          <option value="hk">香港　asia-east2</option>
+          <option value="tokyo">東京　asia-northeast1</option>
+        </select>
+        <p class="caption">已經安裝過就揀返原本地區。轉呢個選項只會改下面嘅指令，唔會搬走舊有進度。</p>
         <button id="copy" disabled>複製安裝指令</button>
         <p id="status" role="status"></p>
         <a
@@ -44,7 +50,7 @@
         >
         <p>
           等黑色終端出現，長按游標位置，揀「貼上」或「ペースト」，再撳鍵盤右下角
-          <kbd>↩</kbd>。下載期間可能冇字出。
+          <kbd>↩</kbd>。上面嘅剔號只係收起鍵盤。
         </p>
         <details>
           <summary>睇完整指令同用途</summary>
@@ -62,6 +68,13 @@
             網址列左邊嘅選單揀「要求桌面網站」。如果鍵盤擋住字，先撳鍵盤上方嘅剔號收起佢。輸入指令時用右下角嘅回車鍵。
           </p>
         </details>
+        <details>
+          <summary>貼咗指令，仲係黑底白色游標</summary>
+          <p>
+            如果游標仲喺指令最後，撳一次 <kbd>↩</kbd>。如果已經去咗新一行，等佢下載完，唔使重複貼。
+            見到「請輸入數字」就去第 2 步。如果見到新一行以 <kbd>$</kbd> 結尾，就先睇上面有冇錯誤提示。
+          </p>
+        </details>
       </section>
       <section>
         <h2><span>2</span>開通個人帳戶同存檔</h2>
@@ -70,7 +83,8 @@
           如果要求授權，核對自己嘅帳戶同項目，再撳「承認」或「Authorize」。
         </p>
         <p>
-          核對地區係香港 <b>asia-east2</b>，Google Cloud 可能收費。確認先打 <kbd>y</kbd> 再撳
+          核對選單顯示嘅項目同地區 <b id="selectedRegion">香港 asia-east2</b>。Firestore
+          建立後無法直接轉地區。 Google Cloud 可能收費。確認先打 <kbd>y</kbd> 再撳
           <kbd>↩</kbd>。等四個步驟完成，期間保持 Cloud Shell 開住。
         </p>
         <div class="note">
@@ -103,7 +117,8 @@
             target="_blank"
             rel="noopener noreferrer"
             >OpenAI 支援地區</a
-          >。 香港目前未列入名單。如果服務或同事喺未支援地區，先跳到第 4 步，唔好啟用 OpenAI。
+          >。日本喺名單內，香港目前未列入名單。要核對服務同同事嘅實際使用地區，單靠帳戶地區未足夠。
+          如果未符合條件，先跳到第 4 步。
         </p>
         <p>
           先確認學習專用嘅
