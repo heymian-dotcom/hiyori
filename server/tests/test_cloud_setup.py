@@ -893,3 +893,130 @@ def test_group_check_requires_verified_state_only(monkeypatch, state):
         with pytest.raises(installer.Stop):
             installer.verify_group(URL, "a" * 64)
     assert len(calls) == (1 if state in {"ready", "expired"} else 3)
+
+
+def update_fixture(cloud, monkeypatch, tmp_path, *, changed=False, broken=False):
+    import copy
+
+    monkeypatch.setattr(installer, "public_revision", lambda: REVISION)
+    cloud.setup()
+    cloud.deploy(cloud.tag, 3)
+    cloud.home = tmp_path / "private"
+    cloud.admin.clear()
+    cloud.calls.clear()
+    original = cloud.created
+    base = original["status"]["latestReadyRevisionName"]
+    candidate = "hiyori-coach-00002-abc"
+    tag = "skills-" + REVISION[:12]
+    staged_url = URL.replace("https://", "https://" + tag + "---")
+    cloud.extra[("builds", "list")] = [remote_job(cloud)]
+    cloud.extra[("builds", "describe")] = remote_job(cloud)
+    g = cloud.g
+    staged = False
+    activated = False
+
+    def intercept(*args, **kwargs):
+        nonlocal activated, staged
+        if args[:3] == ("run", "services", "update"):
+            assert not staged and "--no-traffic" in args and "--tag=" + tag in args
+            assert all("env-vars" not in a and "secret" not in a for a in args)
+            cloud.created = copy.deepcopy(original)
+            image = next(a.split("=", 1)[1] for a in args if a.startswith("--image="))
+            container = cloud.created["spec"]["template"]["spec"]["containers"][0]
+            container["image"] = image
+            if changed:
+                container["env"].append({"name": "OPENAI_MODEL", "value": "changed"})
+            cloud.created["status"].update(
+                latestReadyRevisionName=candidate,
+                latestCreatedRevisionName=candidate,
+                traffic=[
+                    dict(revisionName=base, percent=100),
+                    dict(revisionName=candidate, tag=tag, url=staged_url),
+                ],
+            )
+            staged = True
+        if args[:3] == ("run", "services", "update-traffic"):
+            assert staged and not broken and not changed
+            assert "--to-latest" in args and "--remove-tags=" + tag in args
+            assert cloud.admin[-1][0] == "snapshot-progress"
+            cloud.created["status"]["traffic"] = [
+                dict(revisionName=candidate, percent=100, latestRevision=True)
+            ]
+            activated = True
+        return g(*args, **kwargs)
+
+    def probe(url):
+        assert url in [URL, staged_url]
+        return "unlimited", activated or (url == staged_url and not broken)
+
+    monkeypatch.setattr(cloud, "g", intercept)
+    monkeypatch.setattr(installer, "progress_policy", probe, raising=False)
+
+
+def test_safe_progress_rollout_has_no_invite_secret_or_iam_mutations(cloud, monkeypatch, tmp_path):
+    update_fixture(cloud, monkeypatch, tmp_path)
+    cloud.upgrade_progress()
+    cloud.upgrade_progress()
+    commands = [a[:3] for a in cloud.calls]
+    assert commands.count(("run", "services", "update")) == 1
+    assert commands.count(("run", "services", "update-traffic")) == 1
+    assert not any("add-iam-policy-binding" in a or a[0] == "secrets" for a in cloud.calls)
+    assert [a[0] for a in cloud.admin] == ["snapshot-progress"]
+    assert cloud.service()["version"] == "3"
+
+
+@pytest.mark.parametrize("error", ["changed", "broken", "snapshot"])
+def test_safe_progress_rollout_refuses_invalid_service_or_failed_backup(cloud, monkeypatch, tmp_path, error):
+    update_fixture(cloud, monkeypatch, tmp_path, changed=error == "changed", broken=error == "broken")
+    if error == "snapshot":
+
+        def fail(*_):
+            raise installer.Stop("no safe backup")
+
+        monkeypatch.setattr(cloud, "operator", fail)
+    with pytest.raises(installer.Stop):
+        cloud.upgrade_progress()
+    assert not any(a[:3] == ("run", "services", "update-traffic") for a in cloud.calls)
+
+
+def test_built_image_runs_real_save_contract_offline():
+    env = {"COACH_MODE": "off", "COACH_CONTAINER": "1"}
+    plan = installer.build_plan("sample", "check")
+    step = plan["steps"][-1]["args"]
+    assert "--network=none" in step and step[-2] == "-c"
+    installer.subprocess.run(
+        [installer.sys.executable, "-c", step[-1]], env=env, cwd=root / "server", check=True, timeout=20
+    )
+
+
+def test_cold_start_or_reconnect_reuses_staged_revision(cloud, monkeypatch, tmp_path):
+    update_fixture(cloud, monkeypatch, tmp_path)
+    original = cloud.operator
+
+    def interrupted(*_):
+        raise installer.Stop("interrupted")
+
+    monkeypatch.setattr(cloud, "operator", interrupted)
+    with pytest.raises(installer.Stop, match="interrupted"):
+        cloud.upgrade_progress()
+    monkeypatch.setattr(cloud, "operator", original)
+    cloud.upgrade_progress()
+    assert sum(a[:3] == ("run", "services", "update") for a in cloud.calls) == 1
+    assert sum(a[:3] == ("run", "services", "update-traffic") for a in cloud.calls) == 1
+
+
+def test_upgrade_cli_preserves_service_and_does_not_launch_setup(monkeypatch):
+    got = []
+    monkeypatch.setattr(
+        installer.Cloud, "upgrade_progress", lambda self: got.append((self.project, self.region))
+    )
+    monkeypatch.setattr(installer.os, "umask", lambda _: None)
+    args = ["hiyori_cloud.py", PROJECT, "--region", "asia-northeast1", "--upgrade-progress"]
+    monkeypatch.setattr(installer.sys, "argv", args)
+    installer.main()
+    assert got == [(PROJECT, "asia-northeast1")]
+    for extra in (["--team", "alice,bob"], ["--manage"], ["--check-build"], ["connect"]):
+        monkeypatch.setattr(installer.sys, "argv", [*args, *extra])
+        with pytest.raises((installer.Stop, SystemExit)):
+            installer.main()
+    assert len(got) == 1

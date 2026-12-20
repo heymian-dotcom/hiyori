@@ -16,6 +16,7 @@ from google.cloud.firestore_v1.base_query import FieldFilter
 from .firestore import Firestore
 from .ledger import HK, Ledger, digest, new_secret
 from .members import Members, group_key, group_marker, invite_key, member_key
+from .progress import Progress
 from .settings import Limits, Settings, database_settings
 
 
@@ -196,6 +197,41 @@ def issue_team(ledger, path, names, *, group_id=None):
     return sum(active)
 
 
+def snapshot_progress(client, path: Path, project: str, database: str):
+    """Before release, validate every stored profile and save a private, progress-only snapshot."""
+    path = private_path(path)
+    rows = {}
+    for doc in client.collection("progress").stream():
+        row = doc.to_dict()
+        if not re.fullmatch(r"[0-9a-f]{32}", doc.id) or doc.id in rows:
+            raise ValueError("Unexpected progress ID")
+        if type(row["revision"]) is not int or row["revision"] <= 0:
+            raise ValueError("Unexpected progress version")
+        profile = Progress.model_validate_json(row["data"])
+        if profile.model_dump(exclude_unset=True) != json.loads(row["data"]):
+            raise ValueError("A stored profile cannot be read losslessly")
+        rows[doc.id] = {
+            "revision": row["revision"],
+            "updated_at": row["updated_at"].isoformat(),
+            "data": row["data"],
+        }
+    snapshot = json.dumps(
+        {
+            "project": project,
+            "database": database,
+            "progress": rows,
+            "created_at": datetime.now(HK).isoformat(),
+        }
+    )
+    fd = os.open(path, os.O_CREAT | os.O_EXCL | os.O_WRONLY | os.O_NOFOLLOW, 0o600)
+    with os.fdopen(fd, "w", encoding="ascii") as output:
+        output.write(snapshot)
+        output.flush()
+        os.fsync(output.fileno())
+    if read_private(path, len(snapshot)) != snapshot:
+        raise OSError("Snapshot verification failed")
+
+
 def usage(client, day: date):
     start = datetime.combine(day, time.min, tzinfo=HK)
     query = client.collection("requests").where(filter=FieldFilter("started_at", ">=", start))
@@ -233,12 +269,15 @@ def main():
     )
     commands.add_parser("enable")
     commands.add_parser("disable")
+    commands.add_parser("snapshot-progress").add_argument("--out", type=Path, required=True)
     args = parser.parse_args()
     try:
         project, database = database_settings()
         store = Firestore.from_config(Settings(project=project, database=database))
         ledger = Ledger(store, Limits())
-        if args.command in ("invite", "reset-member"):
+        if args.command == "snapshot-progress":
+            snapshot_progress(store.client, args.out, project, database)
+        elif args.command in ("invite", "reset-member"):
             issue(ledger, args.out, invitation=True, reset_for=getattr(args, "name", None))
         elif args.command == "invite-team":
             names = args.names.split(",")

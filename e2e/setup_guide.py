@@ -152,3 +152,22 @@ def guide(browser):
             expect(p.locator("#command")).not_to_contain_text("--manage")
             assert all(url.startswith(STATIC) and "demo-hiyori" not in url.split("#")[0] for url in requests)
             assert not p.evaluate("localStorage.length+sessionStorage.length")
+
+            p.goto(STATIC + "setup/upgrade.html#demo-hiyori/tokyo")
+            expect(p.locator("#project")).to_have_text("demo-hiyori")
+            expect(p.locator("#region")).to_contain_text("asia-northeast1")
+            expect(p.locator("#shell")).to_have_attribute(
+                "href", "https://shell.cloud.google.com/?show=terminal&project=demo-hiyori"
+            )
+            p.locator("#copy").click()
+            expect(p.locator("#status")).to_contain_text("已複製" if enabled else "長按")
+            assert p.evaluate("window.line" if enabled else "getSelection().toString()") == (
+                'd=$(mktemp -d) && git clone -q --depth 1 https://github.com/heymian-dotcom/hiyori.git "$d" '
+                '&& python3 "$d/scripts/hiyori_cloud.py" demo-hiyori --region asia-northeast1 --upgrade-progress'
+            )
+            fits(p)
+            p.evaluate("location.hash='demo-hiyori/tokyo;unsafe'")
+            expect(p.locator("#copy")).to_be_disabled()
+            expect(p.locator("#command")).to_be_empty()
+            assert all(url.startswith(STATIC) and "demo-hiyori" not in url.split("#")[0] for url in requests)
+            assert not p.evaluate("localStorage.length+sessionStorage.length")

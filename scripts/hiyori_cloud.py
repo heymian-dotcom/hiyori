@@ -43,6 +43,7 @@ BUILD_PHASE = {
 DOCKER_BUILDER = "gcr.io/cloud-builders/docker"
 SECRET = "hiyori-coach-openai"
 UI = "https://heymian-dotcom.github.io"
+SERVICE_URL = r"https://(?:skills-[a-f0-9]{12}---)?hiyori-coach-[a-z0-9.-]+\.run\.app"
 LABEL = "hiyori=learning"
 REGION = "asia-east2"
 REGION_NAMES = {"asia-east2": "香港", "asia-northeast1": "東京"}
@@ -114,6 +115,36 @@ def check(test, message):
         raise Stop(message)
 
 
+# Runs inside the exact new container with networking disabled, before it may be published.
+PROGRESS_CHECK = """
+import os
+from coach.api import create_app
+from coach.contracts import Problem
+from coach.ledger import Ledger, MemoryStore
+from coach.members import Join, Members
+from coach.progress import Save
+from coach.settings import Limits, Settings
+create_app(Settings.from_env())
+members = Members(Ledger(MemoryStore(), Limits()))
+invite = os.urandom(12).hex()
+members.invite(invite)
+token = members.join(Join(name="Check", password=os.urandom(16).hex(), invite=invite))["token"]
+card = {"rank": 0, "due": "2026-12-20"}
+old = dict(days={}, xp=4, level="N4", done=[], saved=[], memory={"55-0":card}, rewards=[], rounds=0)
+new = dict(old, skillMemory={"55-0":{"listen":card, "speak":card}})
+for n, profile in enumerate([old, new]):
+    members.save(token, Save(revision=n, progress=profile))
+    assert members.read(token) == dict(revision=n+1, progress=profile)
+try:
+    members.save(token, Save(revision=2, progress=old))
+except Problem as e:
+    assert (e.status, e.code) == (409, "progress_changed")
+else:
+    raise RuntimeError("Dropped skills were accepted")
+assert members.read(token) == dict(revision=2, progress=new)
+"""
+
+
 def build_plan(image, marker):
     """The Cloud Build identity can publish one repository and write build logs only."""
     return {
@@ -140,8 +171,7 @@ def build_plan(image, marker):
                     "--entrypoint=python",
                     image,
                     "-c",
-                    "from coach.api import create_app; from coach.settings import Settings; "
-                    "create_app(Settings.from_env())",
+                    PROGRESS_CHECK,
                 ],
             },
         ],
@@ -270,7 +300,7 @@ class NoRedirect(HTTPRedirectHandler):
 def health(url, mode, attempts=12):
     """Unauthenticated, synthetic checks. No model, learner account or paid reservation."""
     check(
-        mode in ("members", "live") and re.fullmatch(r"https://hiyori-coach-[a-z0-9.-]+\.run\.app", url),
+        mode in ("members", "live") and re.fullmatch(SERVICE_URL, url),
         "Google 未回傳預期嘅 Cloud Run 網址，請核對服務。",
     )
     opener = build_opener(NoRedirect())
@@ -346,8 +376,12 @@ def health(url, mode, attempts=12):
 
 
 def policy(url):
+    return progress_policy(url)[0]
+
+
+def progress_policy(url):
     """Read the service's quota policy and live database switch without a paid call."""
-    check(re.fullmatch(r"https://hiyori-coach-[a-z0-9.-]+\.run\.app", url), "請核對 Cloud Run 網址。")
+    check(re.fullmatch(SERVICE_URL, url), "請核對 Cloud Run 網址。")
     request = Request(url + "/v1/capabilities", headers={"Origin": UI})
     for attempt in range(3):
         try:
@@ -358,7 +392,11 @@ def policy(url):
                     and response.headers.get("Access-Control-Allow-Origin") == UI
                     and value in ("disabled", "limited", "unlimited")
                 ):
-                    return value
+                    return value, (
+                        response.headers.get("X-Hiyori-Progress") == "2"
+                        and "x-hiyori-progress"
+                        in response.headers.get("Access-Control-Expose-Headers", "").lower().split(",")
+                    )
         except (OSError, ValueError, AttributeError):
             pass
         if attempt < 2:
@@ -499,7 +537,7 @@ class Cloud:
             )
             print("帳單已連結。")
 
-    def service(self):
+    def service(self, *, stage=None):
         row = self.g("run", "services", "describe", NAME, self.location, optional=True)
         if row is None:
             return None
@@ -536,6 +574,19 @@ class Cloud:
         ready = next((c for c in status.get("conditions", []) if c.get("type") == "Ready"), {})
         revision = status.get("latestReadyRevisionName")
         traffic = [t for t in status.get("traffic", []) if t.get("percent") not in (None, 0, "0")]
+        candidate = {}
+        if stage and len(traffic) == 1 and traffic[0].get("revisionName") not in (None, revision):
+            tagged = next((t for t in status.get("traffic", []) if t.get("tag") == stage), {})
+            url = tagged.get("url", "")
+            check(
+                re.fullmatch(SERVICE_URL, url)
+                and url.startswith("https://" + stage + "---")
+                and tagged.get("revisionName") == revision
+                and tagged.get("percent") in (None, 0, "0")
+                and re.fullmatch(r"hiyori-coach-[a-z0-9-]+", traffic[0].get("revisionName", "")),
+                "另一個版本仲未完成部署，原有流量保持不變。請核對 Cloud Run。",
+            )
+            candidate = {"preview": url, "serving": traffic[0]["revisionName"]}
         check(
             ready.get("status") == "True"
             and revision
@@ -543,7 +594,8 @@ class Cloud:
             and len(traffic) == 1
             and str(traffic[0].get("percent")) == "100"
             and (
-                traffic[0].get("revisionName") == revision
+                bool(candidate)
+                or traffic[0].get("revisionName") == revision
                 or (traffic[0].get("latestRevision") is True and not traffic[0].get("revisionName"))
             ),
             "Cloud Run 最新版本未就緒或未接收全部流量。請先睇服務狀態，稍後揀 4 再查。\n"
@@ -558,6 +610,7 @@ class Cloud:
             "groups": env.get("COACH_GROUP_LINKS") == "1",
             "version": str(secret.get("key", "")) if secret.get("name") == SECRET else "",
             "revision": revision,
+            **candidate,
         }
 
     def status(self):
@@ -815,14 +868,15 @@ class Cloud:
         check(jobs, "最近 30 項記錄入面未搵到日語建置。請核對地區。\n" + self.build_page)
         print(self.build_report(jobs[0]))
 
-    def cloud_build(self, revision, *, upgrade=False):
+    def cloud_build(self, revision, *, upgrade=False, existing_access=False):
         """No local Docker push, source bucket, API key or learner data. Resume an interrupted build."""
         print(
             "更新日語服務" if upgrade else "3 / 4",
             "由 Google Cloud Build 建置同上傳。請保留呢個畫面。",
             flush=True,
         )
-        self.g("services", "enable", "cloudbuild.googleapis.com", "logging.googleapis.com")
+        if not existing_access:
+            self.g("services", "enable", "cloudbuild.googleapis.com", "logging.googleapis.com")
         marker = "hiyori-coach-" + revision
         image = self.repository + ":build-" + revision
         identity = f"projects/{self.project}/serviceAccounts/{self.builder}"
@@ -846,7 +900,8 @@ class Cloud:
             if previous:
                 print(self.build_report(previous))
                 confirm("同一版本上次未成功。再建置可能收費，確定已處理問題並重試一次？")
-            self.prepare_builder()
+            if not existing_access:
+                self.prepare_builder()
             plan = build_plan(image, marker)
             with tempfile.TemporaryDirectory() as folder:
                 config = Path(folder, "build.json")
@@ -869,6 +924,8 @@ class Cloud:
             "未能核對建置編號。請先睇建置記錄。\n" + self.build_page,
         )
         resume = "重新執行同一條啟用指令或喺新版選單揀 2" if upgrade else "用相同地區再揀 11"
+        if existing_access:
+            resume = "重新執行同一條更新指令"
         print("建置編號", build_id, "　中途斷線可" + resume + "。", flush=True)
         print(self.build_page, flush=True)
         for attempt in range(100):
@@ -898,6 +955,85 @@ class Cloud:
                 )
             time.sleep(10)
         raise Stop("建置仍然進行緊。可稍後" + resume + "，唔使再揀 1。\n" + self.build_page)
+
+    def upgrade_progress(self):
+        """Image-only upgrade. No user registration, secret rotation, billing switch or IAM edits."""
+        self.verify(billing=True)
+        revision = public_revision()
+        tag = "skills-" + revision[:12]
+        state = self.service(stage=tag)
+        check(state, "未搵到原有帳戶服務。請確認項目同地區。")
+        url, mode = state["url"], state["mode"]
+        health(url, mode)
+        previous_policy, ready = progress_policy(url)
+        if ready and "preview" not in state:
+            print("分項進度服務已上線，毋須重複建置。", url)
+            return
+        check(
+            not ready and (mode == "members" or (state["version"] and state["model"])),
+            "服務狀態或原有 Secret 參照未能核實，未切換流量。",
+        )
+        print("1 / 4　原有帳戶服務正常。使用原有建置權限，Cloud Build 同日誌可能收費。", flush=True)
+        image = self.cloud_build(revision, upgrade=True, existing_access=True)
+        check(self.service(stage=tag) == state, "建置期間設定有變更，未覆蓋現有服務。")
+        print("2 / 4　核對未接收正式流量嘅新版，保留原有密鑰、帳戶同批改設定。", flush=True)
+        if "preview" not in state:
+            self.g(
+                "run",
+                "services",
+                "update",
+                NAME,
+                self.location,
+                "--image=" + image,
+                "--tag=" + tag,
+                "--no-traffic",
+            )
+        staged = self.service(stage=tag)
+        check(
+            staged
+            and staged.get("preview")
+            and staged["image"] == image
+            and staged["serving"] == state.get("serving", state["revision"])
+            and all(
+                staged[k] == state[k] for k in ("url", "mode", "model", "version", "unlimited", "groups")
+            ),
+            "新映像、服務或原有設定未能核實，未切換流量。",
+        )
+        health(staged["preview"], mode)
+        check(
+            progress_policy(staged["preview"]) == (previous_policy, True),
+            "新版本嘅存檔支援或批改設定未通過檢查，原有流量保持不變。",
+        )
+        print("3 / 4　只讀核對學習進度，備份去 Cloud Shell 私人目錄。", flush=True)
+        folder = private_directory(private_directory(self.home) / "private")
+        filename = "progress-" + staged["serving"] + "-" + secrets.token_hex(5) + ".secret"
+        self.operator("snapshot-progress", "--out", str(folder / filename))
+        print("已備份。請私人保管，唔好分享。", folder / filename, flush=True)
+        check(
+            progress_policy(url) == (previous_policy, False) and self.service(stage=tag) == staged,
+            "驗證期間原有設定有變更，未切換流量。",
+        )
+        print("4 / 4　切換同驗證新版。舊版本", staged["serving"], flush=True)
+        self.g(
+            "run",
+            "services",
+            "update-traffic",
+            NAME,
+            self.location,
+            "--to-latest",
+            "--remove-tags=" + tag,
+        )
+        current = self.service()
+        check(
+            current == {k: v for k, v in staged.items() if k not in ("preview", "serving")},
+            "未能確認新版本接收全部流量，請重跑同一指令核對。",
+        )
+        health(url, mode)
+        check(
+            progress_policy(url) == (previous_policy, True),
+            "未能核對正式網址，請重跑同一指令。保留已更新嘅存檔。",
+        )
+        print("分項進度服務已上線。請重新開啟遊戲。", url)
 
     def deploy(self, image, version=None, model=MODEL):
         values = {
@@ -1237,6 +1373,7 @@ def main():
     parser.add_argument("--region", default=REGION)
     parser.add_argument("--check-build", action="store_true", help="先檢查上次建置再開選單，唔會自動安裝")
     parser.add_argument("--manage", action="store_true", help="核對現有服務，開啟團隊管理選單")
+    parser.add_argument("--upgrade-progress", action="store_true", help="只更新現有服務嘅分項存檔支援")
     parser.add_argument("--team", help="一次過下載全組邀請碼，可同時接駁 AI。輸入用逗號分隔嘅英文代號")
     parser.add_argument("--group-id", help="群組連結嘅 SHA-256 識別碼，必須配合 --team")
     parser.add_argument("--model", default=MODEL)
@@ -1244,6 +1381,18 @@ def main():
     check(re.fullmatch(r"gpt-[a-z0-9.-]{2,100}", args.model), "請指定支援結構化輸出嘅 OpenAI 模型名稱。")
     os.umask(0o077)
     cloud = Cloud(args.project, args.region)
+    if args.upgrade_progress:
+        check(
+            not args.action
+            and not args.manage
+            and not args.check_build
+            and args.team is None
+            and args.group_id is None
+            and args.model == MODEL,
+            "存檔升級唔可以同時改動團隊或批改設定。",
+        )
+        cloud.upgrade_progress()
+        return
     check(args.group_id is None or args.team is not None, "群組連結需要提供名單。")
     if args.team is not None:
         check(

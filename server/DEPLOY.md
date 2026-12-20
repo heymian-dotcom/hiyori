@@ -91,6 +91,12 @@ d=$(mktemp -d) && git clone --depth 1 https://github.com/heymian-dotcom/hiyori.g
 
 ## 分項進度升級
 
+如已經用日語管理工具建立服務同 Cloud Build 身份，用[東京更新頁](https://heymian-dotcom.github.io/hiyori/setup/upgrade.html#YOUR_PROJECT_ID/tokyo)或者[香港更新頁](https://heymian-dotcom.github.io/hiyori/setup/upgrade.html#YOUR_PROJECT_ID/hk)，將 `YOUR_PROJECT_ID` 換成原有項目。撳「複製更新指令」，再打開自己嘅 Cloud Shell 貼上執行。呢個指令唔使入密鑰，亦唔會更改 AI 開關、邀請、IAM 綁定或現有服務環境變數。
+
+終端亦可以喺剛從公開 main 下載嘅乾淨版本執行 `python3 scripts/hiyori_cloud.py YOUR_PROJECT_ID --region asia-northeast1 --upgrade-progress`。按實際地區修改。Cloud Build 喺冇網絡嘅測試容器用合成帳戶確認新舊讀寫同拒絕舊客戶端漏傳分項。新映像先部署至唔接收正式流量嘅標籤網址，核對來源、登入保護、Firestore 連接、批改設定同 `X-Hiyori-Progress: 2` 後，先會準備切換。中途斷線可以重貼同一條指令。
+
+切換前管理員工具只讀取專用資料庫嘅 `progress` 集合，逐份核對新舊格式並備份喺 Cloud Shell 嘅 `~/.hiyori/PROJECT_ID/private/progress-*.secret`。呢份明文副本只限管理員讀寫，包含隨機帳戶識別碼、版本、時間同進度，冇密碼、邀請碼、錄音或 API 金鑰。請用組織認可嘅安全位置保管，唔好上載 GitHub 或轉發。備份唔代表整個資料庫，亦唔會自動覆蓋學員嘅後續修改。若核對或備份失敗，舊版本繼續接收流量。建置、日誌同資料讀取可能收費。
+
 1. 保留現行 Pages 建置、Cloud Run revision 同資料庫備份。提醒學員喺原瀏覽器同步或下載加密備份，保留登入密碼。未完成嘅課堂可直接續玩，唔需要重設帳戶。
 2. 先更新 Cloud Run，沿用現有資料庫、身份、權限、批改設定同網址。確認所有提供流量嘅 revision 都支援舊 `memory`、新 `skillMemory` 同分項練習。舊後端會拒絕新資料，亦可能讀唔返已升級嘅記錄。
 3. 用獨立測試帳戶核對舊檔讀寫、新檔寫入同登出重入。模擬舊客戶端用最新版本號提交漏咗分項嘅資料，應收到 `409 progress_changed`。再讀取，確認版本同資料冇變。唔需要批量搬遷或刪除舊欄位。

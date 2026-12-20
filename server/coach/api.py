@@ -133,7 +133,11 @@ def create_app(config: Settings | None = None, *, ledger=None, provider=None, le
         policy = "disabled"
         if config.mode == "live" and await db(ledger.corrections_enabled):
             policy = "unlimited" if config.limits.unlimited else "limited"
-        return reply({"corrections": policy})
+        # Preserve the public response body used by older team setup tools.
+        result = reply({"corrections": policy})
+        result.headers["X-Hiyori-Progress"] = "2"
+        result.headers["Access-Control-Expose-Headers"] = "X-Hiyori-Progress"
+        return result
 
     @app.get("/healthz")
     async def health():
