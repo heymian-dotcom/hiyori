@@ -11,9 +11,9 @@
     />
     <meta name="theme-color" content="#fffbf5" />
     <title>日本語日和 · Google Cloud 安裝指引</title>
-    <link rel="stylesheet" href="guide.css" />
+    <link rel="stylesheet" href="guide.css?v=3" />
     <link rel="icon" href="../art/shiba.webp" />
-    <script defer src="guide.js"></script>
+    <script defer src="guide.js?v=3"></script>
   </head>
   <body>
     <main>
@@ -21,23 +21,58 @@
         <img src="../art/shiba.webp" alt="" width="50" height="50" /><b lang="ja">日本語日和</b
         ><span>管理員指引</span>
       </header>
-      <h1>幫同事開通日語練習</h1>
-      <p>用你自己嘅 Google 帳戶安裝。呢頁只提供指引，唔會收集任何密碼或密鑰。</p>
+      <h1>用 Google Cloud 開通團隊版</h1>
+      <p>先完成第 1 至 4 步，拎到服務網址就可以接駁遊戲。之後再開 AI 同派邀請碼。</p>
       <div class="project">Google Cloud 項目 <strong id="project"></strong></div>
       <p hidden id="noProject">
         如果未顯示項目，請先跟<a href="https://github.com/heymian-dotcom/hiyori/blob/main/server/DEPLOY.md"
           >安裝手冊</a
         >揀好 Project ID。
       </p>
+      <nav aria-label="跳到指定步驟">
+        <button type="button" data-step="install">已見選單</button>
+        <button type="button" data-step="address">搵服務網址</button>
+        <button type="button" data-step="ai">接駁 AI</button>
+        <button type="button" data-step="invite">派邀請碼</button>
+      </nav>
       <section>
-        <h2><span>1</span>用 Cloud Shell 安裝</h2>
-        <p>已經見到「日本語日和」選單，就直接去第 2 步。未開始嘅話，用下面兩個掣。</p>
-        <label for="region">Google Cloud 地區</label>
-        <select id="region">
+        <h2><span>1</span>確認項目同地區</h2>
+        <select id="region" aria-label="Google Cloud 地區">
           <option value="hk">香港　asia-east2</option>
           <option value="tokyo">東京　asia-northeast1</option>
         </select>
-        <p class="caption">已經安裝過就揀返原本地區。轉呢個選項只會改下面嘅指令，唔會搬走舊有進度。</p>
+        <p class="caption">已經安裝過就揀返原本地區。呢度只會改第 2 步嘅指令，唔會搬走舊有進度。</p>
+        <details>
+          <summary>核對 Google 項目、帳單同費用</summary>
+          <p>
+            用建立項目嗰個 Google 帳戶登入。喺<a
+              id="projectPage"
+              href="https://console.cloud.google.com/home/dashboard"
+              target="_blank"
+              rel="noopener noreferrer"
+              >項目首頁</a
+            >核對「プロジェクト ID」，再去<a
+              id="billing"
+              href="https://console.cloud.google.com/billing/linkedaccount"
+              target="_blank"
+              rel="noopener noreferrer"
+              >帳單設定</a
+            >確認已連結。已經連結就唔使開新項目或再綁卡。
+          </p>
+          <p>
+            Google Cloud 可能會收費。可以設定<a
+              id="budget"
+              href="https://console.cloud.google.com/billing/budgets"
+              target="_blank"
+              rel="noopener noreferrer"
+              >預算通知</a
+            >，留意通知唔會自動停用服務。
+          </p>
+        </details>
+      </section>
+      <section>
+        <h2><span>2</span>複製指令，開 Cloud Shell</h2>
+        <p>先複製，再用同一個 Google 帳戶登入。</p>
         <button id="copy" disabled>複製安裝指令</button>
         <p id="status" role="status"></p>
         <a
@@ -49,8 +84,17 @@
           >打開 Google Cloud Shell ↗</a
         >
         <p>
-          等黑色終端出現，長按游標位置，揀「貼上」或「ペースト」，再撳鍵盤右下角
+          如見到「続行」就撳入去。等黑色終端最底出現
+          <kbd>$</kbd>，長按游標位置，揀「貼上」或「ペースト」，再撳鍵盤右下角
           <kbd>↩</kbd>。上面嘅剔號只係收起鍵盤。
+        </p>
+        <div class="terminal">
+          <small>見到呢個位置先貼指令</small
+          ><samp>(<span data-project></span>)$ <i aria-hidden="true"></i></samp>
+        </div>
+        <p>
+          已經見到「請輸入數字」，而地區正確，就直接去第 3 步。想重新開選單就先打 <kbd>0</kbd> 再撳
+          <kbd>↩</kbd>。安裝緊就等佢完成。
         </p>
         <details>
           <summary>睇完整指令同用途</summary>
@@ -72,12 +116,19 @@
           <summary>貼咗指令，仲係黑底白色游標</summary>
           <p>
             如果游標仲喺指令最後，撳一次 <kbd>↩</kbd>。如果已經去咗新一行，等佢下載完，唔使重複貼。
-            見到「請輸入數字」就去第 2 步。如果見到新一行以 <kbd>$</kbd> 結尾，就先睇上面有冇錯誤提示。
+            見到「請輸入數字」就去第 3 步。如果見到新一行以 <kbd>$</kbd> 結尾，就先睇上面有冇錯誤提示。
           </p>
         </details>
       </section>
-      <section>
-        <h2><span>2</span>開通個人帳戶同存檔</h2>
+      <section id="install" tabindex="-1">
+        <h2><span>3</span>開通個人帳戶同存檔</h2>
+        <div class="terminal">
+          <small>選單示意</small
+          ><samp
+            >日本語日和<br /><span data-project></span> / <span id="regionCode"></span><br />請輸入數字 &gt;
+            <b>1</b></samp
+          >
+        </div>
         <p>
           見到選單先輸入 <kbd>1</kbd> 再撳 <kbd>↩</kbd>。Google
           如果要求授權，核對自己嘅帳戶同項目，再撳「承認」或「Authorize」。
@@ -87,29 +138,50 @@
           建立後無法直接轉地區。 Google Cloud 可能收費。確認先打 <kbd>y</kbd> 再撳
           <kbd>↩</kbd>。等四個步驟完成，期間保持 Cloud Shell 開住。
         </p>
+        <details>
+          <summary>點知係咪安裝緊</summary>
+          <ol>
+            <li>啟用 Google Cloud 服務。</li>
+            <li>建立獨立 Firestore 資料庫同服務身份。</li>
+            <li>建置同上傳服務。見到大段英文或者百分比係正常嘅。</li>
+            <li>部署 Cloud Run，再檢查網站同資料庫。</li>
+          </ol>
+          <p>
+            途中斷線可以重開第 2 步。先揀 <kbd>4</kbd> 睇狀態。確認原本地區仲未裝好，先重新揀
+            <kbd>1</kbd>。唔好刪除已經建立嘅資料庫。
+          </p>
+        </details>
+      </section>
+      <section id="address" tabindex="-1">
+        <h2><span>4</span>拎服務網址接駁遊戲</h2>
         <div class="note">
           <b>要交畀開發者嘅只有服務網址</b>
           <p>
             見到「已通過」之後，複製畫面上
-            <strong>https://hiyori-coach-…run.app</strong> 嗰一行。唔需要貼其他資料。
+            <strong>https://hiyori-coach-…run.app</strong> 嗰一行交畀開發者。唔好傳 API Key、邀請碼或密碼。
           </p>
         </div>
         <details>
-          <summary>仲未見到網址</summary>
+          <summary>搵唔返網址或者有錯誤</summary>
           <p>
-            如果返咗選單，揀 <kbd>4</kbd> 再撳 <kbd>↩</kbd> 檢查。安裝中斷時可以重新揀
-            <kbd>1</kbd>。如果顯示未連結帳單，先去<a
-              id="billing"
+            返選單揀 <kbd>4</kbd> 再撳 <kbd>↩</kbd> 重新檢查。亦可以打開
+            <a
+              id="runPage"
+              href="https://console.cloud.google.com/run"
               target="_blank"
               rel="noopener noreferrer"
-              href="https://console.cloud.google.com/billing/linkedaccount"
-              >帳單設定</a
-            >確認。
+              >Cloud Run 服務清單</a
+            >，揀 <b>hiyori-coach</b>，撳服務網址旁邊嘅複製掣。
+          </p>
+          <p>
+            如果見到權限錯誤，先核對登入帳戶、項目同地區。Google
+            權限可能需要少少時間生效。仍然有問題就只分享最底幾行錯誤，遮住私人資料。
           </p>
         </details>
+        <p>拎到網址可以先停喺呢度。就算遲啲先開 AI，完成接駁後都可以用團隊帳戶同進度。</p>
       </section>
-      <section>
-        <h2><span>3</span>啟用 AI 文字批改</h2>
+      <section id="ai" tabindex="-1">
+        <h2><span>5</span>啟用 AI 文字批改</h2>
         <p class="warning">
           請先核對
           <a
@@ -118,16 +190,30 @@
             rel="noopener noreferrer"
             >OpenAI 支援地區</a
           >。日本喺名單內，香港目前未列入名單。要核對服務同同事嘅實際使用地區，單靠帳戶地區未足夠。
-          如果未符合條件，先跳到第 4 步。
+          如果未符合條件，先跳到第 6 步。
         </p>
         <p>
-          先確認學習專用嘅
-          <a href="https://platform.openai.com/api-keys" target="_blank" rel="noopener noreferrer"
-            >OpenAI API 項目</a
-          >有額度同模型權限。API 費用同 Google Cloud 或 ChatGPT 訂閱分開。
+          先喺
+          <a
+            href="https://platform.openai.com/settings/organization/billing/overview"
+            target="_blank"
+            rel="noopener noreferrer"
+            >OpenAI API 帳單</a
+          >確認額度。API 費用同 Google Cloud 或 ChatGPT 訂閱分開。
         </p>
         <p>
-          將 API Key 放入下面嘅 Google Secret
+          揀學習專用嘅 OpenAI 項目，確認有模型權限。喺 API Keys 頁揀「Create new secret
+          key」。密鑰只會完整顯示一次。
+        </p>
+        <a
+          class="action"
+          href="https://platform.openai.com/api-keys"
+          target="_blank"
+          rel="noopener noreferrer"
+          >打開 OpenAI API Keys ↗</a
+        >
+        <p>
+          確認第 3 步裝好後，將 API Key 放入下面嘅 Google Secret
           Manager。揀「新しいバージョンを追加」或「新增版本」，貼喺密鑰值欄，儲存。
         </p>
         <a
@@ -143,15 +229,46 @@
           <kbd>↩</kbd>。只會喺學員主動提交時用模型。
         </p>
         <p class="warning">唔好將 API Key 貼入終端、對話或網址，亦唔好影低密鑰畫面。</p>
+        <details>
+          <summary>已離開選單，或者 Secret Manager 顯示搵唔到</summary>
+          <p>
+            先核對項目。開第 2 步重新入選單，揀 <kbd>4</kbd> 檢查。第 3 步完成後，系統會建立
+            <b>hiyori-coach-openai</b>，只需要為佢新增版本。唔使另外建立第二個 Secret。
+          </p>
+        </details>
       </section>
-      <section>
-        <h2><span>4</span>逐位同事發邀請</h2>
+      <section id="invite" tabindex="-1">
+        <h2><span>6</span>逐位同事發邀請</h2>
         <p>
           返終端揀 <kbd>3</kbd> 再撳
           <kbd>↩</kbd>。確認下載私人檔案，打開拎出邀請碼，私下交畀一位同事。每人一個，用一次，七日內有效。
         </p>
-        <p>等遊戲入口出現「招待コードで新規登録」，同事就可以登記。之後用自己嘅登入名同密碼繼續。</p>
+        <p>
+          兩位同事就分開做兩次。等遊戲入口出現「招待コードで新規登録」，就可以傳同一條遊戲連結俾大家。邀請碼逐人私下交。之後用自己嘅登入名同密碼繼續。
+        </p>
         <a class="action" href="../#play">開啟遊戲入口 →</a>
+        <p>
+          團隊開通後可另傳<a href="../team-guide.pdf">同事版手機圖解（PDF）</a
+          >。頭三頁用日文，最後一頁有廣東話說明。
+        </p>
+        <details>
+          <summary>iPhone 打唔開邀請碼檔案</summary>
+          <p>
+            喺「檔案」App 入面打開「下載項目」，搵返終端顯示嘅檔名。如果唔可以預覽，長按你自己下載嘅
+            <b>.secret</b> 檔案，揀「重新命名」，喺檔名最後加 <b>.txt</b>，再打開。
+            唔好上載去任何網上轉檔工具。私人交付後，記得清理下載副本。
+          </p>
+        </details>
+        <details>
+          <summary>點樣驗證進度同 AI</summary>
+          <p>
+            登入後完成一輪練習，撳頭像見到「保存済み」先登出。再登入確認進度仲喺度。另一個新帳戶應該會由自己嘅進度開始。
+          </p>
+          <p>
+            如已啟用付費批改，重新登入，揀「海外監査 → 電話練習 →
+            青木」，聽完之後撳「AI添削」。只有自己確認再提交，先會用到 API。請用虛構資料。
+          </p>
+        </details>
         <details>
           <summary>日後管理同用量</summary>
           <p>
@@ -163,7 +280,7 @@
           </p>
         </details>
       </section>
-      <footer>日本語日和　·　Google Cloud 安裝指引</footer>
+      <footer>日本語日和　·　呢頁唔會收集密碼、密鑰或邀請碼。</footer>
     </main>
   </body>
 </html>
