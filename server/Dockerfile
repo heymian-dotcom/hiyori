@@ -2,10 +2,10 @@ FROM python:3.12-slim
 WORKDIR /app
 ENV PYTHONDONTWRITEBYTECODE=1 PYTHONUNBUFFERED=1 COACH_MODE=off PORT=8080 COACH_CONTAINER=1
 COPY requirements.txt requirements-mock.txt ./
-# An optional local CA bundle can be mounted during builds behind a corporate proxy.
-RUN --mount=type=secret,id=pip_ca \
-    if [ -f /run/secrets/pip_ca ]; then export PIP_CERT=/run/secrets/pip_ca; fi \
-    && python -m pip install --no-cache-dir --disable-pip-version-check --only-binary=:all: -r requirements.txt \
+# Cloud Shell and Cloud Build can use different Docker builders. This build
+# requires neither a BuildKit-only mount nor any local certificate or secret.
+RUN python -m pip install --no-cache-dir --disable-pip-version-check --only-binary=:all: \
+        --timeout=60 --retries=4 --progress-bar=off -r requirements.txt \
     && python -m pip check
 COPY --chown=65532:65532 coach/ ./coach/
 USER 65532:65532

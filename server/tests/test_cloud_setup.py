@@ -347,9 +347,18 @@ def test_remote_install_after_local_upload_failure_without_recreating_data(cloud
             assert "--service-account=" + remote["serviceAccount"] in args
             path = Path(next(a.split("=", 1)[1] for a in args if a.startswith("--config=")))
             plan = json.loads(path.read_text())
-            assert plan["options"] == {"logging": "NONE"}
+            assert plan["options"] == {"logging": "CLOUD_LOGGING_ONLY"}
             assert plan["images"] == [remote["results"]["images"][0]["name"]]
-            assert len(plan["steps"]) == 1 and plan["steps"][0]["name"] == "gcr.io/cloud-builders/docker"
+            assert [s["id"] for s in plan["steps"]] == [
+                "check-context",
+                "get-python",
+                "build-service",
+                "test-service",
+            ]
+            assert all(s["name"] == "gcr.io/cloud-builders/docker" for s in plan["steps"])
+            assert "--network=none" in plan["steps"][-1]["args"]
+            assert "DOCKER_BUILDKIT" not in str(plan)
+            assert "--mount" not in (root / "server/Dockerfile").read_text()
             assert "OPENAI" not in str(plan) and "secret" not in str(plan)
             captured.append(path)
             return {"id": remote["id"]}
@@ -367,7 +376,17 @@ def test_remote_install_after_local_upload_failure_without_recreating_data(cloud
     grant = next(a for a in app.calls if a[:3] == ("artifacts", "repositories", "add-iam-policy-binding"))
     assert "--member=serviceAccount:" + app.builder in grant
     assert "--role=roles/artifactregistry.writer" in grant and grant[3] == installer.REPO
-    assert not any(app.builder in str(a) for a in app.calls if a[0] in {"projects", "secrets", "firestore"})
+    assert not any(app.builder in str(a) for a in app.calls if a[0] in {"secrets", "firestore"})
+    assert [a for a in app.calls if a[0] == "projects" and app.builder in str(a)] == [
+        (
+            "projects",
+            "add-iam-policy-binding",
+            app.project,
+            "--member=serviceAccount:" + app.builder,
+            "--role=roles/logging.logWriter",
+            "--condition=None",
+        )
+    ]
     deployed = next(a for a in app.calls if a[:2] == ("run", "deploy"))
     assert "--image=" + app.repository + "@sha256:" + "4" * 64 in deployed
     assert "--clear-secrets" in deployed and not app.admin
@@ -411,3 +430,93 @@ def test_cloud_build_declined_or_unknown_service_account(cloud, monkeypatch):
     with pytest.raises(installer.Stop):
         cloud.cloud_build(REVISION)
     assert not any("add-iam-policy-binding" in a for a in cloud.calls)
+
+
+@pytest.mark.parametrize(
+    "failure,phrase",
+    [
+        ("PUSH_FAILED", "Artifact Registry"),
+        ("PUSH_NOT_AUTHORIZED", "寫入權限"),
+        ("PUSH_IMAGE_NOT_FOUND", "搵唔到指定映像"),
+        ("FETCH_SOURCE_FAILED", "GitHub"),
+        ("LOGGING_FAILURE", "日誌失敗"),
+        ("USER_BUILD_STEP", "建置階段"),
+        (None, "未有詳細步驟記錄"),
+    ],
+)
+def test_diagnose_old_build_only_reads_own_project(cloud, failure, phrase, capsys):
+    sample = os.urandom(24).hex()
+    job = dict(remote_job(cloud), status="FAILURE", options={"logging": "NONE"})
+    job["failureInfo"] = {"type": failure, "detail": sample}
+    other = dict(job, serviceAccount=cloud.actor, status="SUCCESS")
+    cloud.extra[("builds", "list")] = [other, job]
+    cloud.command("diagnose")
+    assert [(a[0], a[1]) for a in cloud.calls] == [("projects", "describe"), ("builds", "list")]
+    assert cloud.location in cloud.calls[-1]
+    out = capsys.readouterr().out
+    assert phrase in out and "舊版" in out and sample not in out and "SUCCESS" not in out
+    assert f"region={cloud.region}/{job['id']}?project={cloud.project}" in out
+
+
+@pytest.mark.parametrize(
+    "detail,hint",
+    [
+        ("ERROR: No matching distribution found for sample", "套件版本"),
+        ("ERROR: BuildKit is enabled but the buildx component is missing", "兼容性"),
+        ("denied: access forbidden", "權限問題"),
+        ("TOOMANYREQUESTS", "下載次數"),
+        ("failed to read dockerfile", "建置檔案"),
+        ("TLS connection refused", "網絡連線"),
+        ("Error processing request", "未完成"),
+    ],
+)
+def test_check_build_logs_limited_to_one_job_and_hidden(cloud, detail, hint, capsys):
+    job = dict(remote_job(cloud), status="FAILURE", options={"logging": "CLOUD_LOGGING_ONLY"})
+    job["steps"] = [{"status": "SUCCESS"}, {"id": "build-service", "status": "FAILURE", "exitCode": 1}]
+    sample = os.urandom(24).hex()
+    job["statusDetail"] = sample
+    cloud.extra[("builds", "list")] = [job]
+    cloud.extra[("logging", "read")] = [{"textPayload": detail + " " + sample}, {"jsonPayload": sample}]
+    cloud.command("diagnose")
+    assert len(cloud.calls) == 3 and cloud.calls[-1][:2] == ("logging", "read")
+    assert cloud.calls[-1][2] == 'resource.type="build" AND resource.labels.build_id="synthetic-12345"'
+    out = capsys.readouterr().out
+    assert "建置服務容器未完成（退出碼 1）" in out and hint in out and sample not in out
+
+
+def test_unknown_build_is_not_queried_or_printed(cloud, capsys):
+    job = dict(remote_job(cloud), status="FAILURE", options={"logging": "CLOUD_LOGGING_ONLY"})
+    job["id"] = 'something" OR "invalid'
+    other = remote_job(cloud)
+    other["source"]["gitSource"]["url"] = "https://invalid.example/other.git"
+    cloud.extra[("builds", "list")] = [job, other]
+    with pytest.raises(installer.Stop, match="未搵到日語建置"):
+        cloud.command("diagnose")
+    assert len(cloud.calls) == 2 and "invalid" not in capsys.readouterr().out
+
+
+def test_retry_failed_same_revision_requires_confirmation(cloud, monkeypatch):
+    cloud.extra[("builds", "list")] = [dict(remote_job(cloud), status="FAILURE")]
+    monkeypatch.setattr("builtins.input", lambda _: "n")
+    with pytest.raises(installer.Stop, match="停止"):
+        cloud.cloud_build(REVISION)
+    assert not any(
+        a[:2] in [("builds", "submit"), ("run", "deploy")] or "add-iam-policy-binding" in a
+        for a in cloud.calls
+    )
+
+
+def test_check_build_then_menu_never_calls_setup_on_its_own(monkeypatch):
+    selected = []
+    monkeypatch.setattr(
+        installer.sys, "argv", ["hiyori_cloud.py", PROJECT, "--region", "asia-northeast1", "--check-build"]
+    )
+    monkeypatch.setattr(installer.os, "umask", lambda _: None)
+    monkeypatch.setattr("builtins.input", lambda _: "0")
+    monkeypatch.setattr(installer.Cloud, "command", lambda c, action, *_: selected.append((c.region, action)))
+    installer.main()
+    assert selected == [("asia-northeast1", "diagnose")]
+    installer.sys.argv.insert(2, "cloud-build")
+    with pytest.raises(installer.Stop, match="其他操作"):
+        installer.main()
+    assert selected == [("asia-northeast1", "diagnose")]

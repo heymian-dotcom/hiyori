@@ -28,8 +28,9 @@ d=$(mktemp -d) && git clone --depth 1 https://github.com/heymian-dotcom/hiyori.g
 如果 Docker 顯示「FINISHED」，之後上傳去 Artifact Registry 出現 `connection refused`，唔需要刪除或轉移 Firestore。新版選項 1 只會為暫時網絡故障重試同一個映像，最多嘗試三次。權限或者憑證錯誤唔會自動重試。
 
 1. 舊版管理選單先揀 0。喺同一個 Git 目錄可執行 `git pull --ff-only`，或者照第 4 步喺新嘅 Cloud Shell 重新下載。重開選單要用返同一個項目同地區。
-2. 揀 **11**，核對費用後確認。Google 會喺所選地區用 [Cloud Build](https://cloud.google.com/build/pricing) 讀取呢個公開 GitHub 倉庫嘅指定提交，只建置 `server`。會啟用 Cloud Build API，同埋為 `hiyori-coach-build` 專用身份授予日語容器倉庫嘅 Writer 權限。唔會向建置身份授予 Firestore 或 Secret 讀取權，唔使用預設 Compute 身份。呢個步驟可能有額外費用，唔會自動開啟 OpenAI。
-3. 等到「已通過」再複製服務網址。中途斷線可用同一個版本再揀 11，會先查進行中或成功嘅建置。只有來源、身份同映像摘要確認後先會部署。Google Cloud Build 歷史會保留作業狀態。不另設原始碼暫存桶或建置日誌。失敗之後再次提交，或者改用另一個提交版本，可能會另計費用。
+2. 如果 **Cloud Build 已經試過但未成功**，先揀 **12**。亦可喺第 4 步指令最後加 ` --check-build`，先睇上次日語建置結果再入選單。只檢查指定地區最近 30 項中屬於呢個遊戲嘅最新一項，唔會啟用服務或重送建置。舊版本冇保存詳細日誌，可能只見到狀態同退出碼。見到 `WORKING` 或 `QUEUED` 先等候，見到 `SUCCESS` 就揀 4 檢查服務。
+3. 確認需要建置先揀 **11**，核對權限同費用後確認。Google 會喺所選地區用 [Cloud Build](https://cloud.google.com/build/pricing) 讀取呢個公開 GitHub 倉庫嘅指定提交，只建置 `server`。會啟用 Cloud Build 同 Cloud Logging API，為 `hiyori-coach-build` 專用身份授予日語容器倉庫嘅 Writer 權限及項目 `roles/logging.logWriter`。唔會向建置身份授予 Firestore、日誌或 Secret 讀取權，唔使用預設 Compute 身份。Google 可能收取建置同[日誌費用](https://cloud.google.com/logging/pricing)，唔會自動開啟 OpenAI。
+4. 等到「已通過」再複製服務網址。中途斷線可用同一個版本再揀 11，會先查進行中或成功嘅建置。只有來源、身份同映像摘要確認後先會部署。新建置逐步檢查服務檔案、下載 Python、建置、隔離網絡測試載入，再由 Google 上傳映像。Cloud Logging 會保存建置輸出，不另設儲存桶。管理工具會針對已核對嘅建置編號讀取最近 30 日最多 100 項記錄，只顯示預先定義嘅提示。請限制日誌存取，唔好轉發原始日誌。失敗後改用另一個提交版本或者重新建置可能另計費用。
 
 ## 同事點玩
 
@@ -53,6 +54,7 @@ d=$(mktemp -d) && git clone --depth 1 https://github.com/heymian-dotcom/hiyori.g
 | 9　停用 | 停用指定登入名並取消全部登入。保留進度，需新重設碼先可重新啟用。 |
 | 10　撤回 | 用下載檔案代號撤回未使用嘅碼。已登記嘅帳戶請用 9。 |
 | 11　接續上傳 | 改由 Google Cloud Build 讀取公開版本，喺同一地區建置、上傳同部署。 |
+| 12　查建置 | 只顯示最近一次日語建置嘅結果同 Google 記錄連結。唔會重送。 |
 
 原始私密檔案喺 `~/.hiyori/PROJECT_ID/private/`，權限 0600。Cloud Shell 關閉後可能清除舊檔，請用合適嘅密碼管理工具。碼遺失或外洩就撤回，已登記嘅帳戶可以停用同重設。管理指令需要 Google ADC，Cloud Shell 預設提供。管理員功能唔會部署為公開 API。程式使用本機 Python 3.11 以上嘅虛擬環境，不需長效 Google 金鑰。
 

@@ -13,7 +13,7 @@
     <title>日本語日和 · Google Cloud 安裝指引</title>
     <link rel="stylesheet" href="guide.css?v=4" />
     <link rel="icon" href="../art/shiba.webp" />
-    <script defer src="guide.js?v=4"></script>
+    <script defer src="guide.js?v=5"></script>
   </head>
   <body>
     <main>
@@ -29,7 +29,7 @@
           >安裝手冊</a
         >揀好 Project ID。
       </p>
-      <nav aria-label="跳到指定步驟">
+      <nav id="normalSteps" aria-label="跳到指定步驟">
         <button type="button" data-step="install">已見選單</button>
         <button type="button" data-step="address">搵服務網址</button>
         <button type="button" data-step="ai">接駁 AI</button>
@@ -75,10 +75,11 @@
         <p id="copyHelp">先複製，再用同一個 Google 帳戶登入。</p>
         <div id="repair" hidden>
           <b id="repairRegion"></b>
-          <p>舊選單先打 <kbd>0</kbd> ↩，見到 <kbd>$</kbd> 就貼下面嘅指令。唔使刪除已建立嘅資料庫。</p>
-          <p>
-            見到新選單，揀 <kbd>11</kbd> ↩。Google Cloud Build 可能另收費。核對項目同地區後，同意先打
-            <kbd>y</kbd> ↩。
+          <p id="checkAction" hidden>有選項 <kbd>12</kbd> 就直接揀佢，唔使更新。</p>
+          <p>舊選單先打 <kbd>0</kbd> 再撳 <kbd>↩</kbd>。見到 <kbd>$</kbd> 先貼指令。</p>
+          <p id="repairAction">
+            見到新選單，揀 <kbd>11</kbd> ↩。Google Cloud Build
+            同建置日誌可能另收費。核對項目同地區後，同意先打 <kbd>y</kbd> ↩。
           </p>
         </div>
         <button id="copy" disabled>複製安裝指令</button>
@@ -100,7 +101,18 @@
           <small>見到呢個位置先貼指令</small
           ><samp>(<span data-project></span>)$ <i aria-hidden="true"></i></samp>
         </div>
-        <p>
+        <div hidden id="checkResult">
+          <div class="note">
+            <b>睇「日語建置」嗰行同下一行</b>
+            <p>只需分享呢兩行。唔好傳電郵、登入名、密碼、邀請碼或密鑰。</p>
+          </div>
+          <p><b>FAILURE</b> 代表上次未完成。舊版冇詳細日誌，有機會只見到失敗步驟。唔好連續揀 11。</p>
+          <p>
+            見到 <b>WORKING</b> 或 <b>QUEUED</b>，請等候。見到 <b>SUCCESS</b> 就揀 <kbd>4</kbd> 檢查服務。
+          </p>
+          <a class="action" id="backLink" href="#retry">睇接續安裝方法 →</a>
+        </div>
+        <p id="menuHelp">
           已經見到「請輸入數字」，而地區正確，就直接去第 3 步。想重新開選單就先打 <kbd>0</kbd> 再撳
           <kbd>↩</kbd>。安裝緊就等佢完成。
         </p>
@@ -110,7 +122,7 @@
           <p>
             指令會下載<a href="https://github.com/heymian-dotcom/hiyori/blob/main/scripts/hiyori_cloud.py"
               >公開嘅安裝程式</a
-            >，再打開管理選單。未確認前唔會建立服務。
+            >，再打開管理選單。指令有 <b>--check-build</b> 就會先檢查最近一次日語建置。未確認前唔會建立服務。
           </p>
         </details>
         <details>
@@ -124,7 +136,7 @@
           <summary>貼咗指令，仲係黑底白色游標</summary>
           <p>
             如果游標仲喺指令最後，撳一次 <kbd>↩</kbd>。如果已經去咗新一行，等佢下載完，唔使重複貼。
-            見到「請輸入數字」就去第 3 步。如果見到新一行以 <kbd>$</kbd> 結尾，就先睇上面有冇錯誤提示。
+            見到「請輸入數字」就可以用選單。如果見到新一行以 <kbd>$</kbd> 結尾，就先睇上面有冇錯誤提示。
           </p>
         </details>
       </section>
@@ -160,15 +172,18 @@
           </p>
         </details>
         <details>
-          <summary>第 3 / 4 步上傳顯示 connection refused</summary>
+          <summary>第 3 / 4 步上傳或 Google 建置失敗</summary>
+          <p>見到「Google 建置未成功」，先揀 <kbd>12</kbd>。如果選單只去到 11，請撳下面嘅檢查指引更新。</p>
+          <a class="action" id="checkLink" href="#check">只查上次建置結果 →</a>
           <p>
             如果畫面有「FINISHED」同「push」，代表建置完成，但連唔到 Google 容器倉庫。舊版可以先用
             <kbd>1</kbd> 重試一次。新版會自動重試上傳，最多三次。
           </p>
           <p>
             如果繼續失敗，可以用 <kbd>11</kbd> 交俾 Google Cloud Build
-            喺同一地區重新建置同上傳。服務會讀取呢個遊戲嘅公開 GitHub 版本，建立獨立建置帳戶，可能另收 Google
-            費用。唔需要 OpenAI 密鑰。
+            喺同一地區重新建置同上傳。服務會讀取呢個遊戲嘅公開 GitHub
+            版本。獨立建置帳戶可以寫入日語容器倉庫同項目日誌，建置同日誌可能另收 Google 費用。唔需要 OpenAI
+            密鑰。
           </p>
           <p>
             斷線後可重開同地區嘅選單，再揀
