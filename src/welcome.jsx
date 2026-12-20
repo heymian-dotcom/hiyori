@@ -19,10 +19,22 @@ import { Art, Help } from './ui'
 import { members } from 'virtual:hiyori-coach'
 import { emptyProfile } from './study'
 import { cleanName, validName, validPassword, availableLegacy, legacySnapshot, speakers } from './progress'
-import { loginLocal, signupLocal, restoreFile, hasLocal } from './privateSave'
+import { loginLocal, signupLocal, restoreFile, hasLocal, hasLocalFor } from './privateSave'
 import { messages, LevelSelect, Plan, Portraits } from './profiles'
+import { groupLink, groupPrefix } from './groupLink'
+import { GroupNames } from './groupEntry'
 
 const base = 'https://heymian-dotcom.github.io/hiyori/#play'
+
+function StudyOptions({ compact, quickCopy, expanded, children }) {
+  if (!compact) return children
+  return (
+    <details className="groupOptions" open={expanded}>
+      <summary>{quickCopy ? '別の始め方を選ぶ' : 'レベル・学習設定・記録の引き継ぎ'}</summary>
+      {children}
+    </details>
+  )
+}
 
 export function ShareLink({ advanced = false }) {
   const url = advanced ? base + '/N1' : base
@@ -58,7 +70,11 @@ export function ShareLink({ advanced = false }) {
   )
 }
 
-export function Welcome({ path, open, guest, banner, pendingGuest }) {
+export function Welcome({ path, open, guest, banner, pendingGuest, ordinary }) {
+  const group = groupLink(path)
+  const [chosen, choose] = useState(null)
+  const [checking, checkName] = useState('')
+  const [retry, failed] = useState('')
   const [, player, suffix] = path.split('/')
   const advanced = [player, suffix].some((part) => part?.toLowerCase() === 'n1')
   const named = speakers.find((name) => name.toLowerCase() === player?.toLowerCase())
@@ -76,13 +92,15 @@ export function Welcome({ path, open, guest, banner, pendingGuest }) {
   })
   const [source, select] = useState(pendingGuest ? 'guest' : 'new')
   const [draft, stage] = useState(null)
-  const suggested = named || ''
+  const suggested = chosen?.name || named || ''
   const inviteField = useRef()
+  const copiedProfile = useRef()
   const title = useRef()
   const active = useRef(true)
   const isNew = screen === 'create'
   const comeBack = screen === 'login'
   const enrolling = isNew || screen === 'setup'
+  const quickCopy = isNew && cloud && source === 'sameDevice' && !!chosen
   useEffect(
     () => () => {
       active.current = false
@@ -98,9 +116,37 @@ export function Welcome({ path, open, guest, banner, pendingGuest }) {
     setCloud(online)
     setScreen(to)
     if (to === 'welcome') {
+      choose(null)
+      copiedProfile.current = null
+      failed('')
       draft?.close?.().catch(() => {})
       stage(null)
       select(pendingGuest ? 'guest' : 'new')
+    }
+  }
+  async function pick(name, forceDevice = false) {
+    if (checking || !group?.names.includes(name)) return
+    checkName(name)
+    failed('')
+    warn('')
+    try {
+      const [status, local] = await Promise.all([
+        members && !forceDevice ? members.groupStatus(group.invite) : 'device',
+        hasLocalFor(name),
+      ])
+      if (!active.current) return
+      const online = status === 'ready' || status === 'expired'
+      const speaker = speakers.find((s) => s.toLowerCase() === name)
+      choose({ name, status, local })
+      setInitial({ ...emptyProfile(), avatar: speaker || 'shiba', speaker: speaker || 'Amanda' })
+      select(online && local ? 'sameDevice' : pendingGuest ? 'guest' : 'new')
+      change(status === 'expired' || (!online && local) ? 'login' : 'create', online)
+    } catch {
+      if (!active.current) return
+      failed(name)
+      warn('招待を確認できません。通信を確認して、もう一度自分の名前を選んでください。')
+    } finally {
+      if (active.current) checkName('')
     }
   }
   async function getDemo() {
@@ -143,13 +189,13 @@ export function Welcome({ path, open, guest, banner, pendingGuest }) {
     const fields = e.currentTarget.elements
     warn('')
     wait(true)
-    const name = cleanName(fields.userName?.value || '')
+    const name = chosen?.name || cleanName(fields.userName?.value || '')
     const pass = fields.secret?.value
     let registering = false
     try {
       if (screen !== 'setup') {
         if (!validName(name) || !validPassword(pass)) throw Error('invalid_registration')
-        if (isNew && fields.again.value !== pass) throw Error('mismatch')
+        if (isNew && !quickCopy && fields.again.value !== pass) throw Error('mismatch')
       }
       if (comeBack) {
         const person = cloud ? await members.enter(name, pass) : await loginLocal(name, pass)
@@ -162,12 +208,20 @@ export function Welcome({ path, open, guest, banner, pendingGuest }) {
           return
         }
         stage(person)
+        if (source === 'sameDevice') select('device')
         change('setup', true)
         return
       }
       let moved = null
       let profile = initial
-      if (speakers.includes(source)) {
+      if (screen === 'setup' && source === 'sameDevice') {
+        profile = copiedProfile.current
+      } else if (quickCopy) {
+        // Verify the local password and explicit consent before contacting the team service.
+        if (!fields.transfer?.checked) throw Error('invalid_registration')
+        profile = (await loginLocal(name, pass)).profile
+        copiedProfile.current = profile
+      } else if (speakers.includes(source)) {
         moved = legacySnapshot(source)
         profile = moved.profile
       } else if (source === 'guest') profile = pendingGuest
@@ -182,10 +236,13 @@ export function Welcome({ path, open, guest, banner, pendingGuest }) {
       if (!active.current) return
       let person = draft
       if (screen !== 'setup') {
-        const invite = cloud ? inviteField.current.value.trim() : ''
+        if (cloud && chosen && chosen.status !== 'ready') throw Error('invalid_invite')
+        const invite = cloud ? group?.invite || inviteField.current.value.trim() : ''
         if (cloud && !/^[\w-]{24}$/.test(invite)) throw Error('invalid_invite')
         registering = cloud
-        person = cloud ? await members.enter(name, pass, invite) : await signupLocal(name, pass, profile)
+        person = cloud
+          ? await members.enter(name, pass, invite, !!chosen)
+          : await signupLocal(name, pass, profile)
         registering = false
         if (cloud && person.profile) {
           // An operator-authorized password reset always retains existing progress.
@@ -197,21 +254,46 @@ export function Welcome({ path, open, guest, banner, pendingGuest }) {
       await saveFirst(person, profile, moved)
     } catch (err) {
       const kind = registering && err.message === 'network' ? 'save_first' : err.message
-      warn(messages[kind] || messages.network)
+      if (chosen && ['name_taken', 'invalid_invite'].includes(kind)) {
+        warn('この名前は登録済みか、招待が無効です。登録済みの方はログインしてください。')
+      } else warn(messages[kind] || messages.network)
     } finally {
       if (active.current) wait(false)
     }
   }
   const privateMode = cloud ? 'チームアカウント' : 'この端末だけの記録'
   const returning = localProfiles || !!members
-  const subtitle = cloud
-    ? '招待コードは初回だけ。次からは名前とパスワードで、別の端末からも続けられます。'
-    : 'このブラウザに暗号化して保存します。機種変更の前にバックアップを取ってください。'
+  function subtitle() {
+    if (chosen?.status === 'expired' && cloud)
+      return '招待の期限が切れました。登録済みの方はログインできます。'
+    if (chosen && !cloud && chosen.status === 'pending')
+      return 'チームの準備中です。今はこの端末に保存します。開通後、同じ招待リンクから記録を移せます。'
+    if (comeBack)
+      return cloud
+        ? 'チームの名前とパスワードで、前回の続きから。'
+        : 'このブラウザで作った名前とパスワードを入力してください。'
+    if (quickCopy) return 'この端末の学習記録を、チームの個人アカウントに引き継げます。'
+    if (chosen && cloud && isNew)
+      return '自分専用のパスワードを決めてください。登録後は別の端末でも続けられます。'
+    return cloud
+      ? '招待コードは初回だけ。次からは名前とパスワードで、別の端末からも続けられます。'
+      : 'このブラウザに暗号化して保存します。機種変更の前にバックアップを取ってください。'
+  }
   const mainButton = returning ? 'ログイン' : '自分の記録を作る'
   return (
     <main className="welcome accountWelcome">
       <section className={'panel startScreen ' + (screen === 'welcome' ? '' : 'accountSetup')}>
-        {screen === 'welcome' ? (
+        {screen === 'welcome' && group ? (
+          <GroupNames
+            names={group.names}
+            pick={pick}
+            pending={checking}
+            ordinary={ordinary}
+            retry={retry}
+            device={() => pick(retry, true)}
+            error={error}
+          />
+        ) : screen === 'welcome' ? (
           <>
             <img
               className="cover"
@@ -226,6 +308,11 @@ export function Welcome({ path, open, guest, banner, pendingGuest }) {
                 <i /> 電話練習 {members?.demo && <b>デモ</b>}
               </div>
               <h1 ref={title}>{advanced ? '本社への提言に挑戦' : '自分のペースで、今日も一歩。'}</h1>
+              {path.startsWith(groupPrefix) && (
+                <p className="formProblem" role="alert">
+                  招待リンクが途中で切れています。グループの元のメッセージから開き直してください。
+                </p>
+              )}
               {banner && (
                 <p className="formProblem" role="status">
                   {banner}
@@ -295,32 +382,56 @@ export function Welcome({ path, open, guest, banner, pendingGuest }) {
               </span>
               <Art id="shiba" />
             </div>
-            <h1 tabIndex={-1} ref={title}>
-              {comeBack
-                ? 'おかえりなさい'
-                : screen === 'setup'
-                  ? '最初の記録を選びましょう'
-                  : cloud
-                    ? '招待コードで登録'
-                    : '自分の記録を作る'}
+            <h1 tabIndex={-1} ref={title} className={chosen ? 'groupHeading' : undefined}>
+              {chosen && screen !== 'setup' ? (
+                <>
+                  <b>{chosen.name}</b> さん{comeBack ? '、おかえりなさい' : '、ようこそ'}
+                </>
+              ) : comeBack ? (
+                'おかえりなさい'
+              ) : screen === 'setup' ? (
+                '最初の記録を選びましょう'
+              ) : cloud ? (
+                '招待コードで登録'
+              ) : (
+                '自分の記録を作る'
+              )}
             </h1>
-            <p>
-              {comeBack
-                ? cloud
-                  ? 'チームの名前とパスワードで、前回の続きから。'
-                  : 'このブラウザで作った名前とパスワードを入力してください。'
-                : subtitle}
-            </p>
+            <p>{subtitle()}</p>
             <Help
               text={
-                cloud
-                  ? '首次登記要用管理員私下俾你嘅一次性邀請碼。之後淨係要登入名同密碼。如果忘記密碼，請搵管理員申請重設碼，再用原有登入名登記。'
-                  : '呢份係本機存檔。唔好用公司電郵密碼。忘記密碼就無法解鎖，清除瀏覽器資料前請先備份。'
+                chosen
+                  ? cloud
+                    ? '唔使再輸入邀請碼。新帳戶用自己嘅密碼，最少 10 個字。註冊過就揀「ログイン」。如有本機紀錄，可以選擇複製到個人雲端帳戶。'
+                    : '而家嘅進度會加密儲喺呢個瀏覽器。雲端開通後，用同一部手機、同一個瀏覽器撳返群組連結，再揀自己個名就可以轉移。'
+                  : cloud
+                    ? '首次登記要用管理員私下俾你嘅一次性邀請碼。之後淨係要登入名同密碼。如果忘記密碼，請搵管理員申請重設碼，再用原有登入名登記。'
+                    : '呢份係本機存檔。唔好用公司電郵密碼。忘記密碼就無法解鎖，清除瀏覽器資料前請先備份。'
               }
             />
-            <form onSubmit={submit} key={screen} autoComplete="off">
+            {chosen?.status === 'ready' && cloud && screen !== 'setup' && (
+              <div className="groupModes" role="group" aria-label="アカウント">
+                <button
+                  type="button"
+                  disabled={busy}
+                  aria-pressed={isNew}
+                  onClick={() => change('create', true)}
+                >
+                  初めての方
+                </button>
+                <button
+                  type="button"
+                  disabled={busy}
+                  aria-pressed={comeBack}
+                  onClick={() => change('login', true)}
+                >
+                  ログイン
+                </button>
+              </div>
+            )}
+            <form onSubmit={submit} key={screen + (cloud ? '-team' : '-local')} autoComplete="off">
               <fieldset disabled={busy}>
-                {isNew && cloud && (
+                {isNew && cloud && !chosen && (
                   <label>
                     招待コード
                     <div className="invitation">
@@ -346,31 +457,35 @@ export function Welcome({ path, open, guest, banner, pendingGuest }) {
                 )}
                 {screen !== 'setup' && (
                   <>
+                    {chosen ? (
+                      <input type="hidden" name="userName" value={chosen.name} autoComplete="username" />
+                    ) : (
+                      <label>
+                        ログイン名
+                        <input
+                          name="userName"
+                          defaultValue={suggested}
+                          required
+                          maxLength={48}
+                          spellCheck={false}
+                          autoComplete="username"
+                          autoCapitalize="off"
+                          placeholder="2〜24文字のニックネーム"
+                        />
+                      </label>
+                    )}
                     <label>
-                      ログイン名
-                      <input
-                        name="userName"
-                        defaultValue={suggested}
-                        required
-                        maxLength={48}
-                        spellCheck={false}
-                        autoComplete="username"
-                        autoCapitalize="off"
-                        placeholder="2〜24文字のニックネーム"
-                      />
-                    </label>
-                    <label>
-                      パスワード
+                      {quickCopy ? 'この端末のパスワード' : 'パスワード'}
                       <input
                         name="secret"
                         type="password"
                         maxLength={128}
                         required
-                        autoComplete={comeBack ? 'current-password' : 'new-password'}
+                        autoComplete={comeBack || quickCopy ? 'current-password' : 'new-password'}
                         placeholder="10文字以上"
                       />
                     </label>
-                    {isNew && (
+                    {isNew && !quickCopy && (
                       <label>
                         パスワードをもう一度
                         <input
@@ -386,62 +501,89 @@ export function Welcome({ path, open, guest, banner, pendingGuest }) {
                 )}
                 {enrolling && (
                   <>
-                    <label>
-                      始め方
-                      <select value={source} onChange={(e) => select(e.target.value)}>
-                        <option value="new">新しい記録で始める</option>
-                        {pendingGuest && <option value="guest">いまの体験から続ける</option>}
-                        {legacy.map((s) => (
-                          <option key={s} value={s}>
-                            以前の記録を移す ・ {s}
-                          </option>
-                        ))}
-                        {cloud && localProfiles && <option value="device">この端末の個人記録をコピー</option>}
-                        <option value="file">暗号化バックアップから復元</option>
-                      </select>
-                    </label>
-                    {speakers.includes(source) && (
+                    {quickCopy && (
                       <label className="gateConsent">
-                        <input type="checkbox" required key={source} />
+                        <input type="checkbox" name="transfer" required />
                         <span>
-                          {source}{' '}
-                          は自分の記録です。新しい保存先への移行後、以前の共有データからこの記録だけを削除します。
+                          このパスワードでチームに登録し、端末の学習記録を自分のクラウドにコピーします。
                         </span>
                       </label>
                     )}
-                    {source === 'file' && (
-                      <>
-                        <label>
-                          記録ファイル
-                          <input type="file" name="backup" required accept=".hiyori,application/json" />
+                    <StudyOptions
+                      compact={chosen && screen !== 'setup'}
+                      quickCopy={quickCopy}
+                      expanded={source !== 'new' && source !== 'sameDevice'}
+                    >
+                      <label>
+                        始め方
+                        <select value={source} onChange={(e) => select(e.target.value)}>
+                          <option value="new">新しい記録で始める</option>
+                          {chosen?.local && cloud && isNew && (
+                            <option value="sameDevice">この端末の記録を引き継ぐ</option>
+                          )}
+                          {source === 'sameDevice' && screen === 'setup' && (
+                            <option value="sameDevice">引き継ぐ記録をもう一度保存</option>
+                          )}
+                          {pendingGuest && <option value="guest">いまの体験から続ける</option>}
+                          {legacy.map((s) => (
+                            <option key={s} value={s}>
+                              以前の記録を移す ・ {s}
+                            </option>
+                          ))}
+                          {cloud && localProfiles && (
+                            <option value="device">この端末の個人記録をコピー</option>
+                          )}
+                          <option value="file">暗号化バックアップから復元</option>
+                        </select>
+                      </label>
+                      {speakers.includes(source) && (
+                        <label className="gateConsent">
+                          <input type="checkbox" required key={source} />
+                          <span>
+                            {source}{' '}
+                            は自分の記録です。新しい保存先への移行後、以前の共有データからこの記録だけを削除します。
+                          </span>
                         </label>
-                        <label>
-                          バックアップ用パスワード
-                          <input type="password" name="unlock" autoComplete="off" required />
-                        </label>
-                      </>
-                    )}
-                    {source === 'device' && (
-                      <>
-                        <label>
-                          端末のログイン名
-                          <input name="localName" required autoComplete="off" />
-                        </label>
-                        <label>
-                          端末のパスワード
-                          <input type="password" name="unlock" autoComplete="off" required />
-                        </label>
-                      </>
-                    )}
-                    {source === 'new' && (
-                      <>
-                        <h2>アイコン</h2>
-                        <Portraits p={initial} update={setInitial} />
-                        <h2>学習レベル</h2>
-                        <LevelSelect p={initial} update={setInitial} />
-                        <Plan Heading="h2" p={initial} update={setInitial} />
-                      </>
-                    )}
+                      )}
+                      {source === 'file' && (
+                        <>
+                          <label>
+                            記録ファイル
+                            <input type="file" name="backup" required accept=".hiyori,application/json" />
+                          </label>
+                          <label>
+                            バックアップ用パスワード
+                            <input type="password" name="unlock" autoComplete="off" required />
+                          </label>
+                        </>
+                      )}
+                      {source === 'device' && (
+                        <>
+                          <label>
+                            端末のログイン名
+                            <input
+                              name="localName"
+                              defaultValue={chosen?.name || ''}
+                              required
+                              autoComplete="off"
+                            />
+                          </label>
+                          <label>
+                            端末のパスワード
+                            <input type="password" name="unlock" autoComplete="off" required />
+                          </label>
+                        </>
+                      )}
+                      {source === 'new' && (
+                        <>
+                          <h2>アイコン</h2>
+                          <Portraits p={initial} update={setInitial} />
+                          <h2>学習レベル</h2>
+                          <LevelSelect p={initial} update={setInitial} />
+                          <Plan Heading="h2" p={initial} update={setInitial} />
+                        </>
+                      )}
+                    </StudyOptions>
                     <p className="gateNote">
                       {cloud
                         ? '登録すると、レベル・学習設定・成績・途中の練習を個人別にクラウドに保存します。録音や添削の文章は保存しません。'
@@ -463,8 +605,12 @@ export function Welcome({ path, open, guest, banner, pendingGuest }) {
                     'ログイン'
                   ) : screen === 'setup' ? (
                     '保存して始める'
+                  ) : quickCopy ? (
+                    '記録を引き継いで始める'
                   ) : cloud ? (
                     '登録して始める'
+                  ) : chosen ? (
+                    'この端末で始める'
                   ) : (
                     '保存して始める'
                   )}
@@ -472,7 +618,31 @@ export function Welcome({ path, open, guest, banner, pendingGuest }) {
                 </button>
               </fieldset>
             </form>
-            {screen !== 'setup' && (
+            {chosen &&
+              screen !== 'setup' &&
+              chosen.status !== 'ready' &&
+              members &&
+              chosen.status !== 'expired' && (
+                <button
+                  className="gateTransfer"
+                  type="button"
+                  disabled={busy}
+                  onClick={() => change(cloud ? (chosen.local ? 'login' : 'create') : 'login', !cloud)}
+                >
+                  {cloud ? 'この端末の記録に戻る' : '登録済みのチームアカウントでログイン'}
+                </button>
+              )}
+            {chosen?.local && ['ready', 'expired'].includes(chosen.status) && screen !== 'setup' && (
+              <button
+                className="gateTransfer"
+                type="button"
+                disabled={busy}
+                onClick={() => change(cloud || chosen.status === 'expired' ? 'login' : 'create', !cloud)}
+              >
+                {cloud ? '端末の記録だけを開く' : 'チームに戻る'}
+              </button>
+            )}
+            {!chosen && screen !== 'setup' && (
               <button
                 className="gateTransfer"
                 type="button"

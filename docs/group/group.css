@@ -1,0 +1,47 @@
+.notice {
+  font-size: 14px;
+  font-weight: 650;
+  color: #126046;
+}
+.notice:empty {
+  display: none;
+}
+#state {
+  border-radius: 12px;
+  padding: 10px 12px;
+  color: #81440d;
+  background: #fff3dd;
+  font-weight: 650;
+}
+#state.ready {
+  background: #eaf8f1;
+  color: #126046;
+}
+#roster li {
+  margin: 0;
+}
+.selectable {
+  white-space: pre-wrap;
+  user-select: all;
+  -webkit-user-select: all;
+  font-size: 16px;
+}
+#share:not([hidden]) + #copyMessage,
+.light {
+  color: #126046;
+  background: #eff8f3;
+  border: 1px solid #b5decc;
+  box-shadow: none;
+}
+section {
+  padding: 18px;
+}
+@media (max-width: 365px) {
+  section {
+    padding: 15px;
+  }
+  button,
+  .action {
+    font-size: 15px;
+  }
+}

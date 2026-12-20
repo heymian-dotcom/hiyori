@@ -8,6 +8,128 @@
     0 5px #7054290a,
     0 16px 42px #8853110a;
 }
+.groupEntry .gateBody {
+  padding-top: 18px;
+}
+.groupEntry h1 {
+  font-size: clamp(17px, 5vw, 22px);
+  margin: 8px 0 17px;
+}
+.groupNames,
+.groupModes {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 12px 10px;
+}
+.groupNames button {
+  border: 1px solid #b7dbcd;
+  border-radius: 15px;
+  box-shadow: 0 3px #d5eee5;
+  background: #f4fbf8;
+  color: #135f50;
+  display: flex;
+  align-items: center;
+  min-height: 55px;
+  gap: 9px;
+  padding: 8px 10px;
+  font-weight: 750;
+  font-size: 17px;
+  text-align: left;
+  overflow-wrap: anywhere;
+}
+.groupNames b {
+  flex: none;
+  width: 30px;
+  height: 30px;
+  border-radius: 50%;
+  display: grid;
+  place-items: center;
+  background: #d5efe3;
+  color: #13634d;
+  font-size: 14px;
+}
+.groupNames button:nth-child(3n + 2) b {
+  background: #ffe6c5;
+  color: #8f4714;
+}
+.groupNames button:nth-child(3n) b {
+  background: #daebff;
+  color: #345a85;
+}
+.groupNames button svg {
+  margin-left: auto;
+  flex: none;
+}
+.groupNames button:hover:not(:disabled),
+.groupNames button:focus-visible {
+  background: #e4f4ed;
+  border-color: #22785e;
+}
+.groupNames .lucide-loader-circle {
+  animation: accountSpin 1.5s linear infinite;
+}
+.groupWait {
+  margin-top: 12px;
+  font-size: 14px;
+}
+.groupHeading {
+  overflow-wrap: anywhere;
+}
+.groupHeading b {
+  color: #156e54;
+}
+.groupModes {
+  background: #f1f5ef;
+  border-radius: 14px;
+  padding: 4px;
+  margin-top: 15px;
+  gap: 3px;
+}
+.groupModes button {
+  color: #43635a;
+  min-height: 44px;
+  font-size: 15px;
+  font-weight: 700;
+  border-radius: 11px;
+}
+.groupModes button[aria-pressed='true'] {
+  background: white;
+  color: #12604c;
+  box-shadow: 0 2px 4px #39664420;
+}
+.groupOptions {
+  margin-top: 14px;
+}
+.groupOptions summary {
+  color: #216c5a;
+  font-size: 14px;
+  font-weight: 700;
+  cursor: pointer;
+  padding: 10px 0;
+}
+.groupOptions:not([open]) + .gateNote {
+  margin-top: 4px;
+}
+@media (max-width: 410px) {
+  .groupNames button {
+    font-size: 16px;
+    padding-inline: 7px;
+    gap: 6px;
+  }
+  .groupNames b {
+    width: 26px;
+    height: 26px;
+    font-size: 13px;
+  }
+}
+@media (max-width: 350px) {
+  .groupNames b {
+    display: none;
+  }
+  .groupNames button {
+    padding-inline: 12px;
+  }
+}
 .gateBody {
   padding: 23px 34px 28px;
   text-align: center;
@@ -554,6 +676,7 @@
   }
 }
 @media (prefers-reduced-motion: reduce) {
+  .groupNames .lucide-loader-circle,
   .memberSubmit .lucide-loader-circle {
     animation: none;
   }

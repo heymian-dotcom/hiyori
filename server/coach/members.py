@@ -20,6 +20,7 @@ from .progress import Progress, Save
 # Bound memory use independently of the HTTP worker pool and the login rate.
 _KDF = BoundedSemaphore(3)
 INVITE_RE = r"^[A-Za-z0-9_-]{24}$"
+GROUP_ID_RE = r"^[0-9a-f]{64}$"
 
 
 def handle(name: str) -> str:
@@ -49,6 +50,24 @@ class Credentials(Strict):
 
 class Join(Credentials):
     invite: str = Field(pattern=INVITE_RE, repr=False)
+
+
+class GroupStatus(Strict):
+    group_id: str = Field(pattern=GROUP_ID_RE, repr=False)
+
+
+def group_key(group_id):
+    if not re.fullmatch(GROUP_ID_RE, group_id):
+        raise ValueError("Invalid group identifier")
+    # A separate namespace prevents older servers treating a group as a
+    # single unrestricted invitation. Only its SHA-256 identifier is stored.
+    return "invitations/group-" + group_id
+
+
+def group_marker(group_id):
+    # The roster expires with the invitations. A single non-identifying
+    # marker distinguishes a retired link from one awaiting activation.
+    return "config/" + group_key(group_id).split("/")[1]
 
 
 def password_hash(password: str, salt: str) -> str:
@@ -125,17 +144,44 @@ class Members:
             **self._public(saved),
         }
 
-    def join(self, data: Join):
+    def group_status(self, query: GroupStatus):
+        """Never return names, claims, child codes or progress to the group."""
+
+        def state(tx):
+            group = tx.get(group_key(query.group_id))
+            if not group:
+                return "expired" if tx.get(group_marker(query.group_id)) else "pending"
+            return "ready" if group["expires_at"] > self.clock() else "expired"
+
+        return {"state": self.store.run(state)}
+
+    def join_group(self, data: Join):
+        return self.join(data, group=True)
+
+    def join(self, data: Join, *, group=False):
         token = new_secret()
-        link = invite_key(data.invite)
+        ticket = group_key(digest(data.invite)) if group else invite_key(data.invite)
         key = member_key(data.name)
         salt = secrets.token_hex(16)
         hashed = password_hash(data.password, salt)
         uid = secrets.token_hex(16)
 
         def enroll(tx):
+            link = ticket
+            if group:
+                roster = tx.get(ticket)
+                if not roster or roster["expires_at"] <= self.clock():
+                    raise Problem(401, "invalid_invite")
+                link = roster["seats"].get(key.split("/")[1], "")
+                if not re.fullmatch(r"invitations/[0-9a-f]{64}", link):
+                    raise Problem(401, "invalid_invite")
             invitation = tx.get(link)
-            if not invitation or invitation["expires_at"] <= self.clock():
+            if (
+                not invitation
+                or invitation["expires_at"] <= self.clock()
+                or (group and invitation["target"])
+                or invitation.get("member", key) != key
+            ):
                 raise Problem(401, "invalid_invite")
             existing = tx.get(key)
             user_id, version = uid, 1

@@ -14,7 +14,7 @@ from starlette.requests import ClientDisconnect
 
 from .contracts import Feedback, Login, Problem, Submission, decode
 from .ledger import Ledger, MemoryStore, new_secret
-from .members import Credentials, Join, Members
+from .members import Credentials, GroupStatus, Join, Members
 from .progress import Save
 from .settings import Settings
 
@@ -171,14 +171,24 @@ def create_app(config: Settings | None = None, *, ledger=None, provider=None, le
                 raise Problem(401, "invalid_code") from None
             return reply(await db(ledger.login, data.code))
 
-    async def identify(request, registering):
+    @app.post("/v1/groups/status")
+    async def group_status(request: Request):
+        guard(request)
+        try:
+            query = GroupStatus.model_validate(await body(request, 128))
+        except ValueError:
+            raise Problem(422, "invalid_request") from None
+        return reply(await db(members.group_status, query))
+
+    async def identify(request, registering, *, group=False):
         guard(request)
         await db(ledger.login_attempt)
         try:
             data = (Join if registering else Credentials).model_validate(await body(request))
         except ValueError:
             raise Problem(422, "invalid_registration" if registering else "invalid_credentials") from None
-        session = await db(members.join if registering else members.login, data)
+        action = members.join_group if group else members.join if registering else members.login
+        session = await db(action, data)
         # Older cached pages accepted integers only. They must still be able
         # to redeem an invitation, log in and save without losing access.
         if session["remaining_today"] == "unlimited" and request.headers.get("accept") == "*/*":
@@ -188,6 +198,10 @@ def create_app(config: Settings | None = None, *, ledger=None, provider=None, le
     @app.post("/v1/members/register")
     async def register_member(request: Request):
         return await identify(request, True)
+
+    @app.post("/v1/groups/register")
+    async def register_group_member(request: Request):
+        return await identify(request, True, group=True)
 
     @app.post("/v1/members/login")
     async def login_member(request: Request):

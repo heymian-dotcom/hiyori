@@ -251,7 +251,7 @@ def private_directory(path):
 
 
 def team_labels(raw):
-    # Labels are only used to identify codes in the operator's private file.
+    # A group link binds each invitation to the corresponding login name.
     labels = raw.lower().split(",")
     check(
         2 <= len(labels) <= 30
@@ -364,6 +364,29 @@ def policy(url):
         if attempt < 2:
             time.sleep(2**attempt)
     raise Stop("暫時核對唔到批改開關，請用新版管理選單揀 4 再查。")
+
+
+def verify_group(url, group_id):
+    """The identifier can check activation, but cannot redeem a seat."""
+    check(re.fullmatch(r"https://hiyori-coach-[a-z0-9.-]+\.run\.app", url), "請核對 Cloud Run 網址。")
+    request = Request(
+        url + "/v1/groups/status",
+        data=json.dumps({"group_id": group_id}).encode(),
+        headers={"Origin": UI, "Content-Type": "application/json"},
+    )
+    for attempt in range(3):
+        try:
+            with build_opener(NoRedirect()).open(request, timeout=12) as response:
+                if response.status == 200 and response.headers.get("Access-Control-Allow-Origin") == UI:
+                    state = json.loads(response.read(512)).get("state")
+                    check(state != "expired", "原有呢批邀請已到期。已註冊嘅同事可以照常登入。")
+                    if state == "ready":
+                        return
+        except (OSError, ValueError, AttributeError):
+            pass
+        if attempt < 2:
+            time.sleep(2**attempt)
+    raise Stop("暫時確認唔到群組連結。重貼同一條指令可以再查，唔會重開名額。")
 
 
 class Cloud:
@@ -532,6 +555,7 @@ class Cloud:
             "image": containers[0]["image"],
             "model": env.get("OPENAI_MODEL"),
             "unlimited": env.get("COACH_QUOTA") == "unlimited",
+            "groups": env.get("COACH_GROUP_LINKS") == "1",
             "version": str(secret.get("key", "")) if secret.get("name") == SECRET else "",
             "revision": revision,
         }
@@ -882,6 +906,7 @@ class Cloud:
             "COACH_DATABASE": NAME,
             "COACH_ORIGIN": UI,
             "COACH_QUOTA": "unlimited",
+            "COACH_GROUP_LINKS": "1",
         }
         secret = "--clear-secrets"
         if version:
@@ -1008,13 +1033,15 @@ class Cloud:
         check(enabled, "未有可用嘅密鑰版本。請喺呢度撳「新增版本」後再試。\n" + self.secret_url)
         return max(enabled)
 
-    def issue_team(self, labels):
+    def issue_team(self, labels, group_id=None):
         labels = team_labels(",".join(labels))
         folder = private_directory(private_directory(self.home) / "private")
         group = hashlib.sha256(",".join(sorted(labels)).encode()).hexdigest()[:16]
         path = folder / ("team-" + group + ".secret")
-        self.operator("invite-team", "--names", ",".join(labels), "--out", str(path))
-        self.download(path.with_suffix(".txt"))
+        extra = ["--group-id", group_id] if group_id else []
+        self.operator("invite-team", "--names", ",".join(labels), *extra, "--out", str(path))
+        if not group_id:
+            self.download(path.with_suffix(".txt"))
 
     def download(self, path):
         if shutil.which("cloudshell"):
@@ -1040,7 +1067,7 @@ class Cloud:
         print(f"邀請 {len(labels)} 位同事", "、".join(labels))
         print("每人一個七日有效嘅一次性碼，只會下載一份私人文字檔。每人只可以收到自己嗰個碼。")
         print("代號只用嚟分辨邀請碼，唔會預先開帳戶。重跑同一名單會沿用原有邀請。")
-        self.explain_access(model, not service["unlimited"])
+        self.explain_access(model, not service["unlimited"] or not service["groups"])
         action = menu_input("輸入 y 下載邀請碼同開放付費 AI，輸入 i 只下載邀請碼，其他鍵離開 > ")
         check(action in {"y", "i"}, "已停止，冇派碼或更改批改設定。")
         self.issue_team(labels)
@@ -1049,31 +1076,60 @@ class Cloud:
             print("邀請已處理。以下只更新 AI，斷線後可以重貼原指令。", flush=True)
             self.connect(model, confirmed=True)
 
+    def launch_group(self, labels, group_id, model=MODEL):
+        check(re.fullmatch(r"[0-9a-f]{64}", group_id), "請用群組指引複製完整指令。")
+        labels = team_labels(",".join(labels))
+        self.verify()
+        service = self.status()
+        print(f"一條群組連結，{len(labels)} 個獨立帳戶", "、".join(labels))
+        print("持有連結嘅人可以認領未用嘅名字。每個名字只可註冊一次，請勿外傳。")
+        print("邀請由首次發出起七日內有效。舊邀請沿用原有期限，唔需要下載或者分派檔案。")
+        self.explain_access(model, not service["groups"] or not service["unlimited"])
+        action = menu_input("開通群組同付費 AI 請輸入 y。只開通群組輸入 i，其他鍵退出 > ")
+        check(action in {"y", "i"}, "已停止，冇更改設定。")
+        if action == "y":
+            self.connect(model, confirmed=True)
+        elif not service["groups"]:
+            check(service["mode"] == "members", "現有 AI 版本需要同時更新。未更改現有服務。")
+            self.verify(billing=True)
+            image = self.upgrade_image(service)
+            self.deploy(image)
+        updated = self.service()
+        check(updated and updated["groups"], "未能確認群組服務版本。請重貼啟用指令。")
+        self.issue_team(labels, group_id)
+        verify_group(updated["url"], group_id)
+        print("群組連結已開通。只要將同一條遊戲邀請貼入內部 WhatsApp 群組就得。")
+
+    def upgrade_image(self, service, version=None):
+        revision = public_revision()
+        print("用 GitHub 版本", revision[:10], "更新日語服務。")
+        image = self.cloud_build(revision, upgrade=True)
+        check(
+            self.service() == {k: v for k, v in service.items() if k != "policy"}
+            and (version is None or self.secret_version() == version),
+            "建置期間服務或密鑰版本有變更，未覆蓋現有設定。請核對後重試。",
+        )
+        return image
+
     def connect(self, model=MODEL, *, confirmed=False):
         self.verify(billing=True)
         service = self.status()
         version = self.secret_version()
         print(f"選用 Secret Manager 版本 {version}。")
+        upgrade = not service["unlimited"] or not service["groups"]
         if not confirmed:
-            self.explain_access(model, not service["unlimited"])
+            self.explain_access(model, upgrade)
             confirm("確認接駁同開放不限次數嘅付費 AI 批改？")
         if (
             service["mode"] == "live"
+            and not upgrade
             and service["version"] == str(version)
             and service["model"] == model
             and service.get("policy") == "unlimited"
         ):
             print("已啟用不限次數批改，保留現有版本。")
             return
-        image = service["image"]
-        if not service["unlimited"]:
-            revision = public_revision()
-            print("用 GitHub 版本", revision[:10], "更新批改功能。")
-            image = self.cloud_build(revision, upgrade=True)
-            check(
-                self.service() == service and self.secret_version() == version,
-                "建置期間服務或密鑰版本有變更，未覆蓋現有設定。請核對後重試。",
-            )
+        image = self.upgrade_image(service, version) if upgrade else service["image"]
         self.operator("disable")
         self.g(
             "secrets",
@@ -1182,17 +1238,22 @@ def main():
     parser.add_argument("--check-build", action="store_true", help="先檢查上次建置再開選單，唔會自動安裝")
     parser.add_argument("--manage", action="store_true", help="核對現有服務，開啟團隊管理選單")
     parser.add_argument("--team", help="一次過下載全組邀請碼，可同時接駁 AI。輸入用逗號分隔嘅英文代號")
+    parser.add_argument("--group-id", help="群組連結嘅 SHA-256 識別碼，必須配合 --team")
     parser.add_argument("--model", default=MODEL)
     args = parser.parse_args()
     check(re.fullmatch(r"gpt-[a-z0-9.-]{2,100}", args.model), "請指定支援結構化輸出嘅 OpenAI 模型名稱。")
     os.umask(0o077)
     cloud = Cloud(args.project, args.region)
+    check(args.group_id is None or args.team is not None, "群組連結需要提供名單。")
     if args.team is not None:
         check(
             not args.action and not args.manage and not args.check_build,
             "團隊啟用指令唔可以同時指定其他操作。",
         )
-        cloud.launch_team(team_labels(args.team), args.model)
+        if args.group_id is not None:
+            cloud.launch_group(team_labels(args.team), args.group_id, args.model)
+        else:
+            cloud.launch_team(team_labels(args.team), args.model)
         return
     if args.manage:
         check(not args.action and not args.check_build, "開啟管理選單時請勿同時指定其他操作。")

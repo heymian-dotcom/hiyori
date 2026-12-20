@@ -15,7 +15,7 @@ from google.cloud.firestore_v1.base_query import FieldFilter
 
 from .firestore import Firestore
 from .ledger import HK, Ledger, digest, new_secret
-from .members import Members, invite_key
+from .members import Members, group_key, group_marker, invite_key, member_key
 from .settings import Limits, Settings, database_settings
 
 
@@ -92,7 +92,7 @@ def write_private(path, content, *, replace=False):
             temp.unlink(missing_ok=True)
 
 
-def issue_team(ledger, path, names):
+def issue_team(ledger, path, names, *, group_id=None):
     """Resumable invitation batch. Only the operator has the labelled secret files."""
     if (
         not 2 <= len(names) <= 30
@@ -101,6 +101,7 @@ def issue_team(ledger, path, names):
     ):
         raise ValueError("Invalid team labels")
     path = private_path(path)
+    link = group_key(group_id) if group_id is not None else None
     group = digest(",".join(sorted(names)))
     if path.name != f"team-{group[:16]}.secret":
         raise ValueError("Invalid batch file")
@@ -138,25 +139,49 @@ def issue_team(ledger, path, names):
 
     def commit(tx):
         old = tx.get(marker)
+        previous = tx.get(link) if link else None
+        retired = link and not previous and tx.get(group_marker(group_id))
         rows = [tx.get(k) for k in keys]
         now = ledger.clock()
+        seats = {member_key(n).split("/")[1]: k for n, k in zip(names, keys, strict=True)}
+        if retired and (not old or old.get("group_id") != group_id):
+            raise ValueError("Expired group link")
+        if previous and (not old or previous["seats"] != seats):
+            raise ValueError("Group link already bound")
         if old:
             if old["digest"] != digest(manifest):
                 raise ValueError("Different batch already issued")
+            if link and old.get("group_id", group_id) != group_id:
+                raise ValueError("Team already bound to a different group")
             # A used, withdrawn or expired invitation can never be reactivated
             # by repeating the download, even after Firestore TTL cleanup.
-            return old["expires_at"], [
-                bool(row and row.get("target") is None and row["expires_at"] > now) for row in rows
-            ]
-        if any(row is not None for row in rows):
-            raise ValueError("Duplicate invitation")
-        expires = now + timedelta(days=7)
-        for key in keys:
-            tx.set(key, {"target": None, "expires_at": expires})
-        tx.set(marker, {"digest": digest(manifest), "expires_at": expires})
-        return expires, [True] * len(keys)
+            expires = old["expires_at"]
+            active = [bool(row and row.get("target") is None and row["expires_at"] > now) for row in rows]
+        else:
+            if any(row is not None for row in rows):
+                raise ValueError("Duplicate invitation")
+            expires = now + timedelta(days=7)
+            active = [True] * len(keys)
+            for name, key in zip(names, keys, strict=True):
+                row = {"target": None, "expires_at": expires}
+                if link:
+                    row["member"] = member_key(name)
+                tx.set(key, row)
+        if not old or (link and not old.get("group_id")):
+            entry = {"digest": digest(manifest), "expires_at": expires}
+            if link:
+                entry["group_id"] = group_id
+                tx.set(group_marker(group_id), {"issued": True})
+                # A group is an alias over the same single-use invitations,
+                # including any already issued or withdrawn by the operator.
+                if expires > now:
+                    tx.set(link, {"seats": seats, "expires_at": expires})
+            tx.set(marker, entry)
+        return expires, active
 
     expires, active = ledger.store.run(commit)
+    if link:
+        return sum(active)
     lines = [
         "日本語日和  ·  管理員私人名單",
         "每人只收自己嗰個碼。請勿將成份檔案轉發或上載。",
@@ -197,6 +222,7 @@ def main():
     batch = commands.add_parser("invite-team")
     batch.add_argument("--names", required=True)
     batch.add_argument("--out", type=Path, required=True)
+    batch.add_argument("--group-id")
     reset = commands.add_parser("reset-member")
     reset.add_argument("--name", required=True)
     reset.add_argument("--out", type=Path, required=True)
@@ -216,8 +242,11 @@ def main():
             issue(ledger, args.out, invitation=True, reset_for=getattr(args, "name", None))
         elif args.command == "invite-team":
             names = args.names.split(",")
-            available = issue_team(ledger, args.out, names)
-            print(f"呢批共 {len(names)} 位，仲有 {available} 個碼可用。已使用或撤回嘅碼唔會重新生效。")
+            available = issue_team(ledger, args.out, names, group_id=args.group_id)
+            if args.group_id:
+                print(f"群組共 {len(names)} 位，仲有 {available} 份有效邀請。舊名額唔會重開或延期。")
+            else:
+                print(f"呢批共 {len(names)} 位，仲有 {available} 個碼可用。已使用或撤回嘅碼唔會重新生效。")
         elif args.command == "disable-member":
             Members(ledger).disable(args.name)
         elif args.command == "revoke":

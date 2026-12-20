@@ -42,6 +42,9 @@ export function memberClient(config) {
       } catch {
         reject('network')
       }
+      // Older deployments have personal accounts, but no group registration.
+      if (path === 'groups/status' && res.status === 404 && parsed?.code === 'bad_route')
+        return { state: 'pending' }
       if (!res.ok) reject(errors.has(parsed?.code) ? parsed.code : 'network')
       return parsed
     } catch (err) {
@@ -57,11 +60,22 @@ export function memberClient(config) {
       reject('invalid_progress')
     return r.progress === null ? null : profileData(r.progress)
   }
-  async function enter(name, password, invite) {
+  async function groupStatus(invite) {
+    if (!/^[\w-]{24}$/.test(invite)) reject('invalid_invite')
+    const bytes = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(invite))
+    const group_id = Array.from(new Uint8Array(bytes), (b) => b.toString(16).padStart(2, '0')).join('')
+    const r = await request('groups/status', { data: { group_id } })
+    if (!['ready', 'pending', 'expired'].includes(r?.state)) reject('network')
+    return r.state
+  }
+  async function enter(name, password, invite, group = false) {
     name = cleanName(name)
-    const r = await request('members/' + (invite ? 'register' : 'login'), {
-      data: { name, password, ...(invite && { invite }) },
-    })
+    const r = await request(
+      group && invite ? 'groups/register' : 'members/' + (invite ? 'register' : 'login'),
+      {
+        data: { name, password, ...(invite && { invite }) },
+      },
+    )
     if (
       typeof r?.token !== 'string' ||
       !/^[\w-]{43}$/.test(r.token) ||
@@ -107,6 +121,7 @@ export function memberClient(config) {
   }
   return {
     enter,
+    groupStatus,
     demo: config.mode === 'mock',
     invite: async () => {
       if (config.mode !== 'mock') reject('unavailable')

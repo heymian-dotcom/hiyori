@@ -7,6 +7,7 @@ from datetime import UTC, datetime, timedelta
 from uuid import UUID
 
 from accounts import device, exit_profile, legacy, mock_accounts, sign_in
+from group_invite import composer, invited
 from playwright.sync_api import Error, expect, sync_playwright
 from roundtrip import roundtrip
 from setup_guide import guide
@@ -573,6 +574,9 @@ def main():
                     print(name, "independent accounts and concurrent saves OK", flush=True)
                 guide(browser)
                 print(name, "phone setup guide and clipboard fallback OK", flush=True)
+                composer(browser, name)
+                invited(browser, name)
+                print(name, "one-message team onboarding and encrypted transfer OK", flush=True)
                 device(browser, name)
                 print(name, "encrypted backups and restore OK", flush=True)
                 legacy(browser, db)

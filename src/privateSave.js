@@ -101,6 +101,10 @@ export function hasLocal() {
     return false
   }
 }
+export async function hasLocalFor(name) {
+  if (!hasLocal() || !globalThis.crypto?.subtle) return false
+  return read(localStorage, prefix + (await keyId(name))) !== null
+}
 export async function signupLocal(name, password, profile, storage = localStorage) {
   if (!globalThis.crypto?.subtle) fail('unsupported')
   name = cleanName(name)

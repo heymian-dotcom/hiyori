@@ -37,6 +37,8 @@ npm ci && npm run coach:mock
 | 路徑 | 用法 |
 | --- | --- |
 | `POST /v1/members/register` | 一次性 `invite`、`name`、`password`。建立身份同消耗邀請碼喺同一宗交易完成。重設碼只限原帳戶。 |
+| `POST /v1/groups/status` | 只收群組識別碼 `group_id`（SHA-256 十六進制摘要），回覆 `pending`、`ready` 或 `expired`。無名單、認領詳情或學習進度。 |
+| `POST /v1/groups/register` | 群組 `invite`、指定嘅 `name` 同私人 `password`。只接受名單內尚未認領嘅名額，無法重設密碼。 |
 | `POST /v1/members/login` | 名稱同密碼。回傳 `token`、`expires_at`、`remaining_today`、`coach_enabled`、`progress` 同 `revision`。註冊同登入共享每分鐘 12 次嘅保護。 |
 | `GET /v1/progress` | 讀取登入帳戶嘅結構化進度同版本。冇指定另一個學員 ID 嘅欄位。 |
 | `PUT /v1/progress` | 只接受 `revision` 同 `progress`。驗證課程、日期、關卡、收藏同自評結構，限制 512 KiB。完全相同嘅重送安全，過期版本寫入不同內容會回 409。 |
@@ -81,6 +83,7 @@ npm ci && npm run coach:mock
 - 新版註冊同登入會送 `Accept: application/json`，支援 `remaining_today` 係非負整數或者字串 `"unlimited"`。舊版瀏覽器快取仍然送 `*/*` 時會保留帳戶功能，同時隱藏舊批改介面，避免註冊用咗邀請碼之後讀唔到結果。重新載入新版再登入即可。
 - 資料庫只會因明確中止而重做交易。寫入結果不確定時，只讀核對，唔會再次預留或呼叫模型。模型呼叫永遠喺交易以外。取消、崩潰或超時都唔會自動重送。
 - `coach.admin invite-team` 喺管理員私人目錄保留 0600 檔案。用一次交易發出整批七日有效嘅單人邀請，Firestore 只保留邀請同批次摘要及期限。完整名單同邀請碼唔會寫入建置、日誌或者遊戲程式。重試會核對原有批次，唔會延長期限或復原已失效嘅碼。
+- 群組開通指令加上 `--group-id`，只接受隨機 24 字元群組邀請嘅 SHA-256 摘要。遊戲網址片段包含名單同私人群組邀請。程式用獨立嘅 `invitations/group-…` 文件對應每位受邀者嘅名字摘要同單人邀請，註冊時原子地消耗對應名額。普通碼、重設碼同群組邀請不可互換。過期後只需保留無名單嘅發行標記，避免 TTL 清理令舊邀請變返「未開通」。群組授權無法核實收件人嘅 WhatsApp 身份，請只喺可信嘅封閉群組使用。
 - 參考 [Responses API](https://developers.openai.com/api/reference/python/resources/responses/methods/create)、[Structured Outputs](https://developers.openai.com/api/docs/guides/structured-outputs)、[官方 Python SDK](https://github.com/openai/openai-python)、[資料處理政策](https://developers.openai.com/api/docs/guides/your-data)。`store=false` 唔係零資料保留保證，濫用監察等上游政策另計。
 
 ## 重現測試

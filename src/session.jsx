@@ -1,4 +1,4 @@
-import React, { useState, useEffect, useRef } from 'react'
+import React, { useState, useEffect, useRef, useLayoutEffect } from 'react'
 import { CloudOff, RotateCw } from 'lucide-react'
 import { Context, Modal, stopSound, useStudy } from './ui'
 import { Welcome } from './welcome'
@@ -6,6 +6,7 @@ import { messages, Backup } from './profiles'
 import { emptyProfile } from './study'
 import { availableLegacy, guestKey, profileData, saveQueue } from './progress'
 import { hasLocal } from './privateSave'
+import { groupPrefix } from './groupLink'
 import { members } from 'virtual:hiyori-coach'
 
 export const route = () => location.hash.slice(1) || 'play'
@@ -65,6 +66,11 @@ export function Entrance({ Game }) {
   const [banner, notice] = useState('')
   const [pendingGuest, hold] = useState(readGuest)
   const owner = useRef(account)
+  useLayoutEffect(() => {
+    // Read the invitation only into the current entry screen. A reload, generic
+    // share or logout must never reproduce a shared registration credential.
+    if (!account && path.startsWith(groupPrefix) && route() === path) replaceRoute('play')
+  }, [path, account])
   useEffect(() => {
     if (account) return
     const changed = () => setPath(route())
@@ -90,6 +96,7 @@ export function Entrance({ Game }) {
     notice(message)
     owner.current = person
     replaceRoute(to)
+    setPath(to)
     setAccount(person)
   }
   function leave(reason = '', trial = null) {
@@ -111,7 +118,12 @@ export function Entrance({ Game }) {
   if (account) return <Game account={account} leave={leave} welcome={banner} />
   return (
     <Context.Provider value={{ user: 'Amanda' }}>
-      <Welcome key={path} {...{ path, open, banner, pendingGuest }} guest={() => open(makeGuest(path))} />
+      <Welcome
+        key={path}
+        {...{ path, open, banner, pendingGuest }}
+        guest={() => open(makeGuest(path))}
+        ordinary={() => setPath('play')}
+      />
     </Context.Provider>
   )
 }

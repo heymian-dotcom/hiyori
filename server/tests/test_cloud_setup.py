@@ -786,3 +786,110 @@ def test_check_build_then_menu_never_calls_setup_on_its_own(monkeypatch):
     with pytest.raises(installer.Stop, match="其他操作"):
         installer.main()
     assert selected == [("asia-northeast1", "diagnose")]
+
+
+def test_group_activation_and_recovery_use_one_cloud_build(cloud, monkeypatch, tmp_path):
+    legacy_service(cloud, monkeypatch)
+    cloud.home = tmp_path / "owner"
+    calls = []
+    group_id = "c" * 64
+    labels = installer.team_labels("T1,t2,t3,t4,t5,t6")
+    monkeypatch.setattr(installer, "verify_group", lambda url, gid: calls.append((url, gid)))
+    monkeypatch.setattr(cloud, "download", lambda path: pytest.fail("No file should be sent to the operator"))
+    cloud.launch_group(labels, group_id)
+    assert cloud.service()["groups"] and cloud.service()["unlimited"]
+    assert [a[0] for a in cloud.admin] == ["disable", "enable", "invite-team"]
+    assert cloud.admin[-1][1:5] == ("--names", ",".join(labels), "--group-id", group_id)
+    cloud.launch_group(labels, group_id)
+    assert cloud.admin[-1] == cloud.admin[-2]
+    assert len([a for a in cloud.calls if a[:2] == ("run", "deploy")]) == 1
+    assert calls == [(URL, group_id)] * 2
+    assert not any(group_id in str(a) or "t1,t2" in str(a) for a in cloud.calls)
+
+
+def test_group_legacy_unlimited_version_also_needs_upgrade(cloud, monkeypatch, tmp_path):
+    legacy_service(cloud, monkeypatch)
+    cloud.home = tmp_path / "owner"
+    cloud.connect()
+    env = cloud.created["spec"]["template"]["spec"]["containers"][0]["env"]
+    env[:] = [e for e in env if e["name"] != "COACH_GROUP_LINKS"]
+    assert cloud.status()["policy"] == "unlimited"
+    cloud.calls.clear()
+    monkeypatch.setattr(installer, "verify_group", lambda *a: None)
+    cloud.launch_group(["teama", "teamb"], "d" * 64)
+    assert cloud.service()["groups"]
+    assert len([a for a in cloud.calls if a[:2] == ("run", "deploy")]) == 1
+
+
+def test_group_activation_invalid_cancel_or_no_model(cloud, monkeypatch, tmp_path):
+    legacy_service(cloud, monkeypatch)
+    env = cloud.created["spec"]["template"]["spec"]["containers"][0]["env"]
+    env[:] = [e for e in env if e["name"] != "COACH_GROUP_LINKS"]
+    cloud.home = tmp_path / "owner"
+    labels = ["aa", "bb"]
+    for group_id in ["i" * 24, "z" * 64, "0" * 65, "", "f" * 64 + ";"]:
+        with pytest.raises(installer.Stop):
+            cloud.launch_group(labels, group_id)
+    assert not cloud.calls
+    monkeypatch.setattr("builtins.input", lambda _: "n")
+    with pytest.raises(installer.Stop):
+        cloud.launch_group(labels, "a" * 64)
+    assert not cloud.admin
+    monkeypatch.setattr("builtins.input", lambda _: "i")
+    monkeypatch.setattr(installer, "verify_group", lambda *a: None)
+    cloud.launch_group(labels, "a" * 64)
+    assert cloud.service()["mode"] == "members" and cloud.service()["groups"]
+    assert not any(a[0] == "secrets" for a in cloud.calls)
+    assert [a[0] for a in cloud.admin] == ["invite-team"]
+
+
+def test_group_activation_cli_keeps_exact_roster_and_project(monkeypatch):
+    args = ["hiyori_cloud.py", PROJECT, "--region", "asia-northeast1", "--group-id", "b" * 64]
+    calls = []
+    monkeypatch.setattr(installer.sys, "argv", args)
+    monkeypatch.setattr(installer.os, "umask", lambda _: None)
+    monkeypatch.setattr(
+        installer.Cloud,
+        "launch_group",
+        lambda c, names, gid, model: calls.append((c.project, c.region, names, gid, model)),
+    )
+    with pytest.raises(installer.Stop):
+        installer.main()
+    args.extend(["--team", "aa,bb"])
+    installer.main()
+    assert calls == [(PROJECT, "asia-northeast1", ["aa", "bb"], "b" * 64, installer.MODEL)]
+
+
+@pytest.mark.parametrize("state", ["ready", "pending", "expired", "wrong"])
+def test_group_check_requires_verified_state_only(monkeypatch, state):
+    calls = []
+
+    class Reply:
+        status = 200
+        headers = {"Access-Control-Allow-Origin": installer.UI}
+
+        def __enter__(self):
+            return self
+
+        def __exit__(self, *args):
+            pass
+
+        def read(self, limit):
+            assert limit == 512
+            return json.dumps({"state": state}).encode()
+
+    def open_check(request, timeout):
+        assert request.full_url == URL + "/v1/groups/status"
+        assert json.loads(request.data) == {"group_id": "a" * 64}
+        assert request.get_method() == "POST"
+        calls.append(request)
+        return Reply()
+
+    monkeypatch.setattr(installer, "build_opener", lambda *_: SimpleNamespace(open=open_check))
+    monkeypatch.setattr(installer.time, "sleep", lambda _: None)
+    if state == "ready":
+        installer.verify_group(URL, "a" * 64)
+    else:
+        with pytest.raises(installer.Stop):
+            installer.verify_group(URL, "a" * 64)
+    assert len(calls) == (1 if state in {"ready", "expired"} else 3)
