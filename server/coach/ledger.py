@@ -9,12 +9,13 @@ import secrets
 from collections.abc import Callable
 from datetime import UTC, datetime, timedelta, timezone
 from threading import Lock
-from typing import Protocol, TypeVar
+from typing import Literal, Protocol, TypeVar
 
 from .contracts import Login, Problem
 from .settings import Limits
 
 HK = timezone(timedelta(hours=8))
+Balance = int | Literal["unlimited"]
 
 
 def digest(value: str) -> str:
@@ -118,7 +119,14 @@ class Ledger:
 
         self.store.run(check)
 
-    def _balances(self, tx, uid, now):
+    def corrections_enabled(self) -> bool:
+        return self.store.run(lambda tx: (tx.get("config/coach") or {}).get("enabled") is True)
+
+    def _balances(self, tx, uid, now) -> tuple[dict, Balance]:
+        # No shared counter document or minute history in the uncapped mode.
+        # The caller still authenticates and reserves one unique request ID.
+        if self.limits.unlimited:
+            return {}, "unlimited"
         keys = ["limits/" + uid, "limits/all"]
         rows = {key: tx.get(key) or {} for key in keys}
         available = min(
@@ -166,7 +174,7 @@ class Ledger:
             raise Problem(401, "session_expired")
         return person["uid"]
 
-    def balance(self, token: str) -> int:
+    def balance(self, token: str) -> Balance:
         def read(tx):
             _enabled(tx)
             now = self.clock()
@@ -175,7 +183,7 @@ class Ledger:
 
         return self.store.run(read)
 
-    def reserve(self, token: str, request_id: str) -> tuple[str, int]:
+    def reserve(self, token: str, request_id: str) -> tuple[str, Balance]:
         def take(tx, *, reconcile=False):
             _enabled(tx)
             now = self.clock()
@@ -190,7 +198,7 @@ class Ledger:
             if tx.get(key):
                 raise Problem(409, "duplicate")
             rows, remaining = self._balances(tx, uid, now)
-            if not remaining:
+            if remaining == 0:
                 raise Problem(429, "daily_limit")
             if reconcile:
                 # A previous transaction was interrupted or its commit is uncertain.
@@ -212,7 +220,7 @@ class Ledger:
                     },
                 )
             tx.set(key, {"status": "reserved", "started_at": now, "expires_at": now + timedelta(days=7)})
-            return key, remaining - 1
+            return key, remaining if remaining == "unlimited" else remaining - 1
 
         try:
             return self.store.run(take)

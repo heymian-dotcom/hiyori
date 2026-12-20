@@ -82,6 +82,15 @@ test('no learner identity, audio, instructions or score is transmitted', async (
   assert.deepEqual(verifiedReply(response, request, goals), valid)
 })
 
+test('unlimited is a server policy and cannot be inferred from absent or malformed counts', async (t) => {
+  const unlimited = { ...valid, remaining_today: 'unlimited' }
+  t.mock.method(globalThis, 'fetch', async () => Response.json(unlimited))
+  const value = await send(live, 'coach', { controller: new AbortController(), data: request })
+  assert.deepEqual(verifiedReply(value, request, goals), unlimited)
+  for (const raw of [undefined, null, false, true, -1, '0', 'unlimited ', Infinity])
+    assert.throws(() => verifiedReply({ ...valid, remaining_today: raw }, request, goals), /invalid_feedback/)
+})
+
 test('mismatched requests, goals, malformed evidence and fields cannot be displayed', () => {
   for (const breakIt of [
     (v) => {

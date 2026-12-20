@@ -1,4 +1,5 @@
 import { cleanName, profileData } from './progress.js'
+import { validBalance } from './coachClient.js'
 
 const errors = new Set([
   'invalid_invite',
@@ -29,6 +30,7 @@ export function memberClient(config) {
         signal: controller.signal,
         keepalive,
         headers: {
+          Accept: 'application/json',
           ...(data && { 'Content-Type': 'application/json' }),
           ...(token && { Authorization: 'Bearer ' + token }),
         },
@@ -64,7 +66,7 @@ export function memberClient(config) {
       typeof r?.token !== 'string' ||
       !/^[\w-]{43}$/.test(r.token) ||
       !(Date.parse(r.expires_at) > Date.now()) ||
-      !validRevision(r.remaining_today) ||
+      !validBalance(r.remaining_today) ||
       typeof r.coach_enabled !== 'boolean'
     )
       reject('network')

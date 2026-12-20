@@ -32,6 +32,7 @@ async def test_closed_by_default_even_with_unrelated_provider_env(monkeypatch):
         {"COACH_ORIGIN": LOCAL},
         {"COACH_DATABASE": "other"},
         {"COACH_DAILY": "0"},
+        {"COACH_QUOTA": "unlimted"},
         {"COACH_PROJECT": ""},
         {"COACH_SESSION_SECONDS": "99999"},
         {"FIRESTORE_EMULATOR_HOST": "127.0.0.1:8937"},
@@ -56,6 +57,10 @@ def test_live_must_be_explicit_and_complete(monkeypatch, bad):
     monkeypatch.setenv("COACH_ENABLE_LIVE", "yes")
     cfg = Settings.from_env()
     assert cfg.mode == "live" and key not in repr(cfg)
+    assert not cfg.limits.unlimited
+    monkeypatch.setenv("COACH_QUOTA", "unlimited")
+    assert Settings.from_env().limits.unlimited
+    monkeypatch.delenv("COACH_QUOTA")
     for k, v in bad.items():
         monkeypatch.setenv(k, v)
     with pytest.raises(RuntimeError):

@@ -219,6 +219,7 @@ function Panel({ id, goals, onRetry, session, login, logout, balance, expired, m
   const size = [...answer].length
   const empty = !answer.replace(/[\s\u200b-\u200f\u2060\ufeff]/gu, '')
   const invalid = empty || size > 400
+  const unlimited = session?.remaining_today === 'unlimited'
   const ready = session && checked && !invalid && !pending && session.remaining_today !== 0
   useKeyboard(editor, block, open && !result)
 
@@ -301,7 +302,7 @@ function Panel({ id, goals, onRetry, session, login, logout, balance, expired, m
         data = submission(id, p.level || 'N4', answer)
         // An interrupted request may still count. Never show a stale balance
         // on the next exercise if this panel unmounts before the reply.
-        balance(null)
+        if (!unlimited) balance(null)
       }
       if (endpoint === 'demo') data = {}
       const response = await send(config, endpoint, {
@@ -375,9 +376,11 @@ function Panel({ id, goals, onRetry, session, login, logout, balance, expired, m
             {session &&
               (pending === 'coach'
                 ? '・添削中'
-                : session.remaining_today == null
-                  ? '・残り未確認'
-                  : '・本日あと' + session.remaining_today + '回')}
+                : unlimited
+                  ? '・添削回数の制限なし'
+                  : session.remaining_today == null
+                    ? '・残り未確認'
+                    : '・本日あと' + session.remaining_today + '回')}
           </span>
           {session && !member && (
             <button type="button" onClick={leave}>
@@ -408,7 +411,12 @@ function Panel({ id, goals, onRetry, session, login, logout, balance, expired, m
         {issue && issue !== 'daily_limit' && (
           <div role="alert" ref={warning} tabIndex={-1} className="coachWarning">
             {messages[issue]}
-            {submitted && uncertain && !demo && ' 送信済みの場合、再送すると別の1回として数えられます。'}
+            {submitted &&
+              uncertain &&
+              !demo &&
+              (unlimited
+                ? ' すでに送信されている場合、再送すると追加料金が発生することがあります。'
+                : ' 送信済みの場合、再送すると別の1回として数えられます。')}
           </div>
         )}
         {result ? (
@@ -488,7 +496,7 @@ function Panel({ id, goals, onRetry, session, login, logout, balance, expired, m
                       disabled={!session || invalid}
                       onChange={(e) => confirm(e.target.checked)}
                     />
-                    {demo ? '送る内容を確認しました' : '送信内容を確認（1回分）'}
+                    {demo || unlimited ? '送る内容を確認しました' : '送信内容を確認（1回分）'}
                   </label>
                   <button
                     type="button"

@@ -250,6 +250,18 @@ def private_directory(path):
     return path.resolve()
 
 
+def team_labels(raw):
+    # Labels are only used to identify codes in the operator's private file.
+    labels = raw.lower().split(",")
+    check(
+        2 <= len(labels) <= 30
+        and len(set(labels)) == len(labels)
+        and all(re.fullmatch(r"[a-z0-9][a-z0-9_-]{1,23}", label) for label in labels),
+        "名單要有 2 至 30 個唔重複嘅英文代號，用半形逗號分隔。唔好輸入密鑰或邀請碼。",
+    )
+    return labels
+
+
 class NoRedirect(HTTPRedirectHandler):
     def redirect_request(self, *args):
         return None
@@ -331,6 +343,27 @@ def health(url, mode, attempts=12):
             if iteration + 1 < attempts:
                 time.sleep(min(15, 2**iteration))
     raise Stop(stage + " 檢查未通過。IAM 授權可能仲生效緊，稍後用選項 4 再查。")
+
+
+def policy(url):
+    """Read the service's quota policy and live database switch without a paid call."""
+    check(re.fullmatch(r"https://hiyori-coach-[a-z0-9.-]+\.run\.app", url), "請核對 Cloud Run 網址。")
+    request = Request(url + "/v1/capabilities", headers={"Origin": UI})
+    for attempt in range(3):
+        try:
+            with build_opener(NoRedirect()).open(request, timeout=12) as response:
+                value = json.loads(response.read(512)).get("corrections")
+                if (
+                    response.status == 200
+                    and response.headers.get("Access-Control-Allow-Origin") == UI
+                    and value in ("disabled", "limited", "unlimited")
+                ):
+                    return value
+        except (OSError, ValueError, AttributeError):
+            pass
+        if attempt < 2:
+            time.sleep(2**attempt)
+    raise Stop("暫時核對唔到批改開關，請用新版管理選單揀 4 再查。")
 
 
 class Cloud:
@@ -459,7 +492,16 @@ class Cloud:
             ),
             "同名服務嘅標籤、容器或身份唔符合。為免改到其他服務，已停止。",
         )
-        env = {item["name"]: item.get("value") for item in containers[0].get("env", [])}
+        variables = containers[0].get("env", [])
+        env = {item["name"]: item.get("value") for item in variables}
+        secret = next(
+            (
+                item.get("valueFrom", {}).get("secretKeyRef", {})
+                for item in variables
+                if item["name"] == "OPENAI_API_KEY"
+            ),
+            {},
+        )
         check(
             env.get("COACH_PROJECT") == self.project
             and env.get("COACH_DATABASE") == NAME
@@ -489,6 +531,9 @@ class Cloud:
             "url": status.get("url", ""),
             "image": containers[0]["image"],
             "model": env.get("OPENAI_MODEL"),
+            "unlimited": env.get("COACH_QUOTA") == "unlimited",
+            "version": str(secret.get("key", "")) if secret.get("name") == SECRET else "",
+            "revision": revision,
         }
 
     def status(self):
@@ -497,7 +542,15 @@ class Cloud:
         health(state["url"], state["mode"])
         print("已通過 Cloud Run、網頁來源同 Firestore 認證檢查。")
         print("部署模式", state["mode"], "  未執行任何付費模型測試。")
-        print("請只將下一行公開服務網址交畀協助接駁 GitHub Pages 嘅人。")
+        if state["mode"] == "live" and state["unlimited"]:
+            state["policy"] = policy(state["url"])
+            print(
+                "AI 批改",
+                {"unlimited": "已啟用，遊戲唔限次數", "limited": "仍有限額", "disabled": "已暫停"}[
+                    state["policy"]
+                ],
+            )
+        print("公開服務網址")
         print(state["url"])
         return state
 
@@ -738,9 +791,13 @@ class Cloud:
         check(jobs, "最近 30 項記錄入面未搵到日語建置。請核對地區。\n" + self.build_page)
         print(self.build_report(jobs[0]))
 
-    def cloud_build(self, revision):
+    def cloud_build(self, revision, *, upgrade=False):
         """No local Docker push, source bucket, API key or learner data. Resume an interrupted build."""
-        print("3 / 4　由 Google Cloud Build 建置同上傳。請保留呢個畫面。", flush=True)
+        print(
+            "更新日語服務" if upgrade else "3 / 4",
+            "由 Google Cloud Build 建置同上傳。請保留呢個畫面。",
+            flush=True,
+        )
         self.g("services", "enable", "cloudbuild.googleapis.com", "logging.googleapis.com")
         marker = "hiyori-coach-" + revision
         image = self.repository + ":build-" + revision
@@ -787,7 +844,8 @@ class Cloud:
             re.fullmatch(r"[a-z0-9-]{5,100}", build_id),
             "未能核對建置編號。請先睇建置記錄。\n" + self.build_page,
         )
-        print("建置編號", build_id, "　中途斷線可用相同地區再揀 11。", flush=True)
+        resume = "重新執行同一條啟用指令或喺新版選單揀 2" if upgrade else "用相同地區再揀 11"
+        print("建置編號", build_id, "　中途斷線可" + resume + "。", flush=True)
         print(self.build_page, flush=True)
         for attempt in range(100):
             job = self.g("builds", "describe", build_id, self.location)
@@ -815,7 +873,7 @@ class Cloud:
                     flush=True,
                 )
             time.sleep(10)
-        raise Stop("建置仍然進行緊。可稍後揀 11 繼續檢查，唔使再揀 1。\n" + self.build_page)
+        raise Stop("建置仍然進行緊。可稍後" + resume + "，唔使再揀 1。\n" + self.build_page)
 
     def deploy(self, image, version=None, model=MODEL):
         values = {
@@ -823,6 +881,7 @@ class Cloud:
             "COACH_PROJECT": self.project,
             "COACH_DATABASE": NAME,
             "COACH_ORIGIN": UI,
+            "COACH_QUOTA": "unlimited",
         }
         secret = "--clear-secrets"
         if version:
@@ -833,10 +892,6 @@ class Cloud:
             values.update(
                 COACH_ENABLE_LIVE="yes",
                 OPENAI_MODEL=model,
-                COACH_DAILY="20",
-                COACH_TOTAL_DAILY="40",
-                COACH_PER_MINUTE="4",
-                COACH_TOTAL_PER_MINUTE="10",
                 COACH_LOGINS_PER_MINUTE="12",
                 COACH_SESSION_SECONDS="1800",
             )
@@ -945,21 +1000,80 @@ class Cloud:
         result = subprocess.run([str(python), "-m", "coach.admin", *args], env=env, cwd=SERVER)
         check(result.returncode == 0, "操作未確認。請核對 Google Cloud Shell 授權、帳戶名稱同資料庫權限。")
 
-    def connect(self, model=MODEL):
-        print("請確認服務同使用者都符合 OpenAI 地區要求。香港目前未列入支援名單。")
-        print("https://developers.openai.com/api/docs/supported-countries")
-        self.verify(billing=True)
-        service = self.status()
+    def secret_version(self):
         meta = self.g("secrets", "describe", SECRET)
         check(meta.get("labels", {}).get("hiyori") == "learning", "密鑰唔屬於日語學習服務，已停止。")
         versions = self.g("secrets", "versions", "list", SECRET, "--filter=state=ENABLED")
         enabled = [int(v["name"].rsplit("/", 1)[1]) for v in versions if v["state"] == "ENABLED"]
         check(enabled, "未有可用嘅密鑰版本。請喺呢度撳「新增版本」後再試。\n" + self.secret_url)
-        version = max(enabled)
-        print(f"會接駁 OpenAI {model}，引用 Secret Manager 版本 {version}。")
-        print("只限已註冊同事主動交答案。個人每日最多 20 次，團隊合共 40 次，香港午夜重設。")
-        print("OpenAI API 同 Google Cloud 分開計費。安裝程式唔會自動提交答案。")
-        confirm("確認接駁同開放付費 AI 批改？")
+        return max(enabled)
+
+    def issue_team(self, labels):
+        labels = team_labels(",".join(labels))
+        folder = private_directory(private_directory(self.home) / "private")
+        group = hashlib.sha256(",".join(sorted(labels)).encode()).hexdigest()[:16]
+        path = folder / ("team-" + group + ".secret")
+        self.operator("invite-team", "--names", ",".join(labels), "--out", str(path))
+        self.download(path.with_suffix(".txt"))
+
+    def download(self, path):
+        if shutil.which("cloudshell"):
+            print("請確認 Cloud Shell 嘅私人檔案下載提示。")
+            done = subprocess.run(["cloudshell", "download", str(path)])
+            if done.returncode == 0:
+                return
+        print("請喺自己嘅電腦安全下載私密檔案", path)
+
+    @staticmethod
+    def explain_access(model, upgrade):
+        print("請先確認服務同所有使用者都喺 OpenAI 支援地區。")
+        print("https://developers.openai.com/api/docs/supported-countries")
+        print("接駁 OpenAI", model, "，使用 Secret Manager 最新已啟用版本，唔會讀出密鑰。")
+        print("已註冊同事主動提交先會批改。個人同全隊都唔設每日或每分鐘批改次數上限。")
+        print("OpenAI API 按用量收費，供應商限制仍然適用。Google Cloud 另外計費。")
+        if upgrade:
+            print("舊版需要由 Google Cloud Build 更新容器，保留現有帳戶同存檔。建置同日誌可能收費。")
+
+    def launch_team(self, labels, model=MODEL):
+        self.verify()
+        service = self.status()
+        print(f"邀請 {len(labels)} 位同事", "、".join(labels))
+        print("每人一個七日有效嘅一次性碼，只會下載一份私人文字檔。每人只可以收到自己嗰個碼。")
+        print("代號只用嚟分辨邀請碼，唔會預先開帳戶。重跑同一名單會沿用原有邀請。")
+        self.explain_access(model, not service["unlimited"])
+        action = menu_input("輸入 y 下載邀請碼同開放付費 AI，輸入 i 只下載邀請碼，其他鍵離開 > ")
+        check(action in {"y", "i"}, "已停止，冇派碼或更改批改設定。")
+        self.issue_team(labels)
+        print("請喺「檔案」打開 team- 開頭嘅 .txt，每次只複製一位同事嘅碼。唔好轉發成份檔案。")
+        if action == "y":
+            print("邀請已處理。以下只更新 AI，斷線後可以重貼原指令。", flush=True)
+            self.connect(model, confirmed=True)
+
+    def connect(self, model=MODEL, *, confirmed=False):
+        self.verify(billing=True)
+        service = self.status()
+        version = self.secret_version()
+        print(f"選用 Secret Manager 版本 {version}。")
+        if not confirmed:
+            self.explain_access(model, not service["unlimited"])
+            confirm("確認接駁同開放不限次數嘅付費 AI 批改？")
+        if (
+            service["mode"] == "live"
+            and service["version"] == str(version)
+            and service["model"] == model
+            and service.get("policy") == "unlimited"
+        ):
+            print("已啟用不限次數批改，保留現有版本。")
+            return
+        image = service["image"]
+        if not service["unlimited"]:
+            revision = public_revision()
+            print("用 GitHub 版本", revision[:10], "更新批改功能。")
+            image = self.cloud_build(revision, upgrade=True)
+            check(
+                self.service() == service and self.secret_version() == version,
+                "建置期間服務或密鑰版本有變更，未覆蓋現有設定。請核對後重試。",
+            )
         self.operator("disable")
         self.g(
             "secrets",
@@ -968,10 +1082,23 @@ class Cloud:
             self.principal,
             "--role=roles/secretmanager.secretAccessor",
         )
-        state = self.deploy(service["image"], version, model)
-        check(state["mode"] == "live" and state["model"] == model, "新版設定未能確認。批改繼續暫停。")
+        state = self.deploy(image, version, model)
+        check(
+            state["mode"] == "live"
+            and state["model"] == model
+            and state["image"] == image
+            and state["version"] == str(version)
+            and state["unlimited"]
+            and state.get("policy") == "disabled",
+            "新版設定未能確認。批改繼續暫停。",
+        )
         self.operator("enable")
-        print("已開放批改。服務未驗證 OpenAI 餘額或真實模型回答，請用虛構教材試一次。")
+        try:
+            check(policy(state["url"]) == "unlimited", "未能核對批改模式。")
+        except Stop as error:
+            self.operator("disable")
+            raise Stop("未能確認無限次批改，已暫停。請重新執行啟用指令。") from error
+        print("已啟用不限次數批改。未測試 OpenAI 餘額或真實回答。請重新登入，用虛構教材試一次。")
 
     def issue(self, reset=False):
         self.verify()
@@ -990,12 +1117,7 @@ class Cloud:
         print("重設碼有效一小時，只限原有登入名。" if reset else "註冊邀請碼有效七日，只可以用一次。")
         print("只私下交畀一位同事。唔好貼入群組、網址、GitHub 或者 AI 對話。")
         print("檔案代號", path.name)
-        if shutil.which("cloudshell"):
-            print("請確認 Cloud Shell 嘅私人檔案下載提示。")
-            done = subprocess.run(["cloudshell", "download", str(path)])
-            if done.returncode == 0:
-                return
-        print("請喺自己嘅電腦安全下載私密檔案", path)
+        self.download(path)
 
     def command(self, action, model=MODEL):
         if action == "setup":
@@ -1038,7 +1160,7 @@ class Cloud:
 
 OPTIONS = {
     "setup": "安裝帳戶同進度服務",
-    "connect": "接駁 OpenAI 同開放批改",
+    "connect": "接駁 OpenAI 同開放不限次數批改",
     "invite": "為一位同事下載一次性邀請碼",
     "status": "檢查服務、顯示可交畀開發者嘅網址",
     "usage": "睇今日團隊用量",
@@ -1059,11 +1181,19 @@ def main():
     parser.add_argument("--region", default=REGION)
     parser.add_argument("--check-build", action="store_true", help="先檢查上次建置再開選單，唔會自動安裝")
     parser.add_argument("--manage", action="store_true", help="核對現有服務，開啟團隊管理選單")
+    parser.add_argument("--team", help="一次過下載全組邀請碼，可同時接駁 AI。輸入用逗號分隔嘅英文代號")
     parser.add_argument("--model", default=MODEL)
     args = parser.parse_args()
     check(re.fullmatch(r"gpt-[a-z0-9.-]{2,100}", args.model), "請指定支援結構化輸出嘅 OpenAI 模型名稱。")
     os.umask(0o077)
     cloud = Cloud(args.project, args.region)
+    if args.team is not None:
+        check(
+            not args.action and not args.manage and not args.check_build,
+            "團隊啟用指令唔可以同時指定其他操作。",
+        )
+        cloud.launch_team(team_labels(args.team), args.model)
+        return
     if args.manage:
         check(not args.action and not args.check_build, "開啟管理選單時請勿同時指定其他操作。")
         cloud.command("status")

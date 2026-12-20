@@ -47,13 +47,23 @@ class Fake(installer.Cloud):
         if args[:2] == ("run", "deploy"):
             env = next(arg.split("=", 1)[1] for arg in args if arg.startswith("--set-env-vars="))
             values = [{"name": s.split("=", 1)[0], "value": s.split("=", 1)[1]} for s in env.split(",")]
+            image = next(arg.split("=", 1)[1] for arg in args if arg.startswith("--image="))
+            for arg in args:
+                if arg.startswith("--set-secrets="):
+                    ref, version = arg.split("=", 2)[-1].split(":")
+                    values.append(
+                        {
+                            "name": "OPENAI_API_KEY",
+                            "valueFrom": {"secretKeyRef": {"name": ref, "key": version}},
+                        }
+                    )
             self.created = {
                 "metadata": {"labels": {"hiyori": "learning"}},
                 "spec": {
                     "template": {
                         "spec": {
                             "serviceAccountName": self.actor,
-                            "containers": [{"image": self.tag, "env": values}],
+                            "containers": [{"image": image, "env": values}],
                         }
                     }
                 },
@@ -85,7 +95,14 @@ def cloud(monkeypatch):
     monkeypatch.setattr(installer.subprocess, "run", lambda *args, **kwargs: SimpleNamespace(returncode=0))
     monkeypatch.setattr(installer, "health", lambda url, mode: None)
     monkeypatch.setattr("builtins.input", lambda message: "y")
-    return Fake()
+    instance = Fake()
+
+    def current_policy(url):
+        latest = next((a[0] for a in reversed(instance.admin) if a[0] in {"enable", "disable"}), None)
+        return "unlimited" if latest == "enable" else "disabled"
+
+    monkeypatch.setattr(installer, "policy", current_policy)
+    return instance
 
 
 def test_separate_account_setup_and_explicit_activation(cloud):
@@ -111,7 +128,14 @@ def test_separate_account_setup_and_explicit_activation(cloud):
     deploy = [a for a in cloud.calls if a[:2] == ("run", "deploy")][-1]
     assert "--set-secrets=OPENAI_API_KEY=" + installer.SECRET + ":4" in deploy
     assert all("access" not in args for args in cloud.calls)
-    assert any("COACH_TOTAL_DAILY=40" in arg for arg in deploy)
+    assert any("COACH_QUOTA=unlimited" in arg for arg in deploy)
+    assert not any(
+        name in str(deploy)
+        for name in ("COACH_TOTAL_DAILY", "COACH_DAILY", "COACH_PER_MINUTE", "COACH_TOTAL_PER_MINUTE")
+    )
+    assert "COACH_LOGINS_PER_MINUTE=12" in str(deploy)
+    cloud.connect()
+    assert cloud.admin == [("disable",), ("enable",)]
     cloud.setup()
     assert len([a for a in cloud.calls if a[:2] == ("run", "deploy")]) == 2
     cloud.command("pause")
@@ -271,6 +295,168 @@ def test_management_mode_opens_with_status_without_setup(monkeypatch, capsys):
     assert actions == ["status", "status", "invite", "connect"]
     assert "接續安裝" not in capsys.readouterr().out
     installer.sys.argv.insert(2, "setup")
+    with pytest.raises(installer.Stop, match="其他操作"):
+        installer.main()
+
+
+@pytest.mark.parametrize(
+    "names",
+    [
+        "",
+        "person",
+        "a1,A1",
+        "ok,x",
+        "ab,,cd",
+        "ab,cd;exit",
+        "x1,$HOME",
+        "ab,cc/dd",
+        "x1,--model",
+        ",".join(f"x{i}" for i in range(31)),
+    ],
+)
+def test_team_rejects_invalid_or_ambiguous_names(names):
+    with pytest.raises(installer.Stop):
+        installer.team_labels(names)
+
+
+def legacy_service(cloud, monkeypatch):
+    cloud.setup()
+    env = cloud.created["spec"]["template"]["spec"]["containers"][0]["env"]
+    env[:] = [e for e in env if e["name"] != "COACH_QUOTA"]
+    cloud.versions = [{"state": "ENABLED", "name": "versions/7"}]
+    cloud.calls.clear()
+    monkeypatch.setattr(installer, "public_revision", lambda: REVISION)
+    job = remote_job(cloud)
+    cloud.extra[("builds", "list")] = [job]
+    cloud.extra[("builds", "describe")] = job
+
+
+def test_migrate_existing_members_then_enable_for_team(cloud, monkeypatch, tmp_path):
+    legacy_service(cloud, monkeypatch)
+    cloud.home = tmp_path / "home"
+    labels = installer.team_labels("Aya,Ben,chi,dai,emi,fei")
+    files = []
+    monkeypatch.setattr(cloud, "download", files.append)
+    cloud.launch_team(labels)
+    assert cloud.admin[0][:3] == ("invite-team", "--names", ",".join(labels))
+    assert cloud.admin[1:] == [("disable",), ("enable",)]
+    assert len(files) == 1 and files[0].suffix == ".txt"
+    assert files[0].with_suffix(".secret") == Path(cloud.admin[0][-1])
+    assert cloud.service()["unlimited"] and cloud.service()["version"] == "7"
+    assert cloud.service()["image"].endswith("@sha256:" + "4" * 64)
+    assert not any(a[0] == "firestore" or "access" in a or a[:2] == ("builds", "submit") for a in cloud.calls)
+    assert not any("aya" in str(a) for a in cloud.calls)
+    cloud.launch_team(list(reversed(labels)))
+    assert files == [files[0]] * 2
+    assert len([a for a in cloud.calls if a[:2] == ("run", "deploy")]) == 1
+
+
+def test_team_can_skip_paid_activation_and_cancel(cloud, tmp_path, monkeypatch):
+    legacy_service(cloud, monkeypatch)
+    cloud.home = tmp_path / "home"
+    labels = ["peer01", "peer02"]
+    monkeypatch.setattr("builtins.input", lambda _: "")
+    with pytest.raises(installer.Stop):
+        cloud.launch_team(labels)
+    assert not cloud.admin
+    monkeypatch.setattr("builtins.input", lambda _: "Ｉ")
+    cloud.launch_team(labels)
+    assert len(cloud.admin) == 1 and cloud.admin[0][0] == "invite-team"
+    assert not any(a[0] in ("builds", "secrets", "billing") or "deploy" in a for a in cloud.calls)
+
+
+def test_never_enable_a_stale_or_failed_upgrade(cloud, monkeypatch):
+    legacy_service(cloud, monkeypatch)
+
+    def raced(rev, *, upgrade):
+        assert upgrade and rev == REVISION
+        cloud.versions.append({"state": "ENABLED", "name": "versions/8"})
+        return cloud.tag
+
+    monkeypatch.setattr(cloud, "cloud_build", raced)
+    with pytest.raises(installer.Stop, match="有變更"):
+        cloud.connect()
+    assert not cloud.admin and not any("deploy" in a for a in cloud.calls)
+
+
+def test_failed_feature_check_pauses_billing(cloud, monkeypatch):
+    legacy_service(cloud, monkeypatch)
+    monkeypatch.setattr(installer, "policy", lambda u: "disabled")
+    with pytest.raises(installer.Stop, match="已暫停"):
+        cloud.connect()
+    assert cloud.admin == [("disable",), ("enable",), ("disable",)]
+
+
+def test_do_not_enable_altered_secret_reference(cloud, monkeypatch):
+    legacy_service(cloud, monkeypatch)
+    deploy = cloud.deploy
+
+    def changed(*args):
+        state = deploy(*args)
+        return {**state, "version": "99"}
+
+    monkeypatch.setattr(cloud, "deploy", changed)
+    with pytest.raises(installer.Stop, match="設定未能確認"):
+        cloud.connect()
+    assert cloud.admin == [("disable",)]
+
+
+@pytest.mark.parametrize("value", ["unlimited", "limited", "disabled", None, "", 0, "unlimted"])
+def test_policy_uses_only_safe_capability_probe(monkeypatch, value):
+    calls = []
+
+    class Endpoint:
+        status = 200
+        headers = {"Access-Control-Allow-Origin": installer.UI}
+
+        def open(self, request, timeout):
+            assert request.get_method() == "GET" and request.data is None
+            assert request.header_items() == [("Origin", installer.UI)]
+            calls.append(request.full_url)
+            return self
+
+        def __enter__(self):
+            return self
+
+        def __exit__(self, *args):
+            return False
+
+        def read(self, size):
+            assert size <= 512
+            return json.dumps({"corrections": value}).encode()
+
+    monkeypatch.setattr(installer, "build_opener", lambda handler: Endpoint())
+    monkeypatch.setattr(installer.time, "sleep", lambda seconds: None)
+    if value in {"unlimited", "limited", "disabled"}:
+        assert installer.policy(URL) == value
+    else:
+        with pytest.raises(installer.Stop):
+            installer.policy(URL)
+    assert set(calls) == {URL + "/v1/capabilities"}
+    with pytest.raises(installer.Stop):
+        installer.policy(URL + "/unexpected")
+
+
+def test_activation_cli_accepts_mobile_command_and_keeps_region(monkeypatch):
+    args = [
+        "hiyori_cloud.py",
+        PROJECT,
+        "--region",
+        "asia-northeast1",
+        "--team",
+        "peer01,peer02,peer03,peer04,peer05,peer06",
+    ]
+    monkeypatch.setattr(installer.sys, "argv", args)
+    monkeypatch.setattr(installer.os, "umask", lambda _: None)
+    calls = []
+    monkeypatch.setattr(
+        installer.Cloud,
+        "launch_team",
+        lambda c, names, model: calls.append((c.project, c.region, names, model)),
+    )
+    installer.main()
+    assert calls == [(PROJECT, "asia-northeast1", args[-1].split(","), installer.MODEL)]
+    args.append("--manage")
     with pytest.raises(installer.Stop, match="其他操作"):
         installer.main()
 

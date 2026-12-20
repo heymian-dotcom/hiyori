@@ -120,7 +120,8 @@ def prepare():
                 label = "AI添削".encode()
                 if item == OFFLINE / "docs/setup/index.html":
                     assert data == (ROOT / "public/setup/index.html").read_bytes()
-                    assert data.count(label) == data.count("撳「AI添削」".encode()) == 1
+                    # One reference for the individual flow, one for group activation.
+                    assert data.count(label) == data.count("撳「AI添削」".encode()) == 2
                     assert b'<script defer src="guide.js?' in data and data.count(b"<script") == 1
                 else:
                     assert label not in data, item

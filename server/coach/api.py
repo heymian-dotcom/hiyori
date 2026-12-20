@@ -126,6 +126,15 @@ def create_app(config: Settings | None = None, *, ledger=None, provider=None, le
         except Exception:
             raise Problem(503, "unavailable") from None
 
+    @app.get("/v1/capabilities")
+    async def capabilities(request: Request):
+        """Public feature state only. Never send a model request to test the switch."""
+        guard(request)
+        policy = "disabled"
+        if config.mode == "live" and await db(ledger.corrections_enabled):
+            policy = "unlimited" if config.limits.unlimited else "limited"
+        return reply({"corrections": policy})
+
     @app.get("/healthz")
     async def health():
         return reply({"status": "ok", "mode": config.mode})
@@ -169,7 +178,12 @@ def create_app(config: Settings | None = None, *, ledger=None, provider=None, le
             data = (Join if registering else Credentials).model_validate(await body(request))
         except ValueError:
             raise Problem(422, "invalid_registration" if registering else "invalid_credentials") from None
-        return reply(await db(members.join if registering else members.login, data))
+        session = await db(members.join if registering else members.login, data)
+        # Older cached pages accepted integers only. They must still be able
+        # to redeem an invitation, log in and save without losing access.
+        if session["remaining_today"] == "unlimited" and request.headers.get("accept") == "*/*":
+            session.update(remaining_today=0, coach_enabled=False)
+        return reply(session)
 
     @app.post("/v1/members/register")
     async def register_member(request: Request):

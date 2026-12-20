@@ -30,6 +30,7 @@ class Limits:
     total_per_minute: int = 10
     logins_per_minute: int = 12
     session_seconds: int = 1800
+    unlimited: bool = False
 
 
 @dataclass(frozen=True)
@@ -93,6 +94,9 @@ class Settings:
                 )
             ):
                 raise ValueError
+            policy = env.get("COACH_QUOTA", "limited")
+            if policy not in {"limited", "unlimited"}:
+                raise ValueError
             limits = Limits(
                 daily=int(env.get("COACH_DAILY", 20)),
                 total_daily=int(env.get("COACH_TOTAL_DAILY", 40)),
@@ -100,9 +104,10 @@ class Settings:
                 total_per_minute=int(env.get("COACH_TOTAL_PER_MINUTE", 10)),
                 logins_per_minute=int(env.get("COACH_LOGINS_PER_MINUTE", 12)),
                 session_seconds=int(env.get("COACH_SESSION_SECONDS", 1800)),
+                unlimited=policy == "unlimited",
             )
             if (
-                not all(1 <= v <= 10000 for v in vars(limits).values())
+                not all(1 <= v <= 10000 for k, v in vars(limits).items() if k != "unlimited")
                 or not 60 <= limits.session_seconds <= 3600
             ):
                 raise ValueError

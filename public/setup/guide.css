@@ -17,6 +17,28 @@
 #teamSteps {
   grid-template-columns: 1fr 1fr;
 }
+#roster {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  padding: 0;
+  margin: 14px 0 0;
+  list-style: none;
+  gap: 7px;
+}
+#roster li {
+  display: grid;
+  align-items: center;
+  margin: 0;
+  padding: 8px 6px;
+  background: #e9f6ee;
+  border: 1px solid #d2e9da;
+  border-radius: 12px;
+  color: #125944;
+  font-size: 15px;
+  font-weight: 650;
+  overflow-wrap: anywhere;
+  text-align: center;
+}
 body {
   margin: 0;
 }

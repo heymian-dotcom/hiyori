@@ -41,10 +41,16 @@ async def no_external_requests(*args, **kwargs):
     raise AssertionError("Unexpected network transport")
 
 
-def roundtrip(browser):
+def roundtrip(browser, *, unlimited=False):
+    def check_balance(page, remaining):
+        label = "添削回数の制限なし" if unlimited else f"あと{remaining}回"
+        expect(page.locator(".coachAccount")).to_contain_text(label)
+        if unlimited:
+            expect(page.locator(".coachBalance")).to_have_count(0)
+
     config = Settings(
         mode="live",
-        limits=Limits(daily=3, total_daily=3),
+        limits=Limits(daily=3, total_daily=3, unlimited=unlimited),
         origin="https://pages.invalid",
         model="intercepted-structured",
         api_key=new_secret(),
@@ -144,25 +150,29 @@ def roundtrip(browser):
             original = [doc for key, doc in ledger.store.docs.items() if key.startswith("progress/")]
             assert len(original) == 1 and json.loads(original[0]["data"])["callProgress"] == {"aoki": [True]}
             open_panel(p)
-            expect(p.locator(".coachAccount")).to_contain_text("あと3回")
+            check_balance(p, 3)
             assert operations == ["register", "progress", "progress"] and not calls
             reply(p, "日本時間の午後四時までにお願いします。", ["conflict"])
             expect(p.locator(".coachRewrite")).to_contain_text("午後5時")
-            expect(p.locator(".coachAccount")).to_contain_text("あと2回")
+            check_balance(p, 2)
             go(p, "call/two", STATIC)
             listen(p)
             open_panel(p)
             reply(p, "不正が再発しました。", ["conflict"])
             expect(p.locator(".coachFocus")).to_contain_text("未承認")
-            expect(p.locator(".coachAccount")).to_contain_text("あと1回")
+            check_balance(p, 1)
             go(p, "courses/bridge/49", STATIC)
             open_panel(p)
             reply(p, "本日中に概要をお送りします。", ["met", "missing"])
-            expect(p.locator(".coachAccount")).to_contain_text("あと0回")
+            check_balance(p, 0)
             btn(p, "もう一度").click()
             p.locator(".coach textarea").fill("もう一文")
             p.locator(".coachConfirm input").check()
-            expect(btn(p, "AIに添削を頼む")).to_be_disabled()
+            if unlimited:
+                expect(btn(p, "AIに添削を頼む")).to_be_enabled()
+                expect(p.locator(".coachConfirm")).not_to_contain_text("1回分")
+            else:
+                expect(btn(p, "AIに添削を頼む")).to_be_disabled()
             with p.expect_response(lambda r: r.request.method == "POST" and r.url.endswith("/logout")) as out:
                 exit_profile(p)
             assert out.value.status == 204
@@ -183,7 +193,7 @@ def roundtrip(browser):
             go(p, "call/aoki", STATIC)
             listen(p)
             open_panel(p)
-            expect(p.locator(".coachAccount")).to_contain_text("あと0回")
+            check_balance(p, 0)
             expect(p.locator(".coach")).to_have_attribute("data-exercise", "phone-aoki-1")
             go(p, "home", STATIC)
             with p.expect_response(lambda r: r.request.method == "POST" and r.url.endswith("/logout")):

@@ -42,7 +42,8 @@ npm ci && npm run coach:mock
 | `PUT /v1/progress` | 只接受 `revision` 同 `progress`。驗證課程、日期、關卡、收藏同自評結構，限制 512 KiB。完全相同嘅重送安全，過期版本寫入不同內容會回 409。 |
 | `POST /v1/demo-invite` | 只供本機示範產生一次性邀請碼。正式版同帳戶版均冇呢條路由。 |
 | `POST /v1/demo` | 示範專用，傳空 JSON 物件，由伺服器建立暫時身份。正式版冇呢條路由。 |
-| `GET /v1/session` | 手動查今日本人同全體名額之中較少嘅可用次數。 |
+| `GET /v1/session` | 登入後查批改模式。不限次數時回傳 `remaining_today: "unlimited"`，有限額時回傳剩餘次數。 |
+| `GET /v1/capabilities` | 檢查實際開關，只回傳 `corrections` 嘅 `disabled`、`limited` 或 `unlimited`。唔會交出帳戶、用量、密鑰或發送模型請求。 |
 | `POST /v1/logout` | 撤銷登入憑證，成功回 204。停用帳戶或發出重設碼會令該帳戶嘅所有現有登入失效。 |
 | `POST /v1/coach` | 每次提交一個新答案。只接受下面五個欄位。 |
 
@@ -62,7 +63,7 @@ npm ci && npm run coach:mock
 | 403 | 核對 HTTPS 同 Origin。Pages 來源係 `https://heymian-dotcom.github.io`，冇 `/hiyori` 路徑。 |
 | 409 | 如果係進度衝突，請先備份未儲存嘅修改，再登入讀取較新進度。教材不符就更新頁面。重複請求嘅舊結果唔會快取或重新產生。裝置時差太大要先校準。 |
 | 422 | 核對 JSON、題號同字數，唔扣額。 |
-| 429 | 分鐘限制稍後再試。每日限額按香港日界重設。 |
+| 429 | 登入太頻密請稍候。設有限額嘅舊版亦可能已超過分鐘或每日限額。 |
 | 502、503、504 | 拒答、不完整、輸出有誤、服務停用、連線或超時。可用原有示範同自評。被接納後可能已扣額，唔會自動重試。 |
 
 ## 進度同身份
@@ -76,7 +77,10 @@ npm ci && npm run coach:mock
 - [老師指令](coach/teacher.txt) 逐字保留完整 Prompt 第六節，另喺 [provider.py](coach/provider.py) 加 N1 同輸出規則。只將今題可信資料放入 instructions。學員答案獨立放喺 user 訊息嘅 JSON，冇對話歷史、姓名、請求 ID、憑證、分數或其他題目。
 - 用官方 `AsyncOpenAI.responses.create`，`text.format.type=json_schema`、`strict=true`、`store=false`、`max_retries=0`、`truncation=disabled`，停用工具同重新導向。唔接受用戶自訂供應商、模型或系統訊息。正式型號由管理員核實項目權限及結構化輸出支援後設定，冇後備模型。
 - 呼叫前以成個 JSON 嘅 UTF-8 bytes 加 512 預留空間作 byte-level BPE 保守估算，上限 8192。呢個係本機預算檢查，實際 token 以供應商回傳為準。輸出最多 1200 tokens，包括可能嘅推理用量。連接最多 4 秒，模型總時限 18 秒，前端等待 24 秒。收唔到可信完整結果就顯示安全提示。
-- `ledger.py` 喺同一宗 Firestore 交易查開關、憑證、帳戶版本、重複 ID、個人及全體每日同滑動分鐘限制，再一併預留。資料庫只會因明確中止而重做交易。寫入結果不確定時，只讀核對，唔會再次預留或呼叫模型。模型呼叫永遠喺交易以外。已預留後就算取消、崩潰或超時，都唔會自動退額或重送。
+- 管理工具嘅團隊部署指定 `COACH_QUOTA=unlimited`。喺呢個模式，`ledger.py` 跳過個人同團隊嘅每日同每分鐘批改計數，保留開關、憑證、帳戶版本、重複 ID 檢查同用量記錄。手動部署冇指定呢個設定就沿用舊有有限額模式。登入防護同個人存檔獨立運作。
+- 新版註冊同登入會送 `Accept: application/json`，支援 `remaining_today` 係非負整數或者字串 `"unlimited"`。舊版瀏覽器快取仍然送 `*/*` 時會保留帳戶功能，同時隱藏舊批改介面，避免註冊用咗邀請碼之後讀唔到結果。重新載入新版再登入即可。
+- 資料庫只會因明確中止而重做交易。寫入結果不確定時，只讀核對，唔會再次預留或呼叫模型。模型呼叫永遠喺交易以外。取消、崩潰或超時都唔會自動重送。
+- `coach.admin invite-team` 喺管理員私人目錄保留 0600 檔案。用一次交易發出整批七日有效嘅單人邀請，Firestore 只保留邀請同批次摘要及期限。完整名單同邀請碼唔會寫入建置、日誌或者遊戲程式。重試會核對原有批次，唔會延長期限或復原已失效嘅碼。
 - 參考 [Responses API](https://developers.openai.com/api/reference/python/resources/responses/methods/create)、[Structured Outputs](https://developers.openai.com/api/docs/guides/structured-outputs)、[官方 Python SDK](https://github.com/openai/openai-python)、[資料處理政策](https://developers.openai.com/api/docs/guides/your-data)。`store=false` 唔係零資料保留保證，濫用監察等上游政策另計。
 
 ## 重現測試

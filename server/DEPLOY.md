@@ -2,9 +2,21 @@
 
 遊戲用 GitHub Pages。團隊帳戶、跨裝置進度同文字批改由另一個 Google Cloud Run 服務處理。**只有安裝咗後端、完成 Pages 接駁、啟用 AI，同事再用自己嘅帳戶登入，先可以交答案批改。** 純本機版同訪客仍然可以玩。
 
+## 一次過邀請同事同啟用不限次數批改
+
+適用於已經有 Cloud Run 帳戶服務嘅團隊。管理員喺自己嘅 Google Cloud Shell 執行。下面係範例，代號只用嚟分辨私人檔案中嘅邀請碼，學員註冊時可以自選登入名。請勿放入 API Key、密碼或邀請碼。
+
+1. 喺 `https://heymian-dotcom.github.io/hiyori/setup/?v=7#YOUR_PROJECT_ID/tokyo/team/user01,user02,user03,user04,user05,user06` 換成項目 ID、原本地區（`tokyo` 或 `hk`）同自己嘅分發代號。代號用 2 至 24 個英文字母、數字、底線或連字號，以英文字母或數字開頭。名單只喺網址片段同要複製嘅指令入面，可能留喺瀏覽及終端歷史。唔好轉發管理連結。
+2. 撳「複製啟用指令」同「打開 Google Cloud Shell」。見到舊選單先輸入 `0` 離開。見到 `$` 就貼上指令，按 Enter。喺終端直接操作亦可以將下面第 4 步指令最後加上 ` --region asia-northeast1 --team user01,user02,user03,user04,user05,user06`，根據原有地區調整。
+3. 核對項目、地區、名單、費用同 [OpenAI 支援地區](https://developers.openai.com/api/docs/supported-countries)。已喺 Secret Manager 儲存 OpenAI 專用密鑰就輸入 `y` 下載邀請同更新服務。輸入 `i` 就只下載邀請，唔改 AI 設定。**免費試玩唔會呼叫模型。啟用後已註冊同事主動提交嘅批改按實際 API 用量收費。**
+4. 接受私人文字檔案下載，喺「檔案」打開 `team-*.txt`。每位同事只收自己代號下面嘅一個碼，有效七日。唔好轉發成份檔案。原始私密檔案只放管理員主目錄。撤回未用嘅碼時，用文字檔列出嘅單人檔名喺管理選單揀 10。
+5. 選 `y` 後請保留終端視窗。舊服務需要用 Google Cloud Build 建置新版容器，沿用原有地區同資料庫，建置同日誌可能收費。見到「已啟用不限次數批改」代表服務版本同批改開關已核對。呢一步唔會提交付費答案。重新登入遊戲，在「AI添削」確認見到「添削回数の制限なし」。
+
+中途斷線可重貼同一指令。用同一個 Google 帳戶同原有代號名單會沿用同一批碼，已用、到期或撤回嘅碼唔會重開。即使後續建置失敗，已下載嘅邀請仍然有效。下載唔成功可重試揀 `i`。遺失原檔或者要補發個別邀請，請用管理選單揀 3。唔好將新同事加到舊名單重發，名單改動會建立另一批碼。
+
 ## 已有服務，手機斷線或者要派邀請碼
 
-Cloud Run 見到 `hiyori-coach` 綠剔，就先檢查現有服務。毋須重新建置。用原本嘅 Google 帳戶，喺[東京管理指引](https://heymian-dotcom.github.io/hiyori/setup/?v=6#YOUR_PROJECT_ID/tokyo/team)或者[香港管理指引](https://heymian-dotcom.github.io/hiyori/setup/?v=6#YOUR_PROJECT_ID/hk/team)將 `YOUR_PROJECT_ID` 換成實際 ID。揀返安裝時用嘅地區。
+Cloud Run 見到 `hiyori-coach` 綠剔，就先檢查現有服務。單獨派碼毋須重新建置。用原本嘅 Google 帳戶，喺[東京管理指引](https://heymian-dotcom.github.io/hiyori/setup/?v=7#YOUR_PROJECT_ID/tokyo/team)或者[香港管理指引](https://heymian-dotcom.github.io/hiyori/setup/?v=7#YOUR_PROJECT_ID/hk/team)將 `YOUR_PROJECT_ID` 換成實際 ID。揀返安裝時用嘅地區。
 
 1. 撳「複製管理指令」，再撳「打開 Google Cloud Shell」。舊選單顯示「請輸入數字」就先輸入 `0` 再按 Enter。已經見到 `$` 就直接貼指令，按 Enter。
 2. 指令最後有 `--manage`，會自動核對現有服務。通過之後揀 **3**，為一位同事下載一份邀請碼。每位同事要有自己嘅碼。想開通 AI，再跟下面第 7、8 步。
@@ -28,7 +40,7 @@ d=$(mktemp -d) && git clone --depth 1 https://github.com/heymian-dotcom/hiyori.g
 5. 輸入 **1** 再按 Enter。程式會核對項目 ID 同帳單。請先確認專案、權限、地區同費用，再輸入 `y`。預設香港 `asia-east2`，可用獨立帳戶同存檔。設於日本嘅團隊如需要喺東京建立服務，請喺第 4 步指令最後加 ` --region asia-northeast1`。Firestore 位置建立後唔可以直接改。**日後管理要用返原本嘅地區**。亦可用[手機指引](https://heymian-dotcom.github.io/hiyori/setup/#YOUR_PROJECT_ID)揀地區，將網址入面嘅 `YOUR_PROJECT_ID` 換成自己嘅 ID。
 6. 等到出現「已通過 Cloud Run、網頁來源同 Firestore 認證檢查」。**只需回覆嗰一行以 `https://` 開始、以 `.run.app` 結尾嘅網址**，由維護者完成下面嘅 GitHub 接駁。未有 API Key 都可以先啟用帳戶同雲端進度。
 7. 想開批改，喺 [OpenAI Platform](https://platform.openai.com/settings/organization/projects) 使用獲准嘅學習專用 API 項目，確認有 API 帳單同模型權限，喺 [API Keys](https://platform.openai.com/api-keys) 建立專用密鑰。ChatGPT 訂閱同 API 用量分開。跟安裝畫面提供嘅 **Google Secret Manager** 連結，喺 `hiyori-coach-openai` 撳「新增版本」，只喺 Secret 值欄貼上密鑰，儲存。唔好寫入程式、環境設定檔、終端、對話、網址或 GitHub。
-8. 返 Cloud Shell 選 **2**。核對密鑰版本、模型、配額同費用，輸入 `y` 先會接駁同開放批改。程式只取版本號，唔會讀出密鑰或提交答案。
+8. 返 Cloud Shell 選 **2**。核對密鑰版本、模型同費用，輸入 `y` 先會接駁同開放不限次數批改。程式只取版本號，唔會讀出密鑰或提交答案。
 9. 選 **3**，確認下載 `.secret` 文字檔。每人一次，兩人就分開執行兩次。用核准嘅私人途徑分別交付，唔好連同遊戲網址放入群組。邀請碼七日內有效，成功登記一次即失效。選 **0** 離開。日後可重新執行第 4 步，原有進度會留喺 Firestore。
 
 ## 第 3 步上傳失敗或者手機斷線
@@ -53,7 +65,7 @@ d=$(mktemp -d) && git clone --depth 1 https://github.com/heymian-dotcom/hiyori.g
 | 選項 | 用途 |
 | --- | --- |
 | 1　安裝 | 檢查現有服務，已安裝就保留原設定。新安裝預設只開帳戶同存檔。 |
-| 2　接駁 | 暫停批改，釘選最新啟用嘅 Secret 版本，部署同檢查後開放批改。輪換密鑰可以重做，再停用舊版本。 |
+| 2　接駁 | 有需要時更新容器，暫停批改，釘選最新啟用嘅 Secret 版本，部署同檢查後開放不限次數批改。輪換密鑰可以重做，再停用舊版本。 |
 | 3　邀請 | 發出一個七日有效嘅新碼。儲存在操作員私密目錄，唔會喺畫面回印。 |
 | 4　檢查 | 檢查網站來源、匿名拒絕、資料庫讀取同服務模式。唔會測試付費模型。 |
 | 5　用量 | 香港當日全體預留次數、請求狀態、可取得嘅 token 數量同總耗時。 |
@@ -86,7 +98,7 @@ HIYORI_COACH_MODE=live HIYORI_COACH_ORIGIN="$BACKEND" npm run build
 
 - 安裝程式會開啟 IAM、Resource Manager、Artifact Registry、Firestore、Cloud Run 同 Secret Manager API，建立專用容器倉庫、服務身份、具名 Firestore Native 資料庫、Secret 同 Cloud Run 服務。需要項目管理權。機構如禁止公開入口，請交由管理員配置合規入口。唔好移除登入或放寬組織政策。
 - Cloud Run 最少 0、最多 2 個實例，單實例 1 CPU、512 MiB、並行 8、時限 45 秒。瀏覽器要可發送預檢同登入，所以 HTTP 入口公開。學員身份由服務驗證，Origin 只係附加檢查。服務身份只獲 [指定資料庫](https://docs.cloud.google.com/firestore/native/docs/manage-databases) 嘅交易同逐份文件讀寫權，接駁時另授單一 Secret 嘅讀取權。唔共用其他系統或電話服務嘅資料庫、角色或密鑰。
-- [模型及定價](https://developers.openai.com/api/docs/models/gpt-5.4-mini) 預設 `gpt-5.4-mini-2026-03-17`，可用 `--model` 改做已確認支援 Responses 同 Structured Outputs 嘅型號。預設每日每人 20、全體 40，每分鐘每人 4、全體 10，登入每分鐘全體 12 次，雲端登入 30 分鐘有效。預留後取消或超時仍可能扣額。配額唔等於費用硬上限。Google 可能另計 Firestore 讀寫、TTL 刪除、映像、網絡同日誌等費用。
+- [模型及定價](https://developers.openai.com/api/docs/models/gpt-5.4-mini) 預設 `gpt-5.4-mini-2026-03-17`，可用 `--model` 改做已確認支援 Responses 同 Structured Outputs 嘅型號。管理工具會明確設定 `COACH_QUOTA=unlimited`，移除個人同全體每日及每分鐘批改次數限制。保留重複請求防護，登入每分鐘全體 12 次，登入 30 分鐘有效。供應商速率同帳單限制仍然適用，取消或超時亦可能收費。Google 可能另計 Firestore 讀寫、TTL 刪除、映像、網絡同日誌等費用。
 - 帳戶同進度會保留至由授權管理員按資料保留政策處理。Firestore 儲存隨機 ID、登入名摘要、加鹽密碼驗證值、帳戶版本同獨立學習記錄。`invitations`、`sessions`、`requests`、`limits` 設 `expires_at` TTL，實際刪除有延遲，服務亦會即時檢查有效期。伺服器唔保存錄音、答案或批改原文。Google 可能保留請求元資料，限制日誌權限，唔開除錯或標頭日誌。OpenAI 資料處理按 [供應商政策](https://developers.openai.com/api/docs/guides/your-data)。
 - 只喺獲准用付費模型後，人手各試一筆虛構答案。青木 `phone-aoki-1` 嘅「日本時間の午後四時までにお願いします。」應分辨香港 16 時同日本 17 時。秋山 `phone-two-0` 嘅「不正が再発しました。」應分辨未核實同已發生舞弊。第 49 課 `bridge-49` 嘅「本日中に概要をお送りします。」應指出欠最終版條件。核對前後用量，唔好為補測而重送。
 - 異常時先用 6 暫停批改，同時撤銷有風險嘅密鑰或帳戶。需要回退時，由 Cloud Run「管理流量」切返上一個已確認嘅 revision。Pages 可重新發布上一個正常嘅 `docs/`，或 `HIYORI_COACH_MODE=off npm run build` 切回本機版。保留原資料庫同瀏覽器資料。刪除雲端資源前另行核實保留需要，停止批改唔會清除雲端資源或帳單。

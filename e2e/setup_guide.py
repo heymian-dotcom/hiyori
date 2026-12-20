@@ -1,14 +1,14 @@
 """Run the owner guide locally, including both iPhone clipboard outcomes."""
 
 from playwright.sync_api import expect
-from support import ROOT, STATIC, fits, page_for, serve
+from support import OFFLINE, STATIC, fits, page_for, serve
 
 
 def guide(browser):
     for width, enabled in [(320, False), (390, True)]:
         with page_for(browser, width=width) as p:
             requests = []
-            p.route("**/*", lambda r: serve(r, ROOT))
+            p.route("**/*", lambda r: serve(r, OFFLINE))
             p.on("request", lambda req, requests=requests: requests.append(req.url))
             if enabled:
                 p.add_init_script(
@@ -100,6 +100,37 @@ def guide(browser):
                 p.locator(f'#teamSteps [data-step="{section}"]').click()
                 expect(p.locator(f"#{section}")).to_be_in_viewport()
             fits(p)
+            group = "u1,u2,u3,u4,u5,u6"
+            p.evaluate("group=>location.hash='demo-hiyori/tokyo/team/'+group", group)
+            expect(p.locator("#roster li")).to_have_text(group.split(","))
+            expect(p.locator("#copy")).to_have_text("複製啟用指令")
+            expect(p.locator("#teamSteps")).not_to_be_visible()
+            expect(p.locator("#teamHelp")).not_to_be_visible()
+            expect(p.locator("#ai")).not_to_be_visible()
+            expect(p.locator("#batchHelp")).to_be_visible()
+            p.locator("#copy").click()
+            expect(p.locator("#status")).to_contain_text("已複製" if enabled else "長按")
+            assert p.evaluate("window.line" if enabled else "getSelection().toString()") == (
+                value + " --region asia-northeast1 --team " + group
+            )
+            fits(p)
+            p.locator("#manageAfter").click()
+            expect(p.locator("#teamHelp")).to_be_visible()
+            expect(p.locator("#roster li")).to_have_count(0)
+            expect(p.locator("#command")).not_to_contain_text(group)
+            for bad in [
+                "aa,aa",
+                "aa,Aa",
+                "aa,bb;echo",
+                "aa,$bb",
+                "aa,bb/cc",
+                "aa,%0Add",
+                "aa,--other",
+                "aa,,bb",
+            ]:
+                p.evaluate("part=>location.hash='demo-hiyori/tokyo/team/'+part", bad)
+                expect(p.locator("#copy")).to_be_disabled()
+                expect(p.locator("#command")).not_to_contain_text("--team")
             p.evaluate("location.hash='demo-hiyori/tokyo'")
             expect(p.locator("#choose")).to_be_visible()
             p.locator("#region").select_option("hk")

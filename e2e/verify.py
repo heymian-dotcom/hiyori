@@ -581,6 +581,7 @@ def main():
                 intercepted_live(browser, name)
                 print(name, "intercepted HTTPS build OK", flush=True)
                 roundtrip(browser)
+                roundtrip(browser, unlimited=True)
                 print(name, "React to FastAPI to intercepted Responses SDK OK", flush=True)
             finally:
                 browser.close()

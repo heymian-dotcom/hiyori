@@ -47,14 +47,14 @@ export function activeCoach(config, loc, portable) {
   return config.mode === 'live' && loc.protocol === 'https:'
 }
 
-const count = (value) => Number.isSafeInteger(value) && value >= 0
+export const validBalance = (value) => value === 'unlimited' || (Number.isSafeInteger(value) && value >= 0)
 export function verifiedReply(data, request, goals) {
   const f = data?.feedback
   if (
     !exact(data, ['request_id', 'remaining_today', 'feedback']) ||
     data.request_id !== request.request_id ||
     !exact(f, ['checks', ...Object.keys(fields)]) ||
-    !count(data.remaining_today) ||
+    !validBalance(data.remaining_today) ||
     !Array.isArray(f?.checks) ||
     f.checks.length !== goals.length ||
     f.checks.some(
@@ -131,10 +131,10 @@ export async function send(config, endpoint, { controller, token, data, scenario
         typeof body?.code === 'string' && Object.hasOwn(messages, body.code)
           ? body.code
           : fallback[response.status],
-        count(body?.remaining_today) ? body.remaining_today : undefined,
+        validBalance(body?.remaining_today) ? body.remaining_today : undefined,
       )
     }
-    if (!count(body?.remaining_today)) throw new CoachError('invalid_feedback')
+    if (!validBalance(body?.remaining_today)) throw new CoachError('invalid_feedback')
     if (endpoint === 'login' || endpoint === 'demo') {
       if (
         typeof body.token !== 'string' ||
