@@ -213,11 +213,14 @@ function Conversation({ scene, leave }) {
     meter.enter(chat.bill)
     return () => meter.enter(null)
   }, [meter, chat.bill])
+  // A new scene opens at its description, a reply above the input and a review at its beginning.
   useEffect(() => {
-    // A new scene opens at its description, and a review at its beginning.
+    if (chat.turns.length === 1) window.scrollTo(0, 0)
+  }, [chat])
+  useEffect(() => {
     if (chat.turns.length === 1 && !task.busy && !task.error) return
     end.current?.scrollIntoView({ block: chat.review ? 'start' : 'nearest', behavior: 'smooth' })
-  }, [chat, task.busy])
+  }, [chat, task.busy, task.error])
   const history = (turns) => ({
     ...(scene.made ? { made: scene.made } : { scene: scene.id }),
     turns: turns.map(({ who, text }) => ({ who, text: simple(text) })),
@@ -256,6 +259,7 @@ function Conversation({ scene, leave }) {
       return
     }
     stopSound()
+    task.warn('')
     clip.start().catch(() => task.warn('microphone'))
   }
   async function finish() {

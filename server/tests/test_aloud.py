@@ -110,11 +110,26 @@ async def test_a_long_text_costs_nothing_when_every_part_is_refused():
         reply, row = await say(upstream, text)
     assert parts > 2 and len(upstream.requests) == parts
     assert reply.json()["code"] == "provider_error" and "cost" not in row
+    # One part can be turned down before it is connected.
+    async with Realtime(429, *[{**refusal, "after": 0.2}] * (parts - 1)) as upstream:
+        reply, row = await say(upstream, text)
+    assert reply.json()["code"] == "provider_error" and "cost" not in row
     # Only one part was refused: what the others may have cost is still counted.
     late = {"after": 4}
     async with Realtime({**refusal, "after": 0.05}, *[late] * (parts - 1)) as upstream:
         reply, row = await say(upstream, text)
     assert reply.json()["code"] == "provider_error" and row["cost"] > 1000 * (parts - 1)
+
+
+async def test_nothing_new_is_asked_for_once_a_part_has_failed():
+    # The second part is cut off while the answers are awaited. Nobody would hear another try.
+    text = "友(とも)だちと駅(えき)で会(あ)って、いっしょに昼(ひる)ご飯(はん)を食(た)べました。" * 4
+    assert len(aloud.pieces(text)) == 2
+    refusal = {"status": "failed", "status_details": FAULT, "usage": None, "seconds": 0, "after": 0.1}
+    async with Realtime(refusal, {"after": 0.3, "seconds": 0.3}) as upstream:
+        reply, row = await say(upstream, text)
+    assert reply.json()["code"] == "provider_error"
+    assert len(upstream.requests) == 2 and row["cost"] == BILL
 
 
 async def test_a_fault_after_the_sound_began_still_counts():

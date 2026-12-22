@@ -888,7 +888,6 @@ export function Photos() {
       task.stop()
       show(null)
       setImage(smaller)
-      task.warn('')
     } catch {
       task.warn('image')
     }

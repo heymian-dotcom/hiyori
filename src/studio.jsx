@@ -103,6 +103,7 @@ export function useTask() {
     active.current?.abort()
     active.current = null
     wait('')
+    warn('')
   }
   return {
     ai,
@@ -278,7 +279,7 @@ function Consent({ agree, meter }) {
         {/* Not yet true while the service is older than the page. */}
         {meter.read().sums && (
           <li>
-            每次用 AI 都會計入團隊預算，金額即時顯示。你嘅登入名同金額會存入資料庫，管理員見到每人用咗幾多，睇唔到練習內容。
+            每次用 AI 都會計入團隊預算，金額即時顯示。你嘅登入名同金額會存入資料庫，管理員同佢指定嘅帳戶見到每人用咗幾多，睇唔到練習內容。
           </li>
         )}
       </ul>

@@ -72,7 +72,7 @@ export function MySpending() {
       <p>
         每次 AI 回覆、讀句子或者聽你講之後，金額即時更新，計入團隊預算。今次登入期間，同一句重播唔會再計。
         {since && '由 ' + since.replaceAll('-', '/') + ' 開始計。'}
-        管理員見到每人用咗幾多，睇唔到練習內容。
+        管理員同佢指定嘅帳戶見到每人用咗幾多，睇唔到練習內容。
       </p>
       {viewer && <TeamLink />}
     </section>
@@ -268,9 +268,8 @@ export function TeamSpending() {
             )}
             {idle.length > 0 && (
               <p className="teamIdle">
-                {/* What somebody used before the count per person began is not known. */}
-                {period === 'total' ? '由 ' + slashes(team.since) + ' 起' : label}未用過：
-                {idle.map((x) => x.name).join('、')}
+                {/* Not "never used": what was used before the count per person is not known. */}
+                {period === 'total' ? '' : label}未有使費紀錄：{idle.map((x) => x.name).join('、')}
               </p>
             )}
             {period === 'total' && team.other >= 5000 && (
@@ -280,7 +279,8 @@ export function TeamSpending() {
             )}
             <p className="teamNote">
               {people.length > 0
-                ? '名單只有 ' + slashes(team.since) + ' 起登入過嘅同事，其他人下次登入就會出現。'
+                ? slashes(team.since) +
+                  ' 開始逐人計算，之前嘅使費只計入「總共」。名單只有之後登入過嘅同事，其他人下次登入就會出現。'
                 : '未有人登入過新版。同事下次登入就會出現喺度。'}
             </p>
           </section>

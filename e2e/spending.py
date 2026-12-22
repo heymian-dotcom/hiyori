@@ -40,10 +40,10 @@ MICROPHONE = """
       this.onstop()
     }
   }"""
-# The whole newest reply, with its price, stands between the top and the input.
-NEWEST = """() => {
-  const reply = [...document.querySelectorAll('.bubble.theirs')].at(-1).getBoundingClientRect()
-  return reply.top >= 0 && reply.bottom <= document.querySelector('.talkInput').getBoundingClientRect().top
+# The last of these elements stands between the top and the input, which covers the rest.
+SEEN = """name => {
+  const box = [...document.querySelectorAll(name)].at(-1)?.getBoundingClientRect()
+  return box && box.top >= 0 && box.bottom <= document.querySelector('.talkInput').getBoundingClientRect().top
 }"""
 
 
@@ -200,7 +200,7 @@ def learner(browser, name):
         assert s.calls[before:] == ["members/login"]  # Nothing is asked for on its own.
         go(p, "ai", STATIC)
         expect(p.locator(".studioConsent")).to_contain_text("你嘅登入名同金額會存入資料庫")
-        expect(p.locator(".studioConsent")).to_contain_text("管理員見到每人用咗幾多")
+        expect(p.locator(".studioConsent")).to_contain_text("管理員同佢指定嘅帳戶見到每人用咗幾多")
         p.locator(".studioConsent .primary").click()
         expect(p.locator(".mySpending dd b")).to_have_text([dollars(spent)] * 3)
         expect(p.locator(".teamLink")).to_have_count(0)
@@ -298,10 +298,15 @@ def apart(browser, name):
         both = dollars(REPLY + VOICE)
         say(p, 1)
         expect(price).to_have_text(both)
-        p.wait_for_function(NEWEST)
+        p.wait_for_function(SEEN, arg=".bubble.theirs")
         say(p, 2)
-        p.wait_for_function(NEWEST)
+        p.wait_for_function(SEEN, arg=".bubble.theirs")
         expect(line).to_contain_text("呢段對話 " + dollars(2 * (REPLY + VOICE)))
+        p.evaluate("() => { navigator.mediaDevices.getUserMedia = async () => { throw Error('denied') } }")
+        p.wait_for_timeout(800)  # The page has come to rest.
+        p.locator(".talkInput .mic").click()
+        p.wait_for_function(SEEN, arg=".studioError")
+        p.evaluate("() => {" + MICROPHONE + "}")
 
         # Opening another room is free, and a story read there is not a part of the reply.
         go(p, "ai/story", STATIC)
@@ -319,7 +324,9 @@ def apart(browser, name):
         expect(p.locator(".talkInput textarea")).to_have_value("コーヒーをください。")
         expect(line).to_contain_text("呢段對話 " + dollars(2 * (REPLY + VOICE) + HEARD))
         btn(p, "← 場面を選ぶ").click()
-        p.locator(".sceneCard").nth(1).click()
+        # From far down the list a scene still opens at its description.
+        p.locator(".sceneCard").last.click()
+        expect(p.locator(".talkBrief h1")).to_be_in_viewport()
         expect(line).to_contain_text(NOTHING)
         say(p, 1)
         expect(price).to_have_text(both)
@@ -354,6 +361,21 @@ def apart(browser, name):
         s.release()
         spent += REPLY
         expect(bar).to_contain_text(NOTHING)
+        expect(bar).to_contain_text("今日 " + dollars(spent))
+        # The note about a cancelled essay does not follow to the next topic.
+        go(p, "ai/write", STATIC)
+        p.locator(".writingList button").first.click()
+        p.locator(".writeBox textarea").fill("今日は会議がありました。")
+        s.hold = True
+        p.locator(".writeBox .primary").click()
+        btn(p, "キャンセル").click()
+        expect(p.locator(".studioError")).to_have_count(1)
+        btn(p, "← 別のテーマ 揀第二題").click()
+        p.locator(".writingList button").nth(1).click()
+        expect(p.locator(".writeBox textarea")).to_have_value("")
+        expect(p.locator(".studioError")).to_have_count(0)
+        s.release()
+        spent += REPLY
         expect(bar).to_contain_text("今日 " + dollars(spent))
         go(p, "call/aoki", STATIC)
         listen(p)
@@ -456,10 +478,10 @@ def owner(browser, name):
             ["Kenji", "Sakura.T", "Longest-Name.In_The-Team1", "Bo", "美怡"]
         )
         expect(amounts.first).to_have_text("US$7.39")
-        # Whoever used AI before the count began has not "never" used it.
-        expect(p.locator(".teamIdle").first).to_have_text(f"由 {since} 起未用過：Alex、Nono")
+        # Whoever used AI before the count began is not said to have used nothing.
+        expect(p.locator(".teamIdle").first).to_have_text("未有使費紀錄：Alex、Nono")
         expect(p.locator(".teamIdle").last).to_contain_text("US$0.08")
-        expect(p.locator(".teamNote")).to_contain_text(f"{since} 起登入過")
+        expect(p.locator(".teamNote")).to_contain_text(f"{since} 開始逐人計算，之前嘅使費只計入「總共」")
         tiles = p.locator(".teamPeriods button")
         everything = sum(people.values()) + 160_000 + REPLY + 77_000
         expect(tiles.last.locator("b")).to_have_text(f"US${everything / 1e6:.2f}")
@@ -476,7 +498,7 @@ def owner(browser, name):
         tiles.first.click()
         expect(amounts.first).to_have_text("US$7.35")
         expect(amounts.last).to_have_text("<US$0.01")
-        expect(p.locator(".teamIdle")).to_have_text("今日未用過：Alex、Nono")
+        expect(p.locator(".teamIdle")).to_have_text("今日未有使費紀錄：Alex、Nono")
         # An earlier month is still there after a new one has begun.
         month = p.locator(".teamMonths")
         month.select_option("2026-11")

@@ -16,6 +16,7 @@ import time
 import unicodedata
 
 import lameenc
+from websockets.exceptions import WebSocketException
 
 from . import voices
 
@@ -208,6 +209,7 @@ async def read(connect, model: str, text: str, voice: str, slow: bool, usage: di
     """`connect` opens one Realtime connection. Returns an MP3 of exactly this text."""
     costs = {}
     start = time.monotonic()
+    lost = False
 
     def count(key, micro):
         costs[key] = micro
@@ -218,41 +220,36 @@ async def read(connect, model: str, text: str, voice: str, slow: bool, usage: di
     async def piece(index, part):
         response = request(model, part, voice, slow)
         guess = voices.speech_cost(model, part, slow)
-        # Counted before it is sent: if the reply is lost, the work may still be billed.
-        count((index, 0), guess)
-        opened = False
-        try:
-            async with connect() as connection:
-                opened = True
-                for attempt in range(2):
-                    if attempt and time.monotonic() - start > PATIENCE:
-                        break
-                    count((index, attempt), guess)
-                    try:
-                        sound, heard, billed = await record(connection, response)
-                    except Refused as refusal:
-                        if not refusal.billed:
-                            count((index, attempt), 0)
-                        raise
-                    if billed:
-                        count((index, attempt), voices.realtime_cost(model, billed))
-                        for name in ("input_tokens", "output_tokens"):
-                            if type(billed.get(name)) is int:
-                                usage[name] = usage.get(name, 0) + billed[name]
-                    if sound and plausible(sound, part) and same_words(part, heard):
-                        return sound
-        finally:
-            if not opened:
-                count((index, 0), 0)
+        async with connect() as connection:
+            for attempt in range(2):
+                if lost or (attempt and time.monotonic() - start > PATIENCE):
+                    break
+                # Counted before it is sent: if the reply is lost, the work may still be billed.
+                count((index, attempt), guess)
+                try:
+                    sound, heard, billed = await record(connection, response)
+                except Refused as refusal:
+                    if not refusal.billed:
+                        count((index, attempt), 0)
+                    raise
+                if billed:
+                    count((index, attempt), voices.realtime_cost(model, billed))
+                    for name in ("input_tokens", "output_tokens"):
+                        if type(billed.get(name)) is int:
+                            usage[name] = usage.get(name, 0) + billed[name]
+                if sound and plausible(sound, part) and same_words(part, heard):
+                    return sound
         raise Misread
 
     tasks = [asyncio.ensure_future(piece(i, part)) for i, part in enumerate(pieces(text))]
     try:
         recordings = await asyncio.gather(*tasks)
-    except Refused as refusal:
-        # Usually the other parts are being refused as well. Their answers say so,
-        # and without them the estimates would be charged for nothing.
-        if not refusal.billed:
+    except (Refused, WebSocketException, OSError) as trouble:
+        # Nobody will hear this text, so nothing new is asked for. The other parts are
+        # usually refused as well. Their answers say so, and without them the estimates
+        # would be charged for nothing.
+        lost = True
+        if not getattr(trouble, "billed", False):
             await asyncio.wait(tasks, timeout=2)
         raise
     finally:
