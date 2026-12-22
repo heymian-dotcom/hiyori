@@ -71,7 +71,8 @@ export function lessonProblems(l) {
     ja(t.intent, name + '.intent', 90)
     ja(t.tip, name + '.tip', 160)
     all(t.choices, 3, name + '.choices', (v, n) => ja(v, n, 90))
-    all(t.wrong, 2, name + '.wrong', (v, n) => zh(v, n, 80))
+    all(t.choicesZh, 3, name + '.choicesZh', (v, n) => zh(v, n, 80))
+    if (Array.isArray(t.choicesZh)) need(!t.choicesZh.includes(t.meaning), name + '.choicesZh translates each statement, never the line itself')
     all(t.alternatives, 2, name + '.alternatives', (v, n) => {
       ja(v, n, 130)
       need(v !== t.reply, n + ' equals the reply')

@@ -349,7 +349,14 @@ function Consequence({ t, r, mode, act, next, doc, playReaction }) {
           </>
         )}
         {mode === 'order' &&
-          (ok ? <Model t={t} tip /> : <p>言葉を並べ直しましょう。お手本で順番を確認することもできます。</p>)}
+          (ok ? (
+            <>
+              {!r.input.every((x, i) => x === i) && <p>この順番も自然です。お手本はこちらです。</p>}
+              <Model t={t} tip />
+            </>
+          ) : (
+            <p>言葉を並べ直しましょう。お手本で順番を確認することもできます。</p>
+          ))}
       </div>
       {ok ? (
         <button className="primary continueField" onClick={() => next(true)}>

@@ -1,5 +1,5 @@
 """Add readings to the Japanese that was written without them. Run by hand after editing
-lessons 1-66:  python scripts/readings.py  (pip install sudachipy sudachidict_core)
+lessons 1-78:  python scripts/readings.py  (pip install sudachipy sudachidict_core)
 
 Output is src/readings.js, reviewed like any other lesson text. OVERRIDES holds
 words the dictionary reads differently from the way this story uses them.
@@ -19,7 +19,7 @@ SOURCE = """
 import { lessons } from './src/course.js'
 import { arcs, people } from './src/cases.js'
 const lines = new Set()
-for (const l of lessons.slice(0, 66)) {
+for (const l of lessons.slice(0, 78)) {
   lines.add(l.title); lines.add(l.scene)
   for (const t of l.turns) for (const s of [...t.choices, ...t.alternatives, t.intent, t.tip, ...(t.feedback || [])]) lines.add(s)
 }

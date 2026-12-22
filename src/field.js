@@ -1,6 +1,7 @@
 import { lessons } from './course.js'
 import { arcs } from './cases.js'
 import { advancedArc } from './advanced.js'
+import { natural } from './orders.js'
 
 // Keep the original rotation and achievements intact for returning players.
 export const series = { ...arcs, n1: advancedArc }
@@ -98,7 +99,7 @@ export function caseAction(r, action, value) {
     if (action === 'remove') return { ...r, input: input.filter((x) => x !== value) }
     if (action === 'clear') return { ...r, input: [] }
     if (action === 'check' && input.length === step.order.length) {
-      const correct = input.every((x, i) => x === i)
+      const correct = natural(step.id, input)
       if (isStep(step.id)) {
         // Japanese word order is flexible. In the step course a first, different
         // order is a chance to listen again and not yet a mistake.

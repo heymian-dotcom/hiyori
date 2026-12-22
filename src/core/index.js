@@ -29,7 +29,6 @@ export const asLesson = (source) => ({
     level: source.level,
     role: source.role,
     core: true,
-    choicesZh: [t.meaning, ...t.wrong],
   })),
 })
 export const core = [u01, u02, u03, u04, u05, u06, u07, u08, u09, u10, u11, u12, u13, u14, u15, u16]

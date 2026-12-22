@@ -414,7 +414,13 @@ function Build({ t, r, step, act, next }) {
         <Verdict
           ok={r.selected === 0}
           title={r.selected === 0 ? '文が完成しました！' : 'お手本の順番とは違います'}
-          zh={r.selected === 0 ? '砌好喇！' : '日文次序有彈性，意思未必錯。聽一次示範，跟返佢排。'}
+          zh={
+            r.selected !== 0
+              ? '日文次序有彈性，意思未必錯。聽一次示範，跟返佢排。'
+              : input.every((x, i) => x === i)
+                ? '砌好喇！'
+                : '啱！同示範次序唔同，但係一樣自然。'
+          }
           {...{ r, act, next }}
         >
           {r.selected === 0 && <Model t={t} />}
