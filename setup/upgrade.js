@@ -3,18 +3,31 @@ const byId = (id) => document.getElementById(id)
 const copy = byId('copy')
 const command = byId('command')
 const status = byId('status')
+function fragment() {
+  try {
+    return decodeURIComponent(location.hash)
+  } catch {
+    return ''
+  }
+}
 function update() {
-  const parts = /^#([a-z][a-z0-9-]{4,28}[a-z0-9])\/(tokyo|hk)$/.exec(location.hash)
+  // The optional third part is the game account that may see what everyone spends. Its name
+  // can be Chinese or Japanese, but never holds a character that means something to a shell.
+  const parts =
+    /^#([a-z][a-z0-9-]{4,28}[a-z0-9])\/(tokyo|hk)(?:\/([\p{L}\p{N}_][\p{L}\p{N}_.-]{1,23}))?$/u.exec(fragment())
   byId('invalid').hidden = !!parts
   byId('update').hidden = !parts
   copy.disabled = !parts
   byId('project').textContent = parts?.[1] || '未選擇'
   byId('region').textContent = '未選擇'
+  byId('viewer').textContent = parts?.[3] || ''
+  byId('viewerRow').hidden = byId('viewerHelp').hidden = !parts?.[3]
+  byId('done').textContent = parts?.[3] ? '已設定「' + parts[3] + '」可以睇全隊 AI 使費' : '新版學習服務已上線'
   byId('shell').removeAttribute('href')
   command.textContent = ''
   status.textContent = ''
   if (!parts) return
-  const [, project, city] = parts
+  const [, project, city, viewer] = parts
   const region = city === 'tokyo' ? 'asia-northeast1' : 'asia-east2'
   byId('region').textContent = (city === 'tokyo' ? '東京 ' : '香港 ') + region
   byId('shell').href = 'https://shell.cloud.google.com/?show=terminal&project=' + project
@@ -22,7 +35,7 @@ function update() {
   command.textContent =
     'cd ~ && d=$(mktemp -d) && git clone --depth 1 --filter=blob:none --sparse https://github.com/heymian-dotcom/hiyori.git "$d" && ' +
     'git -C "$d" sparse-checkout set server scripts && python3 "$d/scripts/hiyori_cloud.py" ' +
-    project + ' --region ' + region + ' --upgrade-progress'
+    project + ' --region ' + region + ' --upgrade-progress' + (viewer ? ' --viewer ' + viewer : '')
 }
 copy.addEventListener('click', async () => {
   if (copy.disabled) return
