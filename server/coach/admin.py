@@ -300,6 +300,9 @@ def main():
     trial = commands.add_parser("try-ai")
     trial.add_argument("--url", required=True)
     trial.add_argument("--previous")
+    viewer = commands.add_parser("viewer").add_mutually_exclusive_group(required=True)
+    viewer.add_argument("--name", nargs="+")
+    viewer.add_argument("--nobody", action="store_true")
     args = parser.parse_args()
     outcome = 0
     try:
@@ -309,6 +312,11 @@ def main():
         if args.command == "try-ai":
             failed, lost = try_ai(ledger, args.url, args.previous)
             outcome = 4 if lost else 3 if failed else 0
+        elif args.command == "viewer":
+            try:
+                Members(ledger).appoint([] if args.nobody else args.name)
+            except (LookupError, ValueError):
+                outcome = 5  # No such account. Nothing has changed.
         elif args.command == "snapshot-progress":
             snapshot_progress(store.client, args.out, project, database)
         elif args.command in ("invite", "reset-member"):

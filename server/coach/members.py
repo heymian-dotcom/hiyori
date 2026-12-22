@@ -14,7 +14,7 @@ from threading import BoundedSemaphore
 from pydantic import Field, field_validator
 
 from .contracts import Problem, Strict
-from .ledger import Ledger, digest, new_secret
+from .ledger import HK, Ledger, digest, new_secret, sums
 from .progress import Progress, Save
 
 # Bound memory use independently of the HTTP worker pool and the login rate.
@@ -125,10 +125,71 @@ class Members:
 
         self.store.run(block)
 
-    def _session(self, tx, key, row, token):
+    def appoint(self, names: list[str]):
+        """Operator only. These accounts, and no others, may see what everyone spends on AI.
+        Bound to the account and not to the name, so nobody can take it over by registering."""
+        keys = [member_key(name) for name in names]
+
+        def change(tx):
+            rows = [tx.get(key) for key in keys]
+            if any(not row or row.get("blocked") for row in rows):
+                raise LookupError("No such learner")
+            tx.set("config/viewers", {"uids": [row["uid"] for row in rows]})
+
+        self.store.run(change)
+
+    def _spending(self, tx, uid, now, since) -> dict:
+        """What this learner has spent, and whether the account may see the others."""
+        viewers = (tx.get("config/viewers") or {}).get("uids", [])
+        return {**sums(tx.get("spending/" + uid), now), "since": since, "viewer": uid in viewers}
+
+    def spending(self, token) -> dict:
+        def look(tx):
+            now = self.clock()
+            uid, _ = self.ledger._person(tx, token, now, member_only=not self.ledger.everyone)
+            return self._spending(tx, uid, now, (tx.get("config/people") or {}).get("since"))
+
+        return self.store.run(look)
+
+    def team_spending(self, token) -> dict:
+        """Names and amounts for an appointed account. Nothing about what anyone practised."""
+
+        def allowed(tx):
+            uid, _ = self.ledger._person(tx, token, self.clock(), member_only=not self.ledger.everyone)
+            if uid not in (tx.get("config/viewers") or {}).get("uids", []):
+                raise Problem(403, "not_allowed")
+            return tx.get("config/people") or {}
+
+        people = self.store.run(allowed)
+        names = people.get("names", {})
+        rows = self.store.read(["spending/" + uid for uid in names])
+        now = self.clock()
+        team = []
+        for uid, name in names.items():
+            row = rows["spending/" + uid] or {}
+            team.append({"name": name, **sums(row, now), "months": row.get("months", {})})
+        budget = self.ledger.budget(fresh=True)
+        # Spent before the count per person began, or by the trial of an update.
+        other = round(budget["used_usd"] * 1e6) - sum(row["total"] for row in team)
+        return {
+            "day": now.astimezone(HK).date().isoformat(),
+            "since": people.get("since"),
+            "budget": budget,
+            "people": sorted(team, key=lambda row: (-row["total"], row["name"])),
+            "other": other if other >= 100 else 0,
+        }
+
+    def _session(self, tx, key, row, token, name):
         uid = row["uid"]
         now = self.clock()
         saved = tx.get("progress/" + uid)
+        costs = {}
+        if self.coaching:
+            # The name appears next to the amount in the overview, so it is kept once AI is in use.
+            people = tx.get("config/people") or {}
+            since = people.get("since") or now.astimezone(HK).date().isoformat()
+            names = people.get("names", {})
+            costs = {"spending": self._spending(tx, uid, now, since)}
         enabled = self.coaching and (tx.get("config/coach") or {}).get("enabled") is True
         _, remaining = self.ledger._balances(tx, uid, now)
         expires = now + timedelta(seconds=self.ledger.limits.session_seconds)
@@ -136,7 +197,10 @@ class Members:
             "sessions/" + digest(token),
             {"uid": uid, "version": row["version"], "code_key": key, "expires_at": expires},
         )
+        if costs and uid not in names:
+            tx.set("config/people", {"since": since, "names": {**names, uid: name}})
         return {
+            **costs,
             "token": token,
             "expires_at": expires.isoformat(),
             "remaining_today": remaining,
@@ -192,7 +256,7 @@ class Members:
             elif existing:
                 raise Problem(409, "name_taken")
             row = {"uid": user_id, "salt": salt, "scrypt_v1": hashed, "version": version}
-            session = self._session(tx, key, row, token)
+            session = self._session(tx, key, row, token, data.name)
             tx.set(key, row)
             tx.delete(link)
             return session
@@ -217,7 +281,7 @@ class Members:
                 or row["uid"] != current["uid"]
             ):
                 raise Problem(401, "invalid_credentials")
-            return self._session(tx, key, row, token)
+            return self._session(tx, key, row, token, data.name)
 
         return self.store.run(authenticate)
 

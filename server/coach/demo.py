@@ -239,6 +239,7 @@ class Demo:
         await asyncio.sleep(6 if self.scenario == "slow" else 0.35)
         if self.scenario == "timeout":
             raise Problem(504, "timeout")
+        usage["cost"] = 3100  # About what a correction costs, to show how the count looks.
         if self.scenario == "invalid":
             return "{}"
         return json.dumps(fixture(task), ensure_ascii=False)

@@ -22,7 +22,7 @@ class Fake(installer.Cloud):
         super().__init__(PROJECT, region)
         self.calls = []
         self.admin = []
-        self.trial = 0
+        self.trial = self.unknown = 0
         self.created = None
         self.linked = True
         self.versions = []
@@ -34,7 +34,7 @@ class Fake(installer.Cloud):
 
     def operator(self, *args, answers=(0,)):
         self.admin.append(args)
-        outcome = self.trial if args[0] == "try-ai" else 0
+        outcome = {"try-ai": self.trial, "viewer": self.unknown}.get(args[0], 0)
         assert outcome in answers
         return outcome
 
@@ -1221,6 +1221,60 @@ def test_admin_tool_answers_are_checked_and_ctrl_c_lets_it_clean_up(monkeypatch,
     with pytest.raises(KeyboardInterrupt):
         app.operator("try-ai")
     assert waits == [None, 10]
+
+
+def test_an_upgrade_can_choose_who_sees_the_costs(cloud, monkeypatch, tmp_path, capsys):
+    update_fixture(cloud, monkeypatch, tmp_path)
+    cloud.unknown = 5
+    # The update itself is finished by then. Only the choice has to be repeated.
+    with pytest.raises(installer.Stop, match="未搵到「Alexx」"):
+        cloud.upgrade("Alexx")
+    assert "新版學習服務已上線" in capsys.readouterr().out
+    cloud.unknown = 0
+    cloud.upgrade("Alex")
+    out = capsys.readouterr().out
+    assert "毋須重複建置" in out and "已設定「Alex」" in out
+    assert [a for a in cloud.admin if a[0] == "viewer"] == [
+        ("viewer", "--name", "Alexx"),
+        ("viewer", "--name", "Alex"),
+    ]
+    assert moves(cloud, "update") == moves(cloud, "update-traffic") == 1
+    cloud.upgrade()
+    assert sum(a[0] == "viewer" for a in cloud.admin) == 2
+
+
+def test_the_menu_can_change_or_withdraw_who_sees_the_costs(cloud, monkeypatch, capsys):
+    monkeypatch.setattr(cloud, "verify", lambda **_: None)
+    answers = iter(["Mei", "", "a b"])
+    monkeypatch.setattr("builtins.input", lambda _: next(answers))
+    cloud.command("viewer")
+    cloud.command("viewer")
+    assert cloud.admin == [("viewer", "--name", "Mei"), ("viewer", "--nobody")]
+    assert "已設定「Mei」" in (out := capsys.readouterr().out) and "已取消" in out
+    with pytest.raises(installer.Stop, match="核對登入名"):
+        cloud.command("viewer")
+    # Numbers that guides already mention keep their meaning.
+    assert list(installer.OPTIONS).index("budget") == 12 and list(installer.OPTIONS)[-1] == "viewer"
+
+
+def test_viewer_option_belongs_to_the_upgrade_and_takes_a_game_name(monkeypatch):
+    chosen = []
+    monkeypatch.setattr(installer.Cloud, "upgrade", lambda self, viewer=None: chosen.append(viewer))
+    monkeypatch.setattr(installer.os, "umask", lambda _: None)
+    base = ["hiyori_cloud.py", PROJECT, "--region", "asia-northeast1"]
+    for name in ("Alex", "美怡", "Jun.L"):
+        monkeypatch.setattr(installer.sys, "argv", [*base, "--upgrade-progress", "--viewer", name])
+        installer.main()
+    assert chosen == ["Alex", "美怡", "Jun.L"]
+    for extra in (
+        ["--viewer", "Alex"],
+        ["--upgrade-progress", "--viewer", "a b"],
+        ["--upgrade-progress", "--viewer=-x"],
+    ):
+        monkeypatch.setattr(installer.sys, "argv", [*base, *extra])
+        with pytest.raises((installer.Stop, SystemExit)):
+            installer.main()
+    assert len(chosen) == 3
 
 
 def test_upgrade_cli_preserves_service_and_does_not_launch_setup(monkeypatch):

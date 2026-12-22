@@ -21,7 +21,7 @@ CONTROL = re.compile(r"[\x00-\x08\x0b\x0c\x0e-\x1f\x7f-\x9f\u202a-\u202e\u2066-\
 
 # Raised when activities change without a new record format, so that the
 # upgrade command knows there is something to install.
-VERSION = "3"
+VERSION = "4"
 HERE = Path(__file__).parent
 SCENES = json.loads((HERE / "scenes.json").read_text(encoding="utf-8"))
 WORDS = json.loads((HERE / "words.json").read_text(encoding="utf-8"))

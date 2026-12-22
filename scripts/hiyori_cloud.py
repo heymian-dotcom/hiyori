@@ -51,8 +51,9 @@ MODEL = "gpt-5.4-mini-2026-03-17"
 # The newest record format in server/coach/progress.py. An upgrade is complete
 # only when the live address reports it.
 RECORD = "3"
-STUDIO = "3"  # VERSION in server/coach/studio.py
+STUDIO = "4"  # VERSION in server/coach/studio.py
 STAGED = r"skills-[0-9a-f]{12}"  # Tag of a version that has no traffic yet.
+LOGIN = r"(?!-)[\w.-]{2,24}"  # A name in the game, as members.handle accepts it.
 # Settings an owner may add in Cloud Run. Reconnecting OpenAI must not drop them.
 OPTIONAL = ("COACH_BUDGET_USD", "COACH_PRICE", "OPENAI_SPEECH_MODEL", "OPENAI_LISTEN_MODEL")
 API = ("iam", "cloudresourcemanager", "run", "artifactregistry", "firestore", "secretmanager")
@@ -988,6 +989,21 @@ class Cloud:
             time.sleep(10)
         raise Stop("建置仍然進行緊。可稍後" + resume + "，唔使再揀 1。\n" + self.build_page)
 
+    def upgrade(self, viewer=None):
+        self.upgrade_progress()
+        if viewer:
+            self.appoint(viewer)
+
+    def appoint(self, name):
+        """Let one game account see what everyone spends. Amounts only, never content."""
+        outcome = self.operator("viewer", "--name", name, answers=(0, 5))
+        check(
+            outcome == 0,
+            f"未搵到「{name}」呢個遊戲帳戶，所以未設定邊個可以睇全隊使費。其他嘢冇受影響。\n"
+            "請核對遊戲登入名（要登記過先得），改返個名再貼多次。",
+        )
+        print(f"已設定「{name}」可以睇全隊 AI 使費。重新登入遊戲，撳自己個頭像就見到入口。")
+
     def upgrade_progress(self):
         """Image-only upgrade. No user registration, secret rotation, billing switch or IAM edits."""
         self.verify(billing=True)
@@ -1431,6 +1447,14 @@ class Cloud:
                 check(restart in ("", "r"), "已停止，冇更改預算。")
                 self.operator("budget", "--usd", amount, *(["--restart"] if restart else []))
                 print("預算係按公開價目估算，最遲半分鐘後生效。請同時喺 OpenAI 項目設定用量上限。")
+            elif action == "viewer":
+                name = input("邊個遊戲帳戶可以睇全隊 AI 使費？直接按 Enter 就取消現有設定 > ").strip()
+                if name:
+                    check(re.fullmatch(LOGIN, name), "請核對登入名。")
+                    self.appoint(name)
+                else:
+                    self.operator("viewer", "--nobody")
+                    print("已取消。而家冇帳戶睇到全隊使費，每人仍然見到自己嗰份。")
             elif action == "pause":
                 self.operator("disable")
                 print("已停止新嘅 AI 批改，登入同進度服務保留。")
@@ -1467,6 +1491,7 @@ OPTIONS = {
     "cloud-build": "上傳失敗時由 Google Cloud Build 接續安裝",
     "diagnose": "只查上次建置結果，唔會重送",
     "budget": "設定全隊 AI 總預算",
+    "viewer": "揀邊個帳戶可以睇全隊 AI 使費",
 }
 
 
@@ -1480,6 +1505,7 @@ def main():
     parser.add_argument(
         "--upgrade-progress", action="store_true", help="只更新現有服務嘅存檔格式同 AI 功能，保留所有設定"
     )
+    parser.add_argument("--viewer", help="配合 --upgrade-progress，指定邊個遊戲帳戶可以睇全隊 AI 使費")
     parser.add_argument("--team", help="一次過下載全組邀請碼，可同時接駁 AI。輸入用逗號分隔嘅英文代號")
     parser.add_argument("--group-id", help="群組連結嘅 SHA-256 識別碼，必須配合 --team")
     parser.add_argument("--model", default=MODEL)
@@ -1497,8 +1523,10 @@ def main():
             and args.model == MODEL,
             "存檔升級唔可以同時改動團隊或批改設定。",
         )
-        cloud.upgrade_progress()
+        check(args.viewer is None or re.fullmatch(LOGIN, args.viewer), "請核對 --viewer 嘅遊戲登入名。")
+        cloud.upgrade(args.viewer)
         return
+    check(args.viewer is None, "--viewer 需要配合 --upgrade-progress。")
     check(args.group_id is None or args.team is not None, "群組連結需要提供名單。")
     if args.team is not None:
         check(

@@ -77,3 +77,35 @@ def test_progress_snapshot_is_private_validated_and_read_only(tmp_path, capsys):
     with pytest.raises(ValueError):
         snapshot_progress(client, other, "demo-hiyori", "hiyori-coach")
     assert not other.exists()
+
+
+def test_viewer_command_changes_nothing_for_an_unknown_account(monkeypatch, capsys):
+    import sys
+
+    from coach import admin
+    from coach.ledger import Ledger, MemoryStore
+    from coach.members import Join, Members
+    from coach.settings import Limits
+
+    store = MemoryStore()
+    monkeypatch.setattr(admin, "database_settings", lambda: ("demo-hiyori", "hiyori-coach"))
+    monkeypatch.setattr(admin.Firestore, "from_config", lambda _: store)
+
+    def run(*args):
+        monkeypatch.setattr(sys, "argv", ["admin", "viewer", *args])
+        try:
+            admin.main()
+        except SystemExit as stop:
+            return stop.code
+        return 0
+
+    assert run("--name", "Alex") == 5 and "config/viewers" not in store.docs
+    members = Members(Ledger(store, Limits()))
+    members.invite("a" * 24)
+    members.join(Join(name="Alex", password="synthetic-password", invite="a" * 24))
+    assert run("--name", "ＡＬＥＸ") == 0 and len(store.docs["config/viewers"]["uids"]) == 1
+    # A slip in the name keeps the account that was chosen before.
+    assert run("--name", "Alexx") == 5 and run("--name", "a b") == 5
+    assert len(store.docs["config/viewers"]["uids"]) == 1
+    assert run("--nobody") == 0 and store.docs["config/viewers"] == {"uids": []}
+    assert run() == 2 and "uid" not in capsys.readouterr().out

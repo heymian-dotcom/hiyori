@@ -23,6 +23,7 @@ import { useAuth } from './aiContext'
 import { StudioError, compareSpeech, studioClient, studioMessages } from './studioClient'
 import { completeStudio, streak } from './study'
 import Recorder from './recorder'
+import { Cost, MySpending, TeamSpending } from './spendView'
 import { Talk } from './studioTalk'
 import { Ask, Drills, Games, Lessons, Photos, Shadowing, Stories, Writing } from './studioRooms'
 import './studio.css'
@@ -38,17 +39,20 @@ export function useAi() {
   const level = p.level || 'N5'
   // Stable while the learner stays signed in: speech that is playing must not
   // stop because a toast or a save status caused another render.
-  const { clients, leave } = auth || {}
+  const { clients, leave, meter } = auth || {}
   return useMemo(() => {
     if (!token) return null
-    if (!clients.has(token)) clients.set(token, studioClient(config, token))
+    if (!clients.has(token)) clients.set(token, studioClient(config, token, meter))
     return { ...clients.get(token), logout: (expired) => leave.current(expired), level }
-  }, [token, clients, leave, level])
+  }, [token, clients, leave, meter, level])
 }
 // Memory only, so stepping out to check a word does not lose a conversation.
 export function useKept(key, initial) {
   const { kept } = useAuth()
-  const [value, set] = useState(() => (kept.current.has(key) ? kept.current.get(key) : initial))
+  const [value, set] = useState(() => {
+    if (!kept.current.has(key)) kept.current.set(key, initial)
+    return kept.current.get(key)
+  })
   return [
     value,
     (next) => {
@@ -59,15 +63,18 @@ export function useKept(key, initial) {
 }
 
 export function useTask() {
+  const { meter } = useAuth()
   const ai = useAi()
   const [busy, wait] = useState('')
   const [error, warn] = useState('')
   const active = useRef(null)
+  const round = useRef(null)
   useEffect(() => () => active.current?.abort(), [])
   async function run(name, work) {
     if (active.current || !ai) return null
     const controller = new AbortController()
     active.current = controller
+    round.current = meter.begin(name)
     wait(name)
     warn('')
     try {
@@ -91,6 +98,7 @@ export function useTask() {
     error,
     warn,
     run,
+    round,
     ask: (kind, data, level = ai?.level) => run(kind, (options) => ai.ask(kind, level, data, options)),
     cancel: () => {
       active.current?.abort()
@@ -136,12 +144,15 @@ export function useSoundProblem() {
     [ai],
   )
 }
-export function Speak({ text: raw, voice = 'f4', label, slow, large }) {
+export function Speak({ text: raw, voice = 'f4', label, slow, large, round }) {
   const ai = useAi()
   const { user } = useStudy()
   const text = resolve(raw, user)
   const failed = useSoundProblem()
-  const source = useMemo(() => ({ sound: () => ai.speak(text, voice), failed }), [ai, text, voice, failed])
+  const source = useMemo(
+    () => ({ sound: () => ai.speak(text, voice, false, round), failed }),
+    [ai, text, voice, round, failed],
+  )
   return <Play t={source} part={voice + text} label={label} slow={slow} large={large} />
 }
 export function PairLine({ pair, voice }) {
@@ -182,6 +193,7 @@ export function Room({ title, zh, icon: Icon, children, back = 'ai' }) {
           <small lang="zh-HK">{zh}</small>
         </span>
       </h1>
+      <Cost />
       {children}
       <small className="studioFoot">
         {demo ? 'デモの固定の返事です。' : 'AIの答えは間違うことがあります。'}
@@ -249,6 +261,7 @@ function Consent({ agree }) {
         <li>唔好輸入或者影到真實客戶、合約、病歷、證件或者公司機密。</li>
         <li>內容唔會寫入你嘅學習紀錄。關閉或者登出就會清走。你撳「保存」嘅課堂只留喺呢部機。</li>
         <li>AI 會出錯，評語同分數只供練習參考。對方把聲係電腦合成，唔係真人。</li>
+        <li>每次用 AI 都會計入團隊預算，金額即時顯示。管理員見到每人用咗幾多，睇唔到練習內容。</li>
       </ul>
       <p>
         送信した文字・録音・写真はOpenAIで処理されます。社外秘や個人情報は入れないでください。AIの声は合成音声です。
@@ -296,6 +309,7 @@ function Hub() {
         </div>
         <span>{done ? 'クリア！' : '+10 XP'}</span>
       </a>
+      <MySpending />
       <div className="studioGrid">
         {rooms.map(([key, name, hint, Symbol, color]) => (
           <a key={key} className={'panel studioCard ' + color} href={'#ai/' + key}>
@@ -336,6 +350,7 @@ export function AiHub({ section, item }) {
     ) : (
       <Closed />
     )
+  if (section === 'team') return <TeamSpending />
   if (!auth.agreed) return <Consent agree={auth.agree} />
   const room = rooms.find(([id]) => id === section)
   if (!room) return <Hub />
@@ -464,6 +479,7 @@ function SentenceHelp({ sentence: raw }) {
       {task.busy && <Working task={task} />}
       <Problem code={task.error} />
       {answer && <Answered data={answer} />}
+      <Cost place="inline" />
     </div>
   )
 }
@@ -550,6 +566,7 @@ function Checked({ target, hidden, onScore }) {
       {task.busy && <Working task={task} ja="聞き取っています…" zh="聽緊你講咩" />}
       <Problem code={task.error} />
       {heard && <SpeechResult target={target} heard={heard} hidden={hidden} />}
+      {heard && <Cost place="inline" />}
     </>
   )
 }

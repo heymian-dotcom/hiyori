@@ -9,6 +9,7 @@ export const studioMessages = {
   minute_limit: ['少し待ってからお試しください。', '太密喇，等陣再試。'],
   budget_spent: ['チームのAI予算を使い切りました。', '團隊 AI 預算用完喇，請搵管理員。其他練習照常玩得。'],
   upgrade: ['サーバーの更新待ちです。', '新 AI 功能要等管理員更新伺服器先用得。'],
+  not_allowed: ['このアカウントでは見られません。', '呢頁只有管理員指定嘅帳戶睇到。'],
   disabled: ['AIは現在お休みです。', 'AI 暫停緊，其他練習照常玩得。'],
   refused: ['この内容には答えられませんでした。', 'AI 答唔到呢個內容，換個講法試吓。'],
   invalid_request: ['入力内容を確認してください。', '內容太長或者格式唔啱。'],
@@ -27,7 +28,7 @@ const waits = { lesson: 46000, story: 46000, write: 46000, photo: 42000, drill: 
 
 export class StudioError extends Error {}
 
-async function post(config, token, path, body, { signal, wait = 34000, method = 'POST' } = {}) {
+async function post(config, token, path, body, { signal, wait = 34000, method = 'POST', paid } = {}) {
   if (navigator.onLine === false) throw new StudioError('offline')
   const controller = new AbortController()
   const stop = () => controller.abort()
@@ -44,6 +45,8 @@ async function post(config, token, path, body, { signal, wait = 34000, method = 
       redirect: 'error',
       signal: controller.signal,
     })
+    // Also with a refusal: an answer that could not be used was still produced.
+    paid?.(response.headers.get('X-Hiyori-Spend'))
     if (response.ok) return path === 'speech' ? await response.blob() : await response.json()
     const { code } = await response.json().catch(() => ({}))
     if (response.status === 404) throw new StudioError('upgrade')
@@ -64,7 +67,7 @@ function missing(error) {
   return Object.assign(promise, { text: error.text })
 }
 
-export function studioClient(config, token) {
+export function studioClient(config, token, meter) {
   const clips = new Map()
   // Sentences the service could not read, and until when not to ask it at all.
   const unread = new Map()
@@ -72,13 +75,15 @@ export function studioClient(config, token) {
   let open = true
   return {
     status: (options) => post(config, token, 'ai/status', null, { ...options, method: 'GET', wait: 9000 }),
+    spend: (options) => post(config, token, 'spend', null, { ...options, method: 'GET', wait: 9000 }),
+    team: (options) => post(config, token, 'spend/team', null, { ...options, method: 'GET', wait: 15000 }),
     async ask(kind, level, data, options) {
       const reply = await post(
         config,
         token,
         'ai',
         { kind, level, request_id: requestId(), data },
-        { ...options, wait: waits[kind] },
+        { ...options, wait: waits[kind], paid: meter?.open() },
       )
       if (!reply || typeof reply.result !== 'object' || !reply.result) throw new StudioError('invalid_feedback')
       return reply.result
@@ -86,15 +91,16 @@ export function studioClient(config, token) {
     // One charge per sentence and voice while the page is open. A failure carries
     // the text, so that the phone can read it. When a failure is already known,
     // the promise has the text too, and nobody waits for the same answer twice.
-    speak(text, voice, slow = false) {
+    // The amount counts for the given round, or else for the current one.
+    speak(text, voice, slow = false, round) {
       const key = voice + (slow ? '~' : ':') + text
       const known = unread.get(key)
       if (known && Date.now() < Math.max(known.until, quiet)) return missing(known.error)
       if (!clips.has(key) && Date.now() < quiet) return missing(Object.assign(new StudioError('unavailable'), { text }))
       if (!clips.has(key)) {
         const body = { text, voice, slow, request_id: requestId() }
-        const clip = post(config, token, 'speech', body, { wait: speechLimit }).then((blob) =>
-          URL.createObjectURL(blob),
+        const clip = post(config, token, 'speech', body, { wait: speechLimit, paid: meter?.open(round) }).then(
+          (blob) => URL.createObjectURL(blob),
         )
         let timer
         const late = new Promise((_, reject) => {
@@ -140,7 +146,7 @@ export function studioClient(config, token) {
         token,
         'transcribe',
         { audio: btoa(text), type, request_id: requestId() },
-        options,
+        { ...options, paid: meter?.open() },
       )
       if (typeof reply?.text !== 'string' || !reply.text.trim()) throw new StudioError('microphone')
       return reply.text.trim()

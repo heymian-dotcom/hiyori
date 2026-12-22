@@ -12,6 +12,7 @@ export function Coach() {
 }
 export const AiLink = Coach
 export const AskAi = Coach
+export const TeamEntry = Coach
 export function SpeakCheck({ fallback }) {
   return fallback
 }

@@ -87,8 +87,9 @@ d=$(mktemp -d) && git clone --depth 1 https://github.com/heymian-dotcom/hiyori.g
 | 11　接續上傳 | 改由 Google Cloud Build 讀取公開版本，喺同一地區建置、上傳同部署。 |
 | 12　查建置 | 只顯示最近一次日語建置嘅結果同 Google 記錄連結。唔會重送。 |
 | 13　預算 | 設定全隊 AI 總預算（美元），可以由零重新計算已用金額。 |
+| 14　全隊使費 | 揀邊個遊戲帳戶可以睇每人用咗幾多錢。再設定會取代之前嗰個，唔輸入就取消。 |
 
-原始私密檔案喺 `~/.hiyori/PROJECT_ID/private/`，權限 0600。Cloud Shell 關閉後可能清除舊檔，請用合適嘅密碼管理工具。碼遺失或外洩就撤回，已登記嘅帳戶可以停用同重設。管理指令需要 Google ADC，Cloud Shell 預設提供。管理員功能唔會部署為公開 API。程式使用本機 Python 3.11 以上嘅虛擬環境，不需長效 Google 金鑰。
+原始私密檔案喺 `~/.hiyori/PROJECT_ID/private/`，權限 0600。Cloud Shell 關閉後可能清除舊檔，請用合適嘅密碼管理工具。碼遺失或外洩就撤回，已登記嘅帳戶可以停用同重設。管理指令需要 Google ADC，Cloud Shell 預設提供。除咗[全隊使費](#每人使費)可以由你指定嘅遊戲帳戶讀取，管理員功能唔會部署為公開 API。程式使用本機 Python 3.11 以上嘅虛擬環境，不需長效 Google 金鑰。
 
 ## 升級到 V3
 
@@ -99,6 +100,19 @@ V3 加入 N5 課程、五十音進度同九種 AI 練習。網頁同後端可以
 - **模型**　文字沿用 `OPENAI_MODEL`。朗讀用 `gpt-realtime-2.1-mini`，聽寫用 `gpt-transcribe`，可以用 `OPENAI_SPEECH_MODEL`、`OPENAI_LISTEN_MODEL` 更改。你嘅 OpenAI 項目要有呢兩個模型嘅權限。OpenAI [公佈](https://developers.openai.com/api/docs/deprecations) `gpt-4o-mini-tts` 喺 2027 年 1 月 6 日停用、`gpt-4o-mini-transcribe` 喺 2 月 26 日停用，所以 2026 年 12 月 22 日或之前部署嘅後端，要喺嗰日之前更新一次。冇更新嘅話，網頁會改用手機內置嘅日文聲。換用未列價嘅文字模型，用 `COACH_PRICE=輸入/快取輸入/輸出`（每百萬 token 美元）填返價錢，否則會用偏高嘅估算，提早停用。
 - **費用參考**　按 2026 年 12 月 OpenAI [價目](https://developers.openai.com/api/docs/pricing)，`gpt-5.4-mini` 每百萬 token 輸入 0.75 美元、輸出 4.50 美元。朗讀按聲音 token 計，每分鐘約 0.025 美元。聽寫每分鐘 0.0045 美元。
 - **升級時驗收**　更新指令會喺切換之前，用虛構內容將每種 AI 練習真正試一次，逐項顯示 ✓ 或者 ✕，成本約 0.1 美元。舊版仲用得而新版用唔到嘅功能會令更新停低，同事照用舊版。日文同廣東話嘅質素、實際收費仍然要由管理員睇過。
+
+## 每人使費
+
+更新後端之後，同事每次用 AI 都即時見到今次、成段對話同今日嘅金額。想喺遊戲入面睇全隊，要指定一個已經登記嘅帳戶：
+
+- 用更新頁，喺連結最尾加 `/登入名`，例如 `upgrade.html#YOUR_PROJECT_ID/tokyo/Alex`。或者喺更新指令加 `--viewer 登入名`。已經係最新版都可以照用，唔會重新建置。
+- 或者喺管理選單揀 **14**。
+
+嗰個帳戶登入後，撳頭像就見到「全隊 AI 使費」。權限跟帳戶，唔跟名，所以要登記咗先設定到，之後其他人用同一個名都攞唔到。總表有每人今日、今個月、總共同每月金額，冇練習種類、時間或者內容。
+
+- **由更新嗰日開始逐人計**　之前嘅使費只有全隊總數，會列做「另外…分唔到係邊個」。更新時嘅試用都計喺嗰度。
+- **登入名會存入資料庫**　之前只有摘要。AI 開通後，每人下次登入會將登入名寫入 `config/people`，用嚟對返金額。請喺更新前話畀同事知。每次登入第一次用 AI 之前嘅說明畫面都有寫。
+- **計法**　用 OpenAI 回報嘅實際用量乘公開價，日期用香港時間，港元按 7.8 折算。實際帳單以 OpenAI 為準。更改選項 13 嘅「由零重新計算」只影響全隊預算，唔會清走每人累計。
 
 ## 分項進度升級
 
@@ -135,6 +149,6 @@ HIYORI_COACH_MODE=live HIYORI_COACH_ORIGIN="$BACKEND" npm run build
 - 安裝程式會開啟 IAM、Resource Manager、Artifact Registry、Firestore、Cloud Run 同 Secret Manager API，建立專用容器倉庫、服務身份、具名 Firestore Native 資料庫、Secret 同 Cloud Run 服務。需要項目管理權。機構如禁止公開入口，請交由管理員配置合規入口。唔好移除登入或放寬組織政策。
 - Cloud Run 最少 0、最多 2 個實例，單實例 1 CPU、512 MiB、並行 8、時限 45 秒。瀏覽器要可發送預檢同登入，所以 HTTP 入口公開。學員身份由服務驗證，Origin 只係附加檢查。服務身份只獲 [指定資料庫](https://docs.cloud.google.com/firestore/native/docs/manage-databases) 嘅交易同逐份文件讀寫權，接駁時另授單一 Secret 嘅讀取權。唔共用其他系統或電話服務嘅資料庫、角色或密鑰。
 - [模型及定價](https://developers.openai.com/api/docs/models/gpt-5.4-mini) 預設 `gpt-5.4-mini-2026-03-17`，可用 `--model` 改做已確認支援 Responses 同 Structured Outputs 嘅型號。管理工具會明確設定 `COACH_QUOTA=unlimited`，移除個人同全體每日及每分鐘批改次數限制。保留重複請求防護，登入每分鐘全體 12 次，登入 30 分鐘有效。供應商速率同帳單限制仍然適用，取消或超時亦可能收費。Google 可能另計 Firestore 讀寫、TTL 刪除、映像、網絡同日誌等費用。
-- 帳戶同進度會保留至由授權管理員按資料保留政策處理。Firestore 儲存隨機 ID、登入名摘要、加鹽密碼驗證值、帳戶版本同獨立學習記錄。`invitations`、`sessions`、`requests`、`limits` 設 `expires_at` TTL，實際刪除有延遲，服務亦會即時檢查有效期。伺服器唔保存錄音、答案或批改原文。Google 可能保留請求元資料，限制日誌權限，唔開除錯或標頭日誌。OpenAI 資料處理按 [供應商政策](https://developers.openai.com/api/docs/guides/your-data)。
+- 帳戶同進度會保留至由授權管理員按資料保留政策處理。Firestore 儲存隨機 ID、登入名摘要、加鹽密碼驗證值、帳戶版本同獨立學習記錄。AI 開通後另外有登入名同每人 AI 金額，用嚟做[全隊使費](#每人使費)。`invitations`、`sessions`、`requests`、`limits` 設 `expires_at` TTL，實際刪除有延遲，服務亦會即時檢查有效期。伺服器唔保存錄音、答案或批改原文。Google 可能保留請求元資料，限制日誌權限，唔開除錯或標頭日誌。OpenAI 資料處理按 [供應商政策](https://developers.openai.com/api/docs/guides/your-data)。
 - 只喺獲准用付費模型後，人手各試一筆虛構答案。青木 `phone-aoki-1` 嘅「日本時間の午後四時までにお願いします。」應分辨香港 16 時同日本 17 時。秋山 `phone-two-0` 嘅「不正が再発しました。」應分辨未核實同已發生舞弊。第 49 課 `bridge-49` 嘅「本日中に概要をお送りします。」應指出欠最終版條件。核對前後用量，唔好為補測而重送。
 - 異常時先用 6 暫停批改，同時撤銷有風險嘅密鑰或帳戶。需要回退時，由 Cloud Run「管理流量」切返已確認兼容現有存檔嘅 revision。Pages 可重新發布兼容現有存檔嘅 `docs/`，或 `HIYORI_COACH_MODE=off npm run build` 切回本機版。保留原資料庫同瀏覽器資料。刪除雲端資源前另行核實保留需要，停止批改唔會清除雲端資源或帳單。

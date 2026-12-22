@@ -17,6 +17,8 @@ import { Help, useStudy } from './ui'
 import { memberClient } from './memberClient'
 import { Auth } from './aiContext'
 import { activeCoach, CoachError, messages, send, states, submission, verifiedReply } from './coachClient'
+import { createMeter } from './spend'
+import { Cost } from './spendView'
 import './coach.css'
 
 const config = __COACH__
@@ -24,6 +26,7 @@ const demo = config.mode === 'mock'
 const enabled = activeCoach(config, window.location, window.HIYORI)
 export const members = enabled ? memberClient(config) : null
 export { AiHub, AiLink, AskAi, SpeakCheck } from './studio'
+export { TeamEntry } from './spendView'
 const revoke = (token) =>
   send(config, 'logout', { token, controller: new AbortController(), keepalive: true })
 
@@ -40,6 +43,7 @@ export function CoachSession({ children }) {
   const [agreed, setAgreed] = useState(false)
   const kept = useRef(new Map())
   const clients = useRef(new Map())
+  const [meter, renew] = useState(() => createMeter(account?.ticket?.spending))
   useLayoutEffect(
     () => () => {
       for (const client of clients.current.values()) client.close()
@@ -58,6 +62,7 @@ export function CoachSession({ children }) {
     }
     clear()
     kept.current.clear()
+    renew(() => createMeter())
     setAgreed(false)
     setSession(null)
     setExpired(expired)
@@ -113,6 +118,7 @@ export function CoachSession({ children }) {
     agree: () => setAgreed(true),
     kept,
     clients: clients.current,
+    meter,
     demoLogin,
   }
   return (
@@ -153,7 +159,7 @@ function Privacy() {
         quiet
         text={
           (demo ? '示範版只會喺本機對照指定例句，唔會連接 OpenAI。' : '') +
-          '連線版只會喺你確認同撳掣後，將今次答案同呢題嘅虛構資料交畀 OpenAI。唔好輸入真實客戶、合約或公司機密。唔會傳錄音或存檔，亦唔會改分。'
+          '連線版只會喺你確認同撳掣後，將今次答案同呢題嘅虛構資料交畀 OpenAI。唔好輸入真實客戶、合約或公司機密。唔會傳錄音或存檔，亦唔會改分。使費會記入你個帳戶，管理員見到金額，睇唔到內容。'
         }
       />
     </div>
@@ -235,7 +241,7 @@ function useKeyboard(editor, block, writing) {
   }, [writing])
 }
 
-function Panel({ id, goals, onRetry, session, login, logout, balance, expired, member }) {
+function Panel({ id, goals, onRetry, session, login, logout, balance, expired, member, meter }) {
   const { p } = useStudy()
   // These explanations start at N4. Earlier services refuse any other label.
   const level = !p.level || p.level === 'N5' ? 'N4' : p.level
@@ -340,6 +346,7 @@ function Panel({ id, goals, onRetry, session, login, logout, balance, expired, m
       let data
       if (grading) {
         data = submission(id, level, answer)
+        meter.begin('coach')
         // An interrupted request may still count. Never show a stale balance
         // on the next exercise if this panel unmounts before the reply.
         if (!unlimited) balance(null)
@@ -350,6 +357,7 @@ function Panel({ id, goals, onRetry, session, login, logout, balance, expired, m
         token: session?.token,
         data,
         scenario: grading ? scenario : null,
+        paid: grading ? meter.open() : null,
       })
       if (active.current !== controller) return
       if (grading) {
@@ -553,6 +561,7 @@ function Panel({ id, goals, onRetry, session, login, logout, balance, expired, m
             <small className="coachFoot">録音は送りません。添削を使わずに自己評価もできます。</small>
           </>
         )}
+        {submitted && !pending && <Cost place="inline" />}
       </div>
     </section>
   )

@@ -127,6 +127,7 @@ export function memberClient(config) {
       expires_at: r.expires_at,
       remaining_today: r.remaining_today,
       coach_enabled: r.coach_enabled,
+      spending: r.spending,
     }
     let revision = r.revision
     const token = r.token

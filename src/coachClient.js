@@ -94,7 +94,7 @@ export function submission(id, level, answer, uuid = requestId()) {
   return { exercise_id: id, catalog_version: catalogVersion, level, answer_ja: answer, request_id: uuid }
 }
 
-export async function send(config, endpoint, { controller, token, data, scenario, keepalive = false }) {
+export async function send(config, endpoint, { controller, token, data, scenario, paid, keepalive = false }) {
   if (navigator.onLine === false) throw new CoachError('offline')
   const auth = token ? { Authorization: 'Bearer ' + token } : {}
   const demo = config.mode === 'mock' && scenario ? { 'X-Hiyori-Demo': scenario } : {}
@@ -112,6 +112,7 @@ export async function send(config, endpoint, { controller, token, data, scenario
       keepalive,
     })
     if (response.ok && endpoint === 'logout') return
+    paid?.(response.headers.get('X-Hiyori-Spend'))
     let body
     try {
       body = await response.json()

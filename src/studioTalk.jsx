@@ -30,6 +30,8 @@ import {
 import { Rating } from './branch'
 import { scenes } from './scenes'
 import { stages } from './course'
+import { useAuth } from './aiContext'
+import { Cost, Paid } from './spendView'
 import { PairLine, Problem, Room, Speak, Working, useKept, useReward, useTask } from './studio'
 import { useClip } from './useClip'
 
@@ -146,7 +148,7 @@ function Bubble({ turn, scene, voice }) {
               <JP text={turn.fix.ja} />
               <small lang="zh-HK">{turn.fix.zh}</small>
             </div>
-            <Speak text={turn.fix.ja} />
+            <Speak text={turn.fix.ja} round={turn.paid} />
           </div>
         )}
         {turn.fix && (turn.fix.state === 'good' || !turn.fix.ja) && (
@@ -160,14 +162,17 @@ function Bubble({ turn, scene, voice }) {
     <div className="bubble theirs">
       <Art id={scene.art} />
       <div>
-        <small>{scene.name}</small>
+        <small>
+          {scene.name}
+          <Paid round={turn.paid} />
+        </small>
         <p>
           <JP text={turn.text} />
         </p>
         {open && <small lang="zh-HK">{turn.zh}</small>}
         <div className="bubbleTools">
-          <Speak text={turn.text} voice={voice} label="聞く" />
-          <Speak text={turn.text} voice={voice} slow />
+          <Speak text={turn.text} voice={voice} round={turn.paid} label="聞く" />
+          <Speak text={turn.text} voice={voice} round={turn.paid} slow />
           <button type="button" onClick={() => toggle(!open)}>
             中文 {open ? '−' : '＋'}
           </button>
@@ -177,8 +182,10 @@ function Bubble({ turn, scene, voice }) {
   )
 }
 
+// paid marks what one reply cost, and bill the whole conversation.
 const fresh = (s) => ({
-  turns: [{ who: 'you', text: s.opening.ja, zh: s.opening.zh }],
+  bill: {},
+  turns: [{ who: 'you', text: s.opening.ja, zh: s.opening.zh, paid: {} }],
   hints: s.starters,
   goals: [false, false, false],
   ending: false,
@@ -187,6 +194,7 @@ const fresh = (s) => ({
 
 function Conversation({ scene, leave }) {
   const { p, notify } = useStudy()
+  const { meter } = useAuth()
   const task = useTask()
   const reward = useReward('talk')
   const [chat, setChat] = useKept('talk:' + scene.id, fresh(scene))
@@ -199,6 +207,10 @@ function Conversation({ scene, leave }) {
   const cast = ['president', 'one', 'two', 'kurosawa', 'aoki', 'lin', 'wasureta']
   const voice = cast.includes(scene.art) ? scene.art : scene.voice
   const full = chat.turns.length >= 39
+  useEffect(() => {
+    meter.enter(chat.bill)
+    return () => meter.enter(null)
+  }, [meter, chat.bill])
   useEffect(() => {
     end.current?.scrollIntoView({ block: 'nearest', behavior: 'smooth' })
   }, [chat, task.busy])
@@ -216,18 +228,20 @@ function Conversation({ scene, leave }) {
     const reply = await task.ask('talk', history(turns), scene.level)
     if (!reply) return type(line)
     type('')
+    const paid = task.round.current
     setChat({
+      bill: chat.bill,
       turns: [
         ...chat.turns,
-        { who: 'me', text: line, fix: reply.fix },
-        { who: 'you', text: reply.reply.ja, zh: reply.reply.zh },
+        { who: 'me', text: line, fix: reply.fix, paid },
+        { who: 'you', text: reply.reply.ja, zh: reply.reply.zh, paid },
       ],
       hints: reply.hints,
       goals: reply.goals.map((done, i) => done || chat.goals[i]),
       ending: reply.ending,
       review: null,
     })
-    if (aloud) task.ai.speak(reply.reply.ja, voice).then(play).catch(play.instead)
+    if (aloud) task.ai.speak(reply.reply.ja, voice, false, paid).then(play).catch(play.instead)
   }
   async function talk() {
     if (clip.recording) {
@@ -318,6 +332,7 @@ function Conversation({ scene, leave }) {
           <button className="link" onClick={leave}>
             別の場面へ
           </button>
+          <Cost talk={chat.bill} place="ofTalk" />
         </section>
       ) : (
         <form
@@ -327,6 +342,7 @@ function Conversation({ scene, leave }) {
             say(text)
           }}
         >
+          <Cost talk={chat.bill} place="ofTalk" />
           {(chat.ending || full) && (
             <p lang="zh-HK">{full ? '傾咗好多喇，睇吓評語先啦。' : '任務差唔多完成，可以繼續傾，或者睇評語。'}</p>
           )}

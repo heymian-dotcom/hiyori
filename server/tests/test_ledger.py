@@ -118,7 +118,7 @@ def test_defaults_and_anonymous_expiring_rows():
     for _ in range(5):
         for _ in range(4):
             for token in (first, second):
-                key, _ = s.ledger.reserve(token, request_id())
+                key, *_ = s.ledger.reserve(token, request_id())
                 s.ledger.finish(key, "ok", 41, {"input_tokens": 101, "output_tokens": 12, "ignored": "x"})
         s.clock.now += timedelta(minutes=1)
     for token in (first, second, third):
@@ -169,7 +169,7 @@ def test_long_expired_replay_is_rejected_even_after_ttl_deletion():
     now = s.clock.now
     original = request_id(now)
     token = s.ledger.login(s.code)["token"]
-    key, _ = s.ledger.reserve(token, original)
+    key, *_ = s.ledger.reserve(token, original)
     s.clock.now += timedelta(days=8)
     s.store.run(lambda tx: tx.delete(key))
     fresh = s.ledger.login(s.code)["token"]
@@ -186,10 +186,10 @@ def test_operator_totals_by_hong_kong_date_without_answers(stores):
     service = build(store=stores[0])
     token = service.ledger.login(service.code)["token"]
     day = service.clock.now.astimezone(HK).date()
-    first, _ = service.ledger.reserve(token, request_id())
+    first, *_ = service.ledger.reserve(token, request_id())
     service.ledger.finish(first, "ok", 90, {"input_tokens": 420, "output_tokens": 72})
     service.clock.now += timedelta(minutes=1)
-    second, _ = service.ledger.reserve(token, request_id())
+    second, *_ = service.ledger.reserve(token, request_id())
     service.ledger.finish(second, "timeout", 500, {})
 
     def report(date):

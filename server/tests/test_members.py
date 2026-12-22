@@ -101,7 +101,11 @@ async def test_independent_accounts_progress_quota_and_coach(stores, caplog):
     for value in [data["name"], data["invite"], data["password"], one["Authorization"][7:]]:
         assert value not in caplog.text
         if hasattr(stores[0], "docs"):
-            assert value not in str(stores[0].docs)
+            # The name stands in one list, for the overview of AI costs. Nothing else is kept in clear.
+            docs = {k: v for k, v in stores[0].docs.items() if k != "config/people"}
+            assert value not in str(docs)
+            if value != data["name"]:
+                assert value not in str(stores[0].docs)
 
 
 async def test_single_redemption_and_competing_phones(stores):

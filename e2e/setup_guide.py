@@ -167,9 +167,29 @@ def guide(browser):
                 'git -C "$d" sparse-checkout set server scripts && '
                 'python3 "$d/scripts/hiyori_cloud.py" demo-hiyori --region asia-northeast1 --upgrade-progress'
             )
+            expect(p.locator("#viewerRow")).not_to_be_visible()
             fits(p)
-            p.evaluate("location.hash='demo-hiyori/tokyo;unsafe'")
-            expect(p.locator("#copy")).to_be_disabled()
-            expect(p.locator("#command")).to_be_empty()
+            # The same command can also say which account sees what everyone spends.
+            p.evaluate("location.hash='demo-hiyori/hk/Jun.L'")
+            expect(p.locator("#viewerRow")).to_contain_text("Jun.L")
+            p.locator("#copy").click()
+            expect(p.locator("#status")).to_contain_text("已複製" if enabled else "長按")
+            assert p.evaluate("window.line" if enabled else "getSelection().toString()").endswith(
+                " demo-hiyori --region asia-east2 --upgrade-progress --viewer Jun.L"
+            )
+            fits(p)
+            for bad in [
+                "tokyo;unsafe",
+                "tokyo/-x",
+                "tokyo/a",
+                "tokyo/a b",
+                "tokyo/a;b",
+                "tokyo/$a",
+                "tokyo/Alex/x",
+            ]:
+                p.evaluate("part=>location.hash='demo-hiyori/'+part", bad)
+                expect(p.locator("#copy")).to_be_disabled()
+                expect(p.locator("#command")).to_be_empty()
+                expect(p.locator("#viewerRow")).not_to_be_visible()
             assert all(url.startswith(STATIC) and "demo-hiyori" not in url.split("#")[0] for url in requests)
             assert not p.evaluate("localStorage.length+sessionStorage.length")

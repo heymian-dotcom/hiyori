@@ -92,10 +92,14 @@ class Trial:
         )
         # One small instance answers the trial. Do not queue everything at once.
         self.free = asyncio.Semaphore(4)
+        self.cost = 0
 
     async def send(self, path: str, body: dict) -> httpx.Response:
         async with self.free:
             reply = await self.client.post(path, json={**body, "request_id": request_id()})
+        # Millionths of a US dollar. Versions before this one do not say.
+        paid = reply.headers.get("X-Hiyori-Spend", "").split(",")[0]
+        self.cost += int(paid) if paid.isdecimal() else 0
         if reply.status_code != 200:
             code = "http_" + str(reply.status_code)
             try:
@@ -147,6 +151,8 @@ class Trial:
         chosen = {k: v for k, v in steps.items() if only is None or k in only}
         async with self.client:
             done = await asyncio.gather(*(self.one(name, work) for name, work in chosen.items()))
+        if self.cost:
+            print(f"  今次試用使費 US${self.cost / 1e6:.3f}", flush=True)
         return [name for name, ok in done if not ok]
 
 

@@ -9,7 +9,7 @@ import secrets
 from collections.abc import Callable
 from datetime import UTC, datetime, timedelta, timezone
 from threading import Lock
-from typing import Literal, Protocol, TypeVar
+from typing import Literal, NamedTuple, Protocol, TypeVar
 
 from .contracts import Login, Problem
 from .settings import Limits
@@ -44,6 +44,14 @@ T = TypeVar("T")
 
 class Store(Protocol):
     def run(self, op: Callable[[Transaction], T]) -> T: ...
+    def read(self, keys: list[str]) -> dict[str, dict | None]: ...
+
+
+class Reservation(NamedTuple):
+    key: str
+    remaining: Balance
+    # The learner whose spending this is. None for a temporary code.
+    person: str | None = None
 
 
 class _MemoryTransaction:
@@ -74,6 +82,10 @@ class MemoryStore:
             self.docs = tx.docs
             return result
 
+    def read(self, keys):
+        with self.lock:
+            return {key: self.docs.get(key) for key in keys}
+
 
 def utc_now() -> datetime:
     return datetime.now(UTC)
@@ -92,11 +104,38 @@ def _count(row: dict, now: datetime) -> int:
     return row["count"] if row.get("day") == now.astimezone(HK).date().isoformat() else 0
 
 
+def book(row: dict | None, now: datetime, cost: int) -> dict:
+    """Add a cost to one learner's account. Amounts only: no activity, no content."""
+    row = row or {}
+    today = now.astimezone(HK).date().isoformat()
+    month = today[:7]
+    months = row.get("months") or {}
+    return {
+        "total": row.get("total", 0) + cost,
+        "months": {**months, month: months.get(month, 0) + cost},
+        "day": today,
+        "today": (row.get("today", 0) if row.get("day") == today else 0) + cost,
+    }
+
+
+def sums(row: dict | None, now: datetime) -> dict:
+    """Millionths of a US dollar spent today, this month and since the count began, in Hong Kong time."""
+    row = row or {}
+    today = now.astimezone(HK).date().isoformat()
+    return {
+        "today": row.get("today", 0) if row.get("day") == today else 0,
+        "month": (row.get("months") or {}).get(today[:7], 0),
+        "total": row.get("total", 0),
+    }
+
+
 class Ledger:
-    def __init__(self, store: Store, limits: Limits, clock=utc_now):
+    def __init__(self, store: Store, limits: Limits, clock=utc_now, *, everyone=False):
         self.store = store
         self.limits = limits
         self.clock = clock
+        # The local demo has visitors without an account. They see their spending too.
+        self.everyone = everyone
         self._spend = None
         self._missed = 0
 
@@ -168,20 +207,25 @@ class Ledger:
         self.store.run(lambda tx: tx.delete("sessions/" + digest(token)))
 
     def _identity(self, tx, token, now, *, member_only=False):
+        return self._person(tx, token, now, member_only=member_only)[0]
+
+    def _person(self, tx, token, now, *, member_only=False) -> tuple[str, bool]:
+        """The learner behind a session, and whether it is a personal account."""
         session = tx.get("sessions/" + digest(token))
         if not session or session["expires_at"] <= now:
             raise Problem(401, "session_expired")
         # Revoking a code also invalidates every unexpired session on every instance.
         person = tx.get(session["code_key"])
+        member = session["code_key"].startswith("members/")
         if (
             not person
             or person["uid"] != session["uid"]
             or person.get("blocked")
             or person.get("version") != session.get("version")
-            or (member_only and not session["code_key"].startswith("members/"))
+            or (member_only and not member)
         ):
             raise Problem(401, "session_expired")
-        return person["uid"]
+        return person["uid"], member
 
     def balance(self, token: str) -> Balance:
         def read(tx):
@@ -216,13 +260,13 @@ class Ledger:
         """Spending the database could not store still counts on this instance."""
         self._missed += cost
 
-    def reserve(self, token: str, request_id: str, feature: str = "coach") -> tuple[str, Balance]:
+    def reserve(self, token: str, request_id: str, feature: str = "coach") -> Reservation:
         self.within_budget()
 
         def take(tx, *, reconcile=False):
             _enabled(tx)
             now = self.clock()
-            uid = self._identity(tx, token, now)
+            uid, member = self._person(tx, token, now)
             # A captured ID cannot be re-used after the deduplication TTL.
             # Allow clock skew on mobile devices in either direction.
             created_ms = int(request_id[:8] + request_id[9:13], 16)
@@ -271,7 +315,8 @@ class Ledger:
                     "expires_at": now + timedelta(days=7),
                 },
             )
-            return key, remaining if remaining == "unlimited" or not coach else remaining - 1
+            left = remaining if remaining == "unlimited" or not coach else remaining - 1
+            return Reservation(key, left, uid if member or self.everyone else None)
 
         try:
             return self.store.run(take)
@@ -280,16 +325,26 @@ class Ledger:
         except Exception:
             return self.store.run(lambda tx: take(tx, reconcile=True))
 
-    def finish(self, key: str, status: str, elapsed_ms: int, usage: dict):
-        def record(tx):
-            row = tx.get(key)
-            if not row or row.get("status") != "reserved":
-                return
-            totals = {k: usage[k] for k in ("input_tokens", "output_tokens", "cost") if k in usage}
-            shard = f"config/spend-{int(digest(key)[:4], 16) % SHARDS}"
-            spent = (tx.get(shard) or {}).get("micro", 0) if usage.get("cost") else None
-            tx.set(key, {**row, "status": status, "elapsed_ms": elapsed_ms, **totals})
-            if spent is not None:
-                tx.set(shard, {"micro": spent + usage["cost"]})
+    def finish(self, key: str, status: str, elapsed_ms: int, usage: dict, person: str | None = None):
+        """Record the outcome once. Returns what this learner has spent so far."""
+        cost = usage.get("cost", 0)
+        account = "spending/" + person if person else ""
 
-        self.store.run(record)
+        def record(tx):
+            now = self.clock()
+            row = tx.get(key)
+            mine = tx.get(account) if account else None
+            if row and row.get("status") == "reserved":
+                totals = {k: usage[k] for k in ("input_tokens", "output_tokens", "cost") if k in usage}
+                shard = f"config/spend-{int(digest(key)[:4], 16) % SHARDS}"
+                spent = (tx.get(shard) or {}).get("micro", 0) if cost else None
+                # Firestore wants every read before the first write.
+                tx.set(key, {**row, "status": status, "elapsed_ms": elapsed_ms, **totals})
+                if spent is not None:
+                    tx.set(shard, {"micro": spent + cost})
+                if account and cost:
+                    mine = book(mine, now, cost)
+                    tx.set(account, mine)
+            return sums(mine, now) if account else None
+
+        return self.store.run(record)

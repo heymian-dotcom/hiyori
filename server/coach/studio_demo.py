@@ -287,11 +287,14 @@ class StudioDemo:
             return "{}"
         if self.scenario != "normal":
             raise Problem(503, "unavailable")
+        usage["cost"] = 2400  # About what a short reply costs, to show how the count looks.
         return json.dumps(talk(data) if kind == "talk" else REPLIES[kind], ensure_ascii=False)
 
     async def speak(self, task, usage):
+        usage["cost"] = 1900
         return tone()
 
     async def listen(self, audio, kind, usage):
         await asyncio.sleep(0.2)
+        usage["cost"] = 300
         return "コーヒーをください。"

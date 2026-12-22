@@ -23,6 +23,7 @@ import {
   X,
 } from 'lucide-react'
 import { Bilingual, JP, Play, SpeedButton, simple, stopSound, useStudy, useSupport } from './ui'
+import { Cost } from './spendView'
 import { Answered, PairLine, Problem, Room, Speak, SpeakCheck, Working, useAi, useKept, useReward, useSoundProblem, useTask } from './studio'
 import { questions, themes, topics, writing } from './aiTasks'
 import { japaneseOptions, lessonFromAi } from './aiLesson'
@@ -154,29 +155,32 @@ function MadeLesson({ item, leave }) {
   if (round) {
     const t = lesson.turns.find((x) => x.id === round.steps[round.at].id)
     return (
-      <CoreStage
-        own
-        l={lesson}
-        t={t}
-        r={round}
-        onExit={() => {
-          stopSound()
-          setRound(null)
-        }}
-        act={(action, value) => {
-          stopSound()
-          setRound(caseAction(round, action, value))
-        }}
-        next={(ok) => {
-          stopSound()
-          const after = advance(round, ok)
-          window.scrollTo(0, 0)
-          if (after.at < after.steps.length) return setRound(after)
-          setRound(null)
-          finish(after.answers)
-          reward()
-        }}
-      />
+      <div className="madeLesson">
+        <Cost />
+        <CoreStage
+          own
+          l={lesson}
+          t={t}
+          r={round}
+          onExit={() => {
+            stopSound()
+            setRound(null)
+          }}
+          act={(action, value) => {
+            stopSound()
+            setRound(caseAction(round, action, value))
+          }}
+          next={(ok) => {
+            stopSound()
+            const after = advance(round, ok)
+            window.scrollTo(0, 0)
+            if (after.at < after.steps.length) return setRound(after)
+            setRound(null)
+            finish(after.answers)
+            reward()
+          }}
+        />
+      </div>
     )
   }
   return (

@@ -147,6 +147,10 @@ async def test_the_trial_uses_every_feature_and_reports_what_fails(capsys):
         assert await trial.Trial(API, token, httpx.ASGITransport(app=s.app)).run() == []
     text = capsys.readouterr().out
     assert text.count("✓") == 13 and "保留 9 / 9 題" in text and token not in text
+    # The owner sees what the trial really cost, from the same counts as the bill.
+    booked = sum(v.get("cost", 0) for k, v in s.store.docs.items() if k.startswith("requests/"))
+    assert f"今次試用使費 US${booked / 1e6:.3f}" in text and booked > 10_000
+    assert not any(k.startswith("spending/") for k in s.store.docs)
     # One feature is broken, and speech answers with other words.
     async with Realtime(*["いいえ。"] * 4) as realtime:
         s = service(OpenAI(broken=("story",)), realtime)

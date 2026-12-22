@@ -29,6 +29,17 @@ class Firestore:
     def __init__(self, client):
         self.client = client
 
+    def read(self, keys):
+        """Several documents at once, outside a transaction, so that nobody has to wait for a lock.
+        The service may read documents it can name. It has no permission to list a collection."""
+        rows = dict.fromkeys(keys)
+        if keys:
+            names = {self.client.document(key).path: key for key in keys}
+            refs = [self.client.document(key) for key in keys]
+            for doc in self.client.get_all(refs, retry=None, timeout=5.0):
+                rows[names[doc.reference.path]] = doc.to_dict()
+        return rows
+
     @classmethod
     def from_config(cls, config: Settings):
         if not config.project or not config.database.startswith("hiyori-coach"):

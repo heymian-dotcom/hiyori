@@ -6,7 +6,7 @@ import binascii
 import re
 import secrets
 import time
-from contextlib import asynccontextmanager
+from contextlib import asynccontextmanager, nullcontext
 
 from fastapi import FastAPI, Request
 from fastapi.middleware.cors import CORSMiddleware
@@ -63,7 +63,7 @@ def error(problem, remaining=None):
 def create_app(config: Settings | None = None, *, ledger=None, provider=None, legacy_codes=False):
     config = config or Settings.from_env()
     if config.mode == "mock":
-        ledger = ledger or Ledger(MemoryStore(), config.limits)
+        ledger = ledger or Ledger(MemoryStore(), config.limits, everyone=True)
     elif config.mode in ("live", "members") and ledger is None and provider is None:
         from .firestore import Firestore
 
@@ -73,6 +73,7 @@ def create_app(config: Settings | None = None, *, ledger=None, provider=None, le
 
             provider = OpenAIProvider(config)
     members = Members(ledger, coaching=config.mode != "members") if ledger else None
+    turns = {}
 
     @asynccontextmanager
     async def lifespan(app):
@@ -272,39 +273,49 @@ def create_app(config: Settings | None = None, *, ledger=None, provider=None, le
         return await metered(token, task.request_id, "coach", config.timeout, work)
 
     async def metered(token, request_id, feature, seconds, work):
-        """Reserve once, call the model at most once, always record the outcome."""
-        key, remaining = await db(ledger.reserve, token, request_id, feature)
+        """Reserve once, record the outcome always, and say what it cost."""
+        key, remaining, person = await db(ledger.reserve, token, request_id, feature)
         usage = {}
+        spent = None
         status = "cancelled"
         start = time.monotonic()
         try:
             async with asyncio.timeout(seconds):
                 result = await work(usage, remaining)
             status = "ok"
-            return result
         except TimeoutError:
             status = "timeout"
-            return error(Problem(504, status), remaining)
+            result = error(Problem(504, status), remaining)
         except Problem as exc:
             status = exc.code
-            return error(exc, remaining)
+            result = error(exc, remaining)
         except Exception:
             status = "provider_error"
-            return error(Problem(502, status), remaining)
+            result = error(Problem(502, status), remaining)
         finally:
             elapsed = round(1000 * (time.monotonic() - start))
             # The reservation stays consumed either way. A learner never loses a
             # finished answer because its bookkeeping failed. Recording twice is
-            # harmless: only the first attempt that commits counts.
+            # harmless: only the first attempt that commits counts. A reply and its
+            # voice can end together and add to the same account, so they take turns
+            # here instead of competing in the database.
             for pause in (0.1, 0.5, None):
                 try:
-                    await db(ledger.finish, key, status, elapsed, usage)
+                    async with turns.setdefault(person, asyncio.Lock()) if person else nullcontext():
+                        spent = await db(ledger.finish, key, status, elapsed, usage, person)
                     break
                 except Problem:
                     if pause is None:
                         ledger.unrecorded(usage.get("cost", 0))
                     else:
                         await asyncio.sleep(pause)
+        # This answer, then today, this month and in all, in millionths of a US
+        # dollar. A header, because speech has no JSON and older pages check
+        # every field. The sums are missing when the database could not be reached.
+        amounts = [usage.get("cost", 0), *(spent[k] for k in ("today", "month", "total") if spent)]
+        result.headers["X-Hiyori-Spend"] = ",".join(map(str, amounts))
+        result.headers["Access-Control-Expose-Headers"] = "X-Hiyori-Spend"
+        return result
 
     async def studio_call(request):
         """Check the session before reading a large body from anyone."""
@@ -350,6 +361,16 @@ def create_app(config: Settings | None = None, *, ledger=None, provider=None, le
             raise Problem(503, "disabled")
         remaining = await db(ledger.balance, bearer(request))
         return reply({"remaining_today": remaining, "budget": await db(ledger.budget)})
+
+    @app.get("/v1/spend")
+    async def spending(request: Request):
+        guard(request)
+        return reply(await db(members.spending, bearer(request)))
+
+    @app.get("/v1/spend/team")
+    async def team_spending(request: Request):
+        guard(request)
+        return reply(await db(members.team_spending, bearer(request)))
 
     @app.post("/v1/ai")
     async def ai(request: Request):

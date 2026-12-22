@@ -188,6 +188,10 @@ class OpenAIProvider:
             )
         except APIError as exc:
             raise self._failed(exc, usage) from None
+        seconds = getattr(getattr(result, "usage", None), "seconds", None)
+        if isinstance(seconds, int | float) and 0 <= seconds < 3600:
+            # The length that is billed, instead of the guess from before the call.
+            usage["cost"] = voices.listen_cost(self.listen_model, seconds)
         if not isinstance(result.text, str):
             raise Problem(502, "provider_error")
         return result.text.strip()[:400]

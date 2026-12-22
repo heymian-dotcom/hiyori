@@ -519,7 +519,7 @@ def test_limited_services_count_the_studio_apart_from_corrections():
     s = build(limits=Limits(daily=2, total_daily=3, per_minute=1, total_per_minute=2))
     token = s.ledger.login(s.code)["token"]
     for _ in range(10):
-        _, remaining = s.ledger.reserve(token, request_id(s.clock.now), "talk")
+        _, remaining, _ = s.ledger.reserve(token, request_id(s.clock.now), "talk")
         assert remaining == 2
     with pytest.raises(Problem, match="minute_limit"):
         s.ledger.reserve(token, request_id(s.clock.now), "talk")

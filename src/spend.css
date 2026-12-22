@@ -1,0 +1,273 @@
+/* What AI costs. */
+.aiCost {
+  position: sticky;
+  top: calc(6px + env(safe-area-inset-top));
+  z-index: 3;
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  gap: 1px 14px;
+  margin: 0 0 14px;
+  padding: 7px 13px;
+  border: 1.5px solid #cfdcef;
+  border-radius: 13px;
+  background: #f4f8fe;
+  color: #56616f;
+  font-size: 13.5px;
+  line-height: 1.6;
+}
+.aiCost b {
+  color: var(--ink);
+  font-weight: 800;
+}
+.aiCost small {
+  font-size: 12.5px;
+  color: inherit;
+}
+.aiCost.ofTalk,
+.aiCost.inline {
+  position: static;
+  margin: 0;
+}
+.aiCost.ofTalk {
+  padding: 0 2px;
+  border: 0;
+  background: none;
+}
+.aiCost.inline {
+  margin-top: 12px;
+}
+/* The room already shows the same line at the top. */
+.studioRoom .aiCost.inline,
+.madeLesson .aiCost.inline {
+  display: none;
+}
+.paid {
+  margin-left: 8px;
+  font-size: 12.5px;
+  font-weight: 650;
+  color: #56616f;
+}
+.mySpending {
+  margin-bottom: 16px;
+  padding: 16px 18px;
+}
+.mySpending h2 {
+  font-size: 17px;
+}
+.mySpending dl,
+.teamPeriods {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 9px;
+}
+.mySpending dl {
+  margin: 10px 0;
+}
+.mySpending dt {
+  font-size: 13.5px;
+  color: var(--muted);
+}
+.mySpending dd {
+  margin: 0;
+}
+.mySpending dd b {
+  display: block;
+  font-size: 18px;
+  line-height: 1.4;
+}
+.mySpending dd small {
+  font-size: 12.5px;
+}
+.mySpending p {
+  font-size: 13.5px;
+}
+.teamLink {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  margin-top: 14px;
+  padding: 11px 15px;
+  border: 1.5px solid #bcd0ec;
+  border-radius: 15px;
+  background: #f4f8fe;
+  color: #2f5a97;
+}
+.teamLink span {
+  flex: 1;
+  line-height: 1.45;
+}
+.teamLink small {
+  display: block;
+  font-size: 13px;
+  color: #56616f;
+}
+.modal .teamLink {
+  margin-bottom: 20px;
+}
+.teamSpending h1 .iconBtn {
+  margin-left: auto;
+}
+.teamSpending h1 .iconBtn:disabled svg {
+  opacity: 0.5;
+}
+.teamPeriods button {
+  display: grid;
+  gap: 1px;
+  padding: 12px 5px;
+  text-align: center;
+  border: 2px solid var(--line);
+  border-radius: 17px;
+  background: #fff;
+}
+.teamPeriods button[aria-pressed='true'] {
+  border-color: #3d6fb4;
+  background: #f4f8fe;
+}
+.teamPeriods span {
+  font-size: 14px;
+  color: #56616f;
+}
+.teamPeriods b {
+  font-size: 19px;
+  line-height: 1.35;
+}
+.teamPeriods small {
+  font-size: 12.5px;
+}
+.teamSpending .panel > h2 {
+  font-size: 18px;
+}
+.teamPeople {
+  margin: 8px 0 0;
+  padding: 0;
+  list-style: none;
+}
+.teamPeople > li + li {
+  border-top: 1px solid var(--line);
+}
+.teamPeople summary {
+  display: grid;
+  grid-template-columns: 1fr auto;
+  align-items: baseline;
+  gap: 5px 12px;
+  padding: 12px 0;
+  list-style: none;
+  cursor: pointer;
+}
+.teamPeople summary::-webkit-details-marker {
+  display: none;
+}
+.teamPeople summary > b {
+  font-size: 17px;
+  overflow-wrap: anywhere;
+}
+.teamPeople summary > b > svg {
+  color: var(--muted);
+}
+.teamPeople details[open] summary > b > svg {
+  transform: rotate(180deg);
+}
+.teamPeople summary > strong {
+  font-size: 17px;
+  font-weight: 800;
+  font-variant-numeric: tabular-nums;
+}
+.teamPeople summary > i {
+  grid-column: 1 / -1;
+  height: 8px;
+}
+.teamPeople summary > i > i {
+  display: block;
+  min-width: 3px;
+  height: 8px;
+  border-radius: 0 4px 4px 0;
+  background: #3d6fb4;
+}
+.teamPeople summary > small {
+  grid-column: 1 / -1;
+  display: flex;
+  justify-content: space-between;
+  font-size: 13px;
+  font-variant-numeric: tabular-nums;
+}
+.teamPeople dl {
+  display: grid;
+  gap: 5px;
+  margin: 0 0 13px;
+  padding: 10px 13px;
+  border-radius: 12px;
+  background: #f7f3ec;
+}
+.teamPeople dl > div {
+  display: flex;
+  justify-content: space-between;
+}
+.teamPeople dt {
+  color: #6f6157;
+}
+.teamPeople dd {
+  margin: 0;
+  font-variant-numeric: tabular-nums;
+}
+.teamIdle {
+  margin-top: 12px;
+  font-size: 14px;
+  overflow-wrap: anywhere;
+}
+.teamBudget {
+  --fill: #3d6fb4;
+  --track: #dbe6f5;
+}
+.teamBudget.near {
+  --fill: #a97812;
+  --track: #f3e6c4;
+}
+.teamBudget.over {
+  --fill: #c0392b;
+  --track: #f6d9d4;
+}
+.teamBudget p {
+  margin: 6px 0 8px;
+}
+.teamBudget p b {
+  font-size: 20px;
+  color: var(--ink);
+}
+.budgetTrack {
+  height: 10px;
+  overflow: hidden;
+  border-radius: 5px;
+  background: var(--track);
+}
+.budgetTrack i {
+  display: block;
+  height: 100%;
+  border-radius: 5px;
+  background: var(--fill);
+}
+.teamBudget > small {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  margin-top: 8px;
+}
+.teamBudget.near svg,
+.teamBudget.over svg {
+  color: var(--fill);
+}
+@media (max-width: 380px) {
+  .aiCost {
+    font-size: 13px;
+    padding-inline: 10px;
+  }
+  .mySpending dd b,
+  .teamPeriods b {
+    font-size: 16px;
+  }
+}
+@media (prefers-reduced-motion: no-preference) {
+  .teamSpending h1 .iconBtn:disabled svg {
+    animation: studioTurn 1.1s linear infinite;
+  }
+}

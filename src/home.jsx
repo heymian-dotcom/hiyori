@@ -22,7 +22,7 @@ import {
 import { useStudy, Bilingual, Fire, Star, Art, Play, JP, Save, Modal, SpeedButton, SpeedPanel } from './ui'
 import { setPrefs, usePrefs } from './prefs'
 import { StepLink, learnLink } from './learn'
-import { AiLink } from 'virtual:hiyori-coach'
+import { AiLink, TeamEntry } from 'virtual:hiyori-coach'
 import { ShareLink } from './welcome'
 import { WorldLink } from './world'
 import { HoldingLink } from './branch'
@@ -102,6 +102,7 @@ function Profile({ close }) {
   return (
     <Modal title="プロフィールと設定" close={close}>
       <MyProfile close={close} />
+      <TeamEntry close={close} />
       <h3>
         <Settings2 size={20} /> 学習レベル
       </h3>

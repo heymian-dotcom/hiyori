@@ -18,6 +18,7 @@ from group_invite import composer, invited
 from playwright.sync_api import Error, expect, sync_playwright
 from roundtrip import roundtrip
 from setup_guide import guide
+from spending import spending
 from steps import steps, studio
 from story_regression import stories
 from support import (
@@ -602,6 +603,7 @@ def main():
                 roundtrip(browser)
                 roundtrip(browser, unlimited=True)
                 print(name, "React to FastAPI to intercepted Responses SDK OK", flush=True)
+                spending(browser, name)
             finally:
                 browser.close()
 
