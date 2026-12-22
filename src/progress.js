@@ -197,25 +197,31 @@ export function profileData(source) {
   return p
 }
 
-// What a learning service from before the N5 update can store. Used only until
-// the owner upgrades it, so older parts of the record keep syncing meanwhile.
+// What an earlier learning service can store. Format 1 has one review date for
+// each conversation, format 2 one for each skill, and format 3 the N5 update.
+// Used only until the owner upgrades, so the older parts keep syncing meanwhile.
 const olderLessons = 78
-export function forOlderService(p) {
+export function forOlderService(p, format = 2) {
   const known = (id) => Number(String(id).split('-')[0]) <= olderLessons
   const keep = (map, test) => Object.fromEntries(Object.entries(map || {}).filter(([k, v]) => test(k, v)))
-  const { kana, ai, ...rest } = p
-  const record = p.record?.steps.every((s) => known(s.id)) ? p.record : null
+  const { kana, ai, skillMemory, ...rest } = p
+  const single = ['reply', 'order', 'ending'].includes(p.record?.kind)
+  const record = p.record?.steps.every((s) => known(s.id)) && !(single && format < 2) ? p.record : null
   const slim = {
     ...rest,
     level: p.level === 'N5' ? 'N4' : p.level,
     done: p.done.filter(known),
     saved: p.saved.filter(known),
     memory: keep(p.memory, known),
-    ...(p.skillMemory && { skillMemory: keep(p.skillMemory, known) }),
+    ...(skillMemory && format > 1 && { skillMemory: keep(skillMemory, known) }),
     record,
   }
-  return { profile: slim, trimmed: JSON.stringify(slim) !== JSON.stringify(p) }
+  const ordered = Object.fromEntries(Object.keys(p).flatMap((k) => (Object.hasOwn(slim, k) ? [[k, slim[k]]] : [])))
+  return { profile: ordered, trimmed: JSON.stringify(ordered) !== JSON.stringify(p) }
 }
+// The oldest service that can keep all of this record.
+export const recordFormat = (p) =>
+  forOlderService(p, 1).trimmed ? (forOlderService(p, 2).trimmed ? 3 : 2) : 1
 
 export function availableLegacy() {
   try {

@@ -237,6 +237,8 @@ function useKeyboard(editor, block, writing) {
 
 function Panel({ id, goals, onRetry, session, login, logout, balance, expired, member }) {
   const { p } = useStudy()
+  // These explanations start at N4. Earlier services refuse any other label.
+  const level = !p.level || p.level === 'N5' ? 'N4' : p.level
   const uid = useId()
   const [open, setOpen] = useState(false)
   const [answer, edit] = useState('')
@@ -337,7 +339,7 @@ function Panel({ id, goals, onRetry, session, login, logout, balance, expired, m
     try {
       let data
       if (grading) {
-        data = submission(id, p.level || 'N4', answer)
+        data = submission(id, level, answer)
         // An interrupted request may still count. Never show a stale balance
         // on the next exercise if this panel unmounts before the reply.
         if (!unlimited) balance(null)
@@ -489,7 +491,7 @@ function Panel({ id, goals, onRetry, session, login, logout, balance, expired, m
             <div className="coachWrite" ref={block}>
               <div className="coachCount">
                 <label htmlFor={uid + '-text'}>
-                  自分の返事 <small>解説 {p.level || 'N4'}</small>
+                  自分の返事 <small>解説 {level}</small>
                 </label>
                 <small id={uid + '-count'} className={size > 400 ? 'over' : ''}>
                   {size} / 400 字

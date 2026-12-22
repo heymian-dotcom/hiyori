@@ -1,4 +1,4 @@
-import { cleanName, forOlderService, profileData } from './progress.js'
+import { cleanName, forOlderService, profileData, recordFormat } from './progress.js'
 import { openRecovery } from './privateSave.js'
 import { validBalance } from './coachClient.js'
 
@@ -63,11 +63,11 @@ export function memberClient(config) {
     }
   }
 
-  // Ask once per page which record format the service stores. A failed check
+  // Ask which record format the service stores, once it matters. A failed check
   // is reported as a network problem and retried by the save queue.
   let format = 0
-  async function serviceFormat() {
-    if (format) return format
+  async function serviceFormat(needed) {
+    if (format >= needed) return format
     const controller = new AbortController()
     const timer = setTimeout(() => controller.abort(), 12000)
     try {
@@ -82,8 +82,9 @@ export function memberClient(config) {
       if (res.status === 404) return 1
       if (!res.ok) reject('network')
       const current = Number(res.headers.get('X-Hiyori-Progress')) || 1
-      // Remember only an up-to-date answer: the owner may upgrade while this tab is open.
-      if (current >= 3) format = current
+      // An answer below what is needed is asked again next time: the owner may
+      // upgrade while this tab is open.
+      format = current
       return current
     } catch {
       reject('network')
@@ -164,9 +165,10 @@ export function memberClient(config) {
       async save(p) {
         const started = vault?.version
         let progress = profileData(p)
-        const older = forOlderService(progress)
-        const trim = older.trimmed && (await serviceFormat()) < 3
-        if (trim) progress = older.profile
+        const needed = recordFormat(progress)
+        const offered = needed > 1 ? await serviceFormat(needed) : needed
+        const trim = offered < needed
+        if (trim) progress = forOlderService(progress, offered).profile
         const reply = await request('progress', { token, method: 'PUT', data: { revision, progress } })
         if (!validRevision(reply?.revision) || reply.revision < revision || reply.revision > revision + 1)
           reject('progress_changed')
@@ -193,8 +195,11 @@ export function memberClient(config) {
     // The comparison decides, not the revision: a reply may have been lost.
     const rest = previous
       .filter((copy) => {
-        const older = saved && forOlderService(copy.profile)
-        return older?.trimmed && canonical(older.profile) === canonical(saved)
+        if (!saved) return false
+        return [1, 2].some((stored) => {
+          const older = forOlderService(copy.profile, stored)
+          return older.trimmed && canonical(older.profile) === canonical(saved)
+        })
       })
       .sort((a, b) => b.revision - a.revision)[0]
     if (rest) {

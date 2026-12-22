@@ -108,7 +108,7 @@ def anchor_tests(browser, name):
         assert sent == {
             "exercise_id": "phone-aoki-1",
             "catalog_version": CATALOG["version"],
-            "level": "N5",
+            "level": "N4",
             "answer_ja": AOKI,
             "request_id": sent["request_id"],
         }

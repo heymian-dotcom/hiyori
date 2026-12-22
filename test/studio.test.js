@@ -140,7 +140,7 @@ test('an older service receives a trimmed record, a current one the full record'
   let format = '2'
   const calls = upstream(t, ({ url, data }) => {
     if (url.endsWith('/capabilities'))
-      return json({ corrections: 'unlimited' }, 200, { 'X-Hiyori-Progress': format })
+      return json({ corrections: 'unlimited' }, 200, format ? { 'X-Hiyori-Progress': format } : {})
     if (url.endsWith('/login'))
       return json({
         token,
@@ -163,10 +163,16 @@ test('an older service receives a trimmed record, a current one the full record'
   await person.save({ ...emptyProfile(), done: [1] })
   assert.equal(calls.filter((c) => c.url.endsWith('/capabilities')).length, asked)
   assert.equal(person.behind, false)
+  // An even older one refuses separate review dates as well.
+  format = null
+  const card = { rank: 0, due: '2026-12-22' }
+  await person.save({ ...p, memory: { '55-0': card }, skillMemory: { '55-0': { listen: card } } })
+  assert.deepEqual([saves()[2].skillMemory, saves()[2].memory], [undefined, { '55-0': card }])
+  assert.equal(person.behind, true)
   format = '3'
   person = await memberClient(config).enter('Mika', 'long-enough-pass')
   await person.save(p)
-  assert.deepEqual([saves()[2].level, saves()[2].done, saves()[2].kana], ['N5', [1, 79], { 'h-a': 3 }])
+  assert.deepEqual([saves()[3].level, saves()[3].done, saves()[3].kana], ['N5', [1, 79], { 'h-a': 3 }])
   assert.equal(person.behind, false)
 })
 

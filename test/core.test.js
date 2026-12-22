@@ -8,7 +8,7 @@ import { core, stepSize, units } from '../src/core/index.js'
 import { lessons, mainPath, turns } from '../src/course.js'
 import { advance, caseAction } from '../src/field.js'
 import { kanaAudio, kanaIds, kanaRound, kanaSets, kanaSounds, kanaStars, lookalikes } from '../src/kana.js'
-import { forOlderService, profileData } from '../src/progress.js'
+import { forOlderService, profileData, recordFormat } from '../src/progress.js'
 import { readings } from '../src/readings.js'
 import { romaji } from '../src/romaji.js'
 import { scenes } from '../src/scenes.js'
@@ -186,6 +186,15 @@ test('a service from before this update still stores the older part of a record'
   assert.equal(profile.xp, p.xp)
   const old = { ...emptyProfile(), done: [1], saved: ['55-0'] }
   assert.deepEqual(forOlderService(old), { profile: old, trimmed: false })
+  // The first account services also had no review dates for separate skills.
+  const card = { rank: 0, due: today }
+  const skills = { ...old, memory: { '55-0': card }, skillMemory: { '55-0': { listen: card } } }
+  assert.deepEqual([old, skills, p].map(recordFormat), [1, 2, 3])
+  assert.deepEqual(forOlderService(skills, 1).profile, { ...old, memory: { '55-0': card } })
+  const drill = { ...old, record: startRound('reply', [turns.find((t) => t.id === '55-0')]) }
+  assert.equal(recordFormat(drill), 2)
+  assert.equal(forOlderService(drill, 1).profile.record, null)
+  assert.deepEqual(forOlderService(drill, 2).profile, drill)
 })
 
 test('Chinese support covers every choice, and added readings change nothing but readings', () => {

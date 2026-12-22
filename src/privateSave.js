@@ -1,6 +1,6 @@
 // Web Crypto keys and decrypted content live only in the open game.
 // Each save gets a new IV. Passwords never enter storage, a URL or an export.
-import { cleanName, forOlderService, profileData, validName, validPassword } from './progress.js'
+import { cleanName, profileData, recordFormat, validName, validPassword } from './progress.js'
 
 const format = 'hiyori-personal-1'
 const skillFormat = 'hiyori-personal-2'
@@ -38,7 +38,7 @@ async function derive(password, salt) {
 async function seal(key, name, salt, id, profile, sync) {
   const iv = random(12)
   const data = profileData(profile)
-  const version = forOlderService(data).trimmed
+  const version = recordFormat(data) > 2
     ? stepFormat
     : sync || data.skillMemory || ['reply', 'order', 'ending'].includes(data.record?.kind)
       ? skillFormat
