@@ -2,7 +2,7 @@
 
 [試玩同例句](../planning/ai-coach/V2.md)　·　[驗收結果](../planning/ai-coach/VERIFICATION.md)　·　[正式連線、停用同還原](DEPLOY.md)
 
-Python 3.12、FastAPI、Pydantic、官方 OpenAI Python SDK 同 Firestore。服務按帳戶分開儲存進度同處理虛構日語練習。冇自由對話、音訊上載、語音轉寫、電話系統、真實撥號或自動計分。控制器只供應回饋，無權選擇下一題、改自評或派 XP。
+Python 3.12、FastAPI、Pydantic、官方 OpenAI Python SDK 同 Firestore。服務按帳戶分開儲存進度同處理虛構日語練習。V3 加入自由會話、語音轉寫、朗讀同相片練習。冇電話系統或真實撥號。AI 無權選擇下一題、改自評或派 XP。
 
 ## 本機快速啟動
 
@@ -68,7 +68,22 @@ npm ci && npm run coach:mock
 | 429 | 登入太頻密請稍候。設有限額嘅舊版亦可能已超過分鐘或每日限額。 |
 | 502、503、504 | 拒答、不完整、輸出有誤、服務停用、連線或超時。可用原有示範同自評。被接納後可能已扣額，唔會自動重試。 |
 
+## AI 練習
+
+`studio.py` 為每種練習定義請求格式、回覆格式、指令、輸出上限同時限。學員內容只會以 JSON 放喺 user 訊息，場景設定、破案真相同估詞答案由伺服器查表，瀏覽器只可以交編號。回覆要通過嚴格 JSON Schema 同 Pydantic 核對。太長會截短，砌唔返嘅拼句或者冇空格嘅填空會移除，引用唔到學員原文嘅評語會刪走。估中詞語同しりとり重複用詞由規則判斷，唔會呼叫模型。
+
+| 路徑 | 用法 |
+| --- | --- |
+| `POST /v1/ai` | `kind`、`level`、`request_id`、`data`。`kind` 係 `talk`、`review`、`scene`、`ask`、`explain`、`lesson`、`story`、`write`、`guess`、`shiritori`、`photo`、`drill`。回覆 `result`。 |
+| `POST /v1/speech` | `text`（最多 320 字）、`voice`、`slow`、`request_id`。回覆 MP3。同一句同一把聲喺頁面只會要求一次。 |
+| `POST /v1/transcribe` | Base64 錄音同格式。回覆 `text`。錄音唔會寫入磁碟或資料庫。 |
+| `GET /v1/ai/status` | 登入後查剩餘次數、總預算同估算已用金額。 |
+
+先核對登入憑證再讀取大型內容。每個請求照樣先喺交易預留一次，最多呼叫一次模型，完成後記錄狀態、token 同估算費用。累計費用分散喺 `config/spend-0` 至 `config/spend-7`，減少同時寫入衝突。預算用盡回 `503 budget_spent`，每個實例最多半分鐘後先見到其他實例嘅新用量，所以可能輕微超出。有限額模式下，AI 練習用獨立嘅次數限制，唔會佔用批改額度。
+
 ## 進度同身份
+
+- 第 3 版存檔加入 `level: "N5"`、第 79 至 142 課、`blank` 同 `match` 分項、`kana`（每組最高星數）同 `ai`（每種練習最近日期同次數）。伺服器用 `X-Hiyori-Progress: 3` 表示支援，並拒絕漏咗任何已儲存課堂、五十音或者 AI 紀錄嘅寫入。網頁遇到舊伺服器只會送出舊格式睇得明嘅部分，完整紀錄加密留喺原本部機。
 
 - `memory[turnId]` 保留原編號，摘要顯示最早到期項目。可選嘅 `skillMemory[turnId][mode]` 只接受 `rank`（0–4）同 `due`（公曆日期）。分項係 `listen`、`reply`、`speak`、`flash`，有相應題目先可以有 `order` 或 `ending`。N1 文件同用字仍然喺 `readings` 同 `usage`。
 - 舊檔案第一次重溫某句時，沿用原到期日提醒聽力、回應同口講，分項從零開始。達標過嘅舊徽章進度保留，同一句只計一次。唔需要批量改寫資料庫。

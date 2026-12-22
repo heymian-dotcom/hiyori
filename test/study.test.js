@@ -16,8 +16,8 @@ import {
 } from '../src/study.js'
 const today = '2026-01-01'
 test('course and audio references', () => {
-  assert.equal(lessons.length, 78)
-  assert.equal(new Set(turns.map((t) => t.id)).size, 186)
+  assert.equal(lessons.length, 142)
+  assert.equal(new Set(turns.map((t) => t.id)).size, 186 + 64 * 3)
   for (const t of turns) {
     assert.equal(new Set(t.choices).size, 3)
     assert.equal(new Set([t.reply, ...t.alternatives]).size, 3)
@@ -37,13 +37,13 @@ test('calendar resets correctly across month and year boundaries', () => {
 })
 test('an entire round counts once and all errors are due immediately', () => {
   let p = emptyProfile()
-  const lesson = recommended(p, today)
+  const lesson = lessons[0]
   const r = startRound('lesson', lesson.turns, lesson.number)
   assert.equal(r.steps.length, 6)
   p = finish(p, { ...r, answers: [false, true, true, true, true, true] }, today)
   assert.deepEqual(p.done, [1])
   assert.equal(p.days[today], 30)
-  assert.equal(recommended(p, today).number, 43)
+  assert.notEqual(recommended(p, today).number, 1)
   assert.equal(claim(claim(p, today), today).xp, 40)
   assert.equal(claim(p, addDays(today, 1)).xp, 30)
   assert.equal(reviewDeck(p, today, 'listen')[0].id, '1-0')
@@ -65,8 +65,13 @@ test('memory advances on spaced reviews and resets on a miss', () => {
 })
 test('learning level and progress drive recommendations', () => {
   const p = emptyProfile()
-  assert.equal(recommended(p, today).number, 1)
-  assert.equal(recommended({ ...p, level: 'N3' }, today).number, 9)
+  assert.equal(recommended({ ...p, level: 'N5' }, today).number, 79)
+  assert.equal(recommended(p, today).number, 103)
+  for (const level of ['N5', 'N4', 'N3', 'N2', 'N1'])
+    assert.equal(recommended({ ...p, level }, today).level, level)
+  // Never step back to an easier level while walking the path.
+  const order = mainPath.map((l) => ['N5', 'N4', 'N3', 'N2', 'N1'].indexOf(l.level))
+  assert.deepEqual(order, [...order].sort((a, b) => a - b))
   p.done = mainPath.filter((l) => l.level !== 'N2').map((l) => l.number)
   assert.equal(recommended(p, today).level, 'N2')
   p.done = lessons.map((l) => l.number)
@@ -78,14 +83,14 @@ test('travel is elective and legacy IDs remain stable', () => {
     electives.map((l) => l.number),
     [3, 7, 12, 16, 19, 26],
   )
-  assert.equal(new Set([...mainPath, ...electives]).size, 78)
-  assert.equal(mainPath.length, 72)
-  assert.equal(mainPath[5].number, 31)
+  assert.equal(new Set([...mainPath, ...electives]).size, 142)
+  assert.equal(mainPath.length, 72 + 64)
+  lessons.forEach((l, i) => assert.equal(l.number, i + 1))
   assert.equal(lessons[29].title, '経営陣への進捗報告')
   const p = { ...emptyProfile(), done: [1, 2, 3, 4], memory: { '3-1': { rank: 0, due: today } } }
-  assert.equal(recommended(p, today).number, 43)
+  assert.ok(!p.done.includes(recommended(p, today).number))
   for (const kind of ['listen', 'flash', 'speak'])
-    assert.ok(reviewDeck(p, today, kind).every((t) => t.topic !== 'travel'))
+    assert.ok(reviewDeck(p, today, kind).every((t) => t.core || t.topic !== 'travel'))
 })
 test('every voice quiz matches the recording script and covers all three forms', () => {
   assert.equal(Object.keys(endings).length, 18)

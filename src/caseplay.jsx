@@ -20,7 +20,7 @@ import {
   X,
   Zap,
 } from 'lucide-react'
-import { Art, JP, Help, Modal, Play, Save, useStudy, stopSound } from './ui'
+import { Art, Bilingual, JP, Help, Modal, Play, Save, SpeedButton, useStudy, useSupport, stopSound } from './ui'
 import { people } from './cases'
 import { series as arcs, caseAction, caseLink, caseNumber, fileProgress, track, routeNext } from './field'
 import { CaseStars, DocumentCard } from './world'
@@ -28,14 +28,15 @@ import { startRound, readingRound } from './study'
 import { ReadingCard, ReadingReview, UsageModel } from './reading'
 import Recorder from './recorder'
 import { SkillReview } from './review'
+import { AskAi, SpeakCheck } from 'virtual:hiyori-coach'
 
 const modes = {
-  listen: ['聞き取り', Headphones],
-  reply: ['返事を選ぶ', MessageCircle],
-  speak: ['話してみる', Mic],
-  read: ['文書読解', FileText],
-  usage: ['語彙・文法', BookOpen],
-  order: ['言葉を並べる', Puzzle],
+  listen: ['聞き取り', Headphones, '聽對方講咩'],
+  reply: ['返事を選ぶ', MessageCircle, '揀回應'],
+  speak: ['話してみる', Mic, '開口講'],
+  read: ['文書読解', FileText, '閱讀文件'],
+  usage: ['語彙・文法', BookOpen, '詞彙文法'],
+  order: ['言葉を並べる', Puzzle, '排返好句子'],
 }
 
 function PartnerCard({ t, l, step, r, act }) {
@@ -56,7 +57,7 @@ function PartnerCard({ t, l, step, r, act }) {
       <div className="fieldSpeech">
         <div className="fieldAudio">
           <Play t={t} part="q" label={step.mode === 'listen' ? '会話を聞く' : 'もう一度聞く'} />
-          <Play t={t} part="q" slow label="0.75×" />
+          <Play t={t} part="q" slow />
           {hide && !r.hard && !r.misses?.length && r.selected == null && (
             <button
               className="transcript"
@@ -90,7 +91,7 @@ function Model({ t, tip = false }) {
         <b>返事のお手本</b>
         <div className="fieldAudio">
           <Play t={t} label="聞く" />
-          <Play t={t} slow label="0.75×" />
+          <Play t={t} slow />
         </div>
       </div>
       <div>
@@ -103,6 +104,7 @@ function Model({ t, tip = false }) {
         </p>
       )}
       <Help text={[t.zh, tip ? t.note : null]} />
+      <AskAi sentence={t.reply} />
     </div>
   )
 }
@@ -115,8 +117,10 @@ function SayIt({ t, next, hard }) {
   }, [show])
   return (
     <div className="sayIt">
-      <p className="intent">{t.intent}</p>
-      <Recorder />
+      <p className="intent">
+        <Bilingual ja={<JP text={t.intent} kana={false} />} zh={t.intentZh} />
+      </p>
+      <SpeakCheck target={t.reply} hidden={hard || !show} fallback={<Recorder />} />
       {!hard && !show ? (
         <button className="secondary revealModel" onClick={() => set(true)}>
           <BookOpen size={19} />
@@ -148,7 +152,9 @@ function Rebuild({ t, r, step, act }) {
   return (
     <div className="rebuild">
       <strong>お手本と同じ順番で、返事を作ろう。</strong>
-      <p className="intent">{t.intent}</p>
+      <p className="intent">
+        <Bilingual ja={<JP text={t.intent} kana={false} />} zh={t.intentZh} />
+      </p>
       <div className="assembled" aria-label="組み立てた返事">
         {!input.length && <small>下の言葉を順にタップ</small>}
         {input.map((i) => (
@@ -201,9 +207,21 @@ function Rebuild({ t, r, step, act }) {
 function ChoiceGrid({ t, mode, r, step, act, doc }) {
   const listening = mode === 'listen'
   const choices = doc ? doc.choices : listening ? t.choices : [t.reply, ...t.alternatives]
+  const support = useSupport()
+  const [chinese, show] = useState(false)
+  const choicesZh = doc ? null : listening ? t.choicesZh : [t.zh, ...(t.alternativesZh || [])]
+  const translated = choicesZh?.[2] && !r.hard && (chinese || (support && listening))
   return (
     <>
-      <h3 className="intent">{doc ? doc.question : listening ? '相手の話に合うものは？' : t.intent}</h3>
+      <h3 className="intent">
+        {doc ? (
+          doc.question
+        ) : listening ? (
+          <Bilingual ja="相手の話に合うものは？" zh="邊句啱對方講嘅內容？" />
+        ) : (
+          <Bilingual ja={<JP text={t.intent} kana={false} />} zh={t.intentZh} />
+        )}
+      </h3>
       <div className="fieldChoices">
         {step.order.map((i, j) => {
           const selected = r.selected === i
@@ -216,11 +234,26 @@ function ChoiceGrid({ t, mode, r, step, act, doc }) {
               onClick={() => act('choose', i)}
             >
               <span>{selected ? i === 0 ? <Check size={19} /> : <X size={18} /> : 'ABCD'[j]}</span>
-              <JP text={choices[i]} kana={false} />
+              {translated ? (
+                <div>
+                  <JP text={choices[i]} kana={false} />
+                  <small className="choiceZh" lang="zh-HK">
+                    {choicesZh[i]}
+                  </small>
+                </div>
+              ) : (
+                <JP text={choices[i]} kana={false} />
+              )}
             </button>
           )
         })}
       </div>
+      {!doc && !r.hard && choicesZh?.[2] && !(support && listening) && r.selected == null && (
+        <button className="hint" aria-expanded={chinese} onClick={() => show(!chinese)}>
+          {chinese ? <EyeOff size={17} /> : <Eye size={17} />}
+          {chinese ? '選択肢の中文を隠す' : '選択肢の中文を見る'}
+        </button>
+      )}
     </>
   )
 }
@@ -273,7 +306,7 @@ function Consequence({ t, r, mode, act, next, doc, playReaction }) {
         {listening && (
           <>
             <div className="resultSpeech">
-              <Play part="q" t={t} slow label="0.75×" />
+              <Play part="q" t={t} slow />
               <div>
                 <JP text={t.prompt} />
               </div>
@@ -345,7 +378,7 @@ export function CasePlay({ l, t, step, next, onExit }) {
   const [doc, setDoc] = useState(false)
   // Only the tap on an incorrect reply triggers audio. Restoring a saved choice stays silent.
   const [reaction, setReaction] = useState(null)
-  const [name, Icon] = modes[step.mode]
+  const [name, Icon, nameZh] = modes[step.mode]
   const reading = step.mode === 'usage' ? t.usage : step.mode === 'read' ? l.reading : null
   const act = (action, val) => {
     if (action !== 'assist' || step.mode !== 'listen') stopSound()
@@ -366,6 +399,7 @@ export function CasePlay({ l, t, step, next, onExit }) {
         <b>
           {r.at + 1} / {r.steps.length}
         </b>
+        <SpeedButton />
         <button
           className="docButton"
           onClick={() => {
@@ -395,7 +429,7 @@ export function CasePlay({ l, t, step, next, onExit }) {
           <div className="row fieldTask">
             <b>
               <Icon size={19} />
-              {name}
+              <Bilingual ja={name} zh={nameZh} />
             </b>
             <small>
               {!r.lesson && !reading

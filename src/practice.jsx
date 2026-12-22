@@ -14,7 +14,7 @@ import {
   Layers,
   CircleX,
 } from 'lucide-react'
-import { Art, Help, JP, Play, Save, Star, useStudy, stopSound } from './ui'
+import { Art, Bilingual, Help, JP, Play, Save, SpeedButton, Star, useStudy, useSupport, stopSound } from './ui'
 import { Rating, Message } from './branch'
 import Recorder from './recorder'
 import { people as cast } from './cases'
@@ -22,6 +22,10 @@ import { advance, caseAction, caseLink, caseReward, written } from './field'
 import { SkillReview } from './review'
 import { CasePlay, CaseResults } from './caseplay'
 import { ReadingResults } from './reading'
+import { CorePlay } from './coreplay'
+import { learnLink } from './learn'
+import { core } from './core/index.js'
+import { AskAi, SpeakCheck } from 'virtual:hiyori-coach'
 import { endings } from './senpai'
 import { lessons, turns } from './course'
 import {
@@ -36,11 +40,11 @@ import {
   reviewDeck,
 } from './study'
 const types = {
-  listen: ['聞き取り', Headphones],
-  ending: ['動詞の聞き分け', Headphones],
-  reply: ['受け答え', MessagesSquare],
-  speak: ['話す練習', AudioLines],
-  flash: ['フレーズ復習', Layers],
+  listen: ['聞き取り', Headphones, '聽力'],
+  ending: ['動詞の聞き分け', Headphones, '分辨動詞'],
+  reply: ['受け答え', MessagesSquare, '揀回應'],
+  speak: ['話す練習', AudioLines, '開口講'],
+  flash: ['フレーズ復習', Layers, '溫習卡'],
 }
 
 function ListenBox({ t, reveal, ending, hard, assist }) {
@@ -49,7 +53,7 @@ function ListenBox({ t, reveal, ending, hard, assist }) {
     <div className="listenBox">
       <div className="listenButtons">
         <Play part="q" t={t} label="会話を聞く" large />
-        <Play part="q" t={t} label="0.75×" slow />
+        <Play part="q" t={t} slow />
       </div>
       {!reveal && !ending && !hard && (
         <button
@@ -105,7 +109,7 @@ function Answer({ t, note = true }) {
 
       <div className="audioGroup">
         <Play t={t} label="お手本を聞く" />
-        <Play t={t} slow label="0.75×" />
+        <Play t={t} slow />
       </div>
       {note && (
         <div className="note">
@@ -114,6 +118,7 @@ function Answer({ t, note = true }) {
         </div>
       )}
       <Help text={note ? [t.zh, t.note] : t.zh} />
+      <AskAi sentence={t.reply} />
     </div>
   )
 }
@@ -123,6 +128,9 @@ function Choices({ t, step, round, select, next, assist }) {
   const opts = ending ? endings[t.id] : listening ? t.choices : [t.reply, ...t.alternatives]
   const chosen = round.selected
   const reveal = chosen !== null
+  const support = useSupport()
+  const [chinese, translate] = useState(false)
+  const optsZh = ending ? null : listening ? t.choicesZh : [t.zh, ...(t.alternativesZh || [])]
   const correct = chosen === 0
   const feedback = useRef(null)
   useEffect(() => {
@@ -136,13 +144,19 @@ function Choices({ t, step, round, select, next, assist }) {
         <Partner t={t} />
       )}
       <h3>
-        {ending
-          ? '社長はどの形を使いましたか？'
-          : listening
-            ? '話の内容と合うのはどれですか？'
-            : 'どう答えますか？'}
+        {ending ? (
+          <Bilingual ja="社長はどの形を使いましたか？" zh="社長用咗邊個動詞形式？" />
+        ) : listening ? (
+          <Bilingual ja="話の内容と合うのはどれですか？" zh="邊句啱對方講嘅內容？" />
+        ) : (
+          <Bilingual ja="どう答えますか？" zh="你會點答？" />
+        )}
       </h3>
-      {!listening && (!round.hard || reveal) && <p className="intent">{t.intent}</p>}
+      {!listening && (!round.hard || reveal) && (
+        <p className="intent">
+          <Bilingual ja={<JP text={t.intent} kana={false} />} zh={t.intentZh} />
+        </p>
+      )}
       <div className="choices">
         {step.order.map((id, i) => (
           <button
@@ -152,11 +166,24 @@ function Choices({ t, step, round, select, next, assist }) {
             onClick={() => select(id)}
           >
             <b>{'ABC'[i]}</b>
-            <span>{listening && !ending ? opts[id] : <JP text={opts[id]} kana={false} />}</span>
+            <span>
+              <JP text={opts[id]} kana={false} />
+              {optsZh?.[id] && ((support && listening && !round.hard) || chinese || reveal) && (
+                <small className="choiceZh" lang="zh-HK">
+                  {optsZh[id].replaceAll('{name}', '你')}
+                </small>
+              )}
+            </span>
             {reveal && (id === 0 ? <CheckCircle2 size={22} /> : id === chosen ? <CircleX size={22} /> : null)}
           </button>
         ))}
       </div>
+      {!reveal && !round.hard && !listening && optsZh?.[2] && (
+        <button className="hint" aria-expanded={chinese} onClick={() => translate(!chinese)}>
+          {chinese ? <EyeOff /> : <Eye />}
+          {chinese ? '選択肢の中文を隠す' : '選択肢の中文を見る'}
+        </button>
+      )}
       {reveal && (
         <div className="feedback" ref={feedback}>
           <b className={correct ? 'good' : 'retry'}>
@@ -194,7 +221,11 @@ function SpeakOrFlip({ t, flip, next, quick, hard, assist }) {
     <>
       <Partner t={t} hidden={hard} />
       <h3>{flip ? 'どう言いますか？' : '自分の言葉で答えましょう'}</h3>
-      {!show && <p className="intent">{t.intent}</p>}
+      {!show && (
+        <p className="intent">
+          <Bilingual ja={<JP text={t.intent} kana={false} />} zh={t.intentZh} />
+        </p>
+      )}
       {show && <Answer t={t} note={flip} />}
       {!hard && (
         <button
@@ -208,7 +239,7 @@ function SpeakOrFlip({ t, flip, next, quick, hard, assist }) {
           {show ? 'お手本を隠す' : flip ? 'カードをめくる' : 'お手本を見る'}
         </button>
       )}
-      {!flip && <Recorder />}
+      {!flip && <SpeakCheck target={t.reply} hidden={!show} fallback={<Recorder />} />}
       {(!flip || show) && (
         <div className="rate">
           <small>{flip ? '思い出せましたか？' : '声に出してから自己評価しましょう。'}</small>
@@ -265,7 +296,7 @@ export function Practice({ onExit, onResult }) {
   const step = r.steps[r.at]
   const t = turns.find((t) => t.id === step.id)
   const l = lessons[t.number - 1]
-  const [label, Icon] = types[step.mode] || []
+  const [label, Icon, labelZh] = types[step.mode] || []
   function assist() {
     if (!r.assist && (step.mode === 'listen' || r.kind === 'speak'))
       update({ ...p, record: caseAction(r, 'assist') })
@@ -289,6 +320,7 @@ export function Practice({ onExit, onResult }) {
   }
   if (l.arc && (r.lesson || written(r.kind) || r.kind === 'reply' || r.kind === 'order'))
     return <CasePlay l={l} t={t} step={step} next={next} onExit={onExit} />
+  if (l.core && r.kind !== 'flash') return <CorePlay l={l} t={t} next={next} onExit={onExit} />
   return (
     <main className="practice">
       <div className="practiceTop">
@@ -301,19 +333,22 @@ export function Practice({ onExit, onResult }) {
         <b>
           {r.at + 1} / {r.steps.length}
         </b>
+        <SpeedButton />
       </div>
       <section className="panel exercise" key={r.at}>
         <div className="row">
           <div className="mode">
             <Icon size={18} />
             {r.hard && '実戦 ・ '}
-            {label}
+            <Bilingual ja={label} zh={labelZh} />
             <span className={'level ' + l.level}>{l.level}</span>
           </div>
           <Save t={t} />
         </div>
         <h1>{l.title}</h1>
-        <p className="scene">{l.scene}</p>
+        <p className="scene">
+          <JP text={l.scene} kana={!!l.core} />
+        </p>
         {l.meeting && r.lesson && <MeetingProgress lesson={l} t={t} hard={r.hard} />}
         {(t.focus || t.speaker) && ['listen', 'ending'].includes(step.mode) && (
           <div className="seniorTip">
@@ -359,15 +394,21 @@ export function Results({ result }) {
   const practiced = [...new Set(r.steps.map((s) => turns.find((t) => t.id === s.id)))]
   const pending = practiced.filter((t) => dueSkills(p, t, today).length)
   const quiz = r.steps.flatMap((s, i) =>
-    ['listen', 'reply', 'ending'].includes(s.mode) ? [r.answers[i]] : [],
+    ['listen', 'reply', 'ending', 'blank', 'match', 'order'].includes(s.mode) ? [r.answers[i]] : [],
   )
   const series = lessons.filter((l) => l.focus)
   const next = r.classroom
     ? series.find((l) => l.number > r.lesson && !p.done.includes(l.number)) ||
       series.find((l) => !p.done.includes(l.number))
     : recommended(p, today)
+  // After a step lesson the button leads to the next step, whatever Home suggests.
+  const step =
+    current?.core &&
+    (core.find((l) => l.number > current.number && !p.done.includes(l.number)) ||
+      core.find((l) => !p.done.includes(l.number)))
   function more() {
-    if (misses.length)
+    if (current?.core) go(step ? learnLink(step) : 'courses/step')
+    else if (misses.length)
       start(
         startRound(
           'flash',
@@ -375,16 +416,19 @@ export function Results({ result }) {
         ),
       )
     else if (r.classroom && !next) go('courses/senpai')
-    else if (r.lesson && next.arc && next.level === 'N4' && !p.done.includes(next.number)) go(caseLink(next))
+    else if (r.lesson && next.core) go(learnLink(next))
+    else if (r.lesson && next.arc && next.arc !== 'n1' && !p.done.includes(next.number)) go(caseLink(next))
     else if (r.lesson) start({ ...startRound('lesson', next.turns, next.number), classroom: r.classroom })
-    else if (['reply', 'order', 'ending'].includes(r.kind)) start(startRound(r.kind, practiced))
+    else if (['reply', 'order', 'ending', 'blank', 'match'].includes(r.kind)) start(startRound(r.kind, practiced))
     else start(startRound(r.kind, reviewDeck(p, today, r.kind)))
   }
   return (
     <main className="practice">
       <section className="panel results center">
         <Art id={reward?.gold ? 'medal' : awards[0]?.[0] || 'star'} className="reward" />
-        <h1>お疲れさま！</h1>
+        <h1>
+          <Bilingual ja="お疲れさま！" zh="辛苦晒，做得好！" />
+        </h1>
         <p>
           {r.lesson
             ? lessons[r.lesson - 1].title
@@ -455,7 +499,13 @@ export function Results({ result }) {
           </button>
         )}
         <button className={current?.holding ? 'link' : 'primary'} onClick={more}>
-          {misses.length
+          {current?.core ? (
+            step ? (
+              <Bilingual ja={'次へ · ' + step.title} zh={step.titleZh} />
+            ) : (
+              <Bilingual ja="コース一覧へ" zh="返去課程表" />
+            )
+          ) : misses.length
             ? '苦手な会話を復習'
             : !next
               ? '先輩の特訓に戻る'

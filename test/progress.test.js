@@ -1,7 +1,7 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { randomBytes } from 'node:crypto'
-import { stages, lessons } from '../src/course.js'
+import { stages, lessons, mainPath } from '../src/course.js'
 import { claim, dailyTarget, emptyProfile, recommended, startRound, studyTopics } from '../src/study.js'
 import {
   cleanName,
@@ -39,7 +39,8 @@ test('profiles can prioritise each subject without skipping their level or doubl
       const p = { ...emptyProfile(), level, studyTopic }
       const l = recommended(p, today)
       assert.equal(l.level, level)
-      if (studyTopic !== 'auto') assert.equal(l.topic, studyTopic)
+      // The subject is preferred whenever the level has an open lesson about it.
+      if (mainPath.some((x) => !x.core && x.level === level && x.topic === studyTopic)) assert.equal(l.topic, studyTopic)
       assert.notEqual(recommended({ ...p, done: [l.number] }, today).number, l.number)
     }
   const p = { ...emptyProfile(), days: { [today]: 30 }, xp: 30 }

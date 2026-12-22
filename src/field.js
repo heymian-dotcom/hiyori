@@ -72,6 +72,7 @@ export function usageDeck(p, today, avoid = []) {
 }
 export const written = (mode) => mode === 'read' || mode === 'usage'
 
+const isStep = (id) => id.startsWith('ai-') || Number(id.split('-')[0]) > 78
 // Retries and assembled chunks are persisted so a reload never grants a second first attempt.
 export function caseAction(r, action, value) {
   const step = r.steps[r.at]
@@ -83,6 +84,14 @@ export function caseAction(r, action, value) {
   if (r.selected != null) return r
   if (action === 'assist' && !r.hard && (written(step.mode) || ['listen', 'speak'].includes(step.mode)))
     return { ...r, assist: true }
+  if (step.mode === 'match') {
+    // The value is [word, meaning]. One slip in six pairs still counts as known.
+    if (action !== 'pair' || input.includes(value[0]) || !step.order.includes(value[0])) return r
+    if (value[0] !== value[1]) return { ...r, misses: [...new Set([...misses, value[0]])] }
+    const matched = [...input, value[0]]
+    if (matched.length < step.order.length) return { ...r, input: matched }
+    return { ...r, input: matched, selected: 0, misses: misses.length > 1 ? misses : [] }
+  }
   if (step.mode === 'order') {
     if (action === 'add' && !input.includes(value) && step.order.includes(value))
       return { ...r, input: [...input, value] }
@@ -90,9 +99,15 @@ export function caseAction(r, action, value) {
     if (action === 'clear') return { ...r, input: [] }
     if (action === 'check' && input.length === step.order.length) {
       const correct = input.every((x, i) => x === i)
+      if (isStep(step.id)) {
+        // Japanese word order is flexible. In the step course a first, different
+        // order is a chance to listen again and not yet a mistake.
+        if (correct) return { ...r, selected: 0, misses: misses.length > 1 ? misses : [] }
+        return { ...r, selected: 1, misses: misses.length ? [1, 2] : [1] }
+      }
       return { ...r, selected: correct ? 0 : 1, misses: correct ? misses : [1] }
     }
-    if (action === 'assist') return { ...r, assist: true, misses: [1] }
+    if (action === 'assist') return { ...r, assist: true, misses: isStep(step.id) ? [1, 2] : [1] }
   } else if (
     action === 'choose' &&
     step.mode !== 'speak' &&

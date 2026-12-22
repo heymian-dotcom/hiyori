@@ -200,7 +200,7 @@ async def test_bad_progress_and_session_boundaries(service):
             {"record": {"at": 0}},
             {"callProgress": {"aoki": [True] * 3}},
             {"callProgress": {"no": [True]}},
-            {"readings": {"89": {"rank": 1, "due": "2026-01-01"}}},
+            {"readings": {"189": {"rank": 1, "due": "2026-01-01"}}},
             {"memory": {"1-0": {"rank": 1, "due": "2026-02-29"}}},
             {"avatar": "../oops"},
             {"studyTopic": "private"},

@@ -39,7 +39,7 @@ function makeGuest(path) {
   return {
     name: 'ゲスト',
     kind: 'guest',
-    profile: readGuest() || { ...emptyProfile(), level: n1 ? 'N1' : 'N4' },
+    profile: readGuest() || { ...emptyProfile(), level: n1 ? 'N1' : 'N5' },
     save(p) {
       try {
         sessionStorage.setItem(guestKey, JSON.stringify(profileData(p)))
@@ -81,9 +81,7 @@ export function Entrance({ Game }) {
     const to = entrance(path)
       ? path.split('/').some((s) => s.toLowerCase() === 'n1')
         ? 'cases/n1'
-        : person.kind === 'guest'
-          ? 'cases'
-          : 'home'
+        : 'home'
       : path
     if (person.kind === 'guest') {
       try {
@@ -130,6 +128,7 @@ export function Entrance({ Game }) {
 
 export function useLearner(account, leave) {
   const [p, setProfile] = useState(account.profile)
+  const latest = useRef(account.profile)
   const [status, report] = useState('saved')
   const [failure, show] = useState(false)
   const [closing, wait] = useState(false)
@@ -218,8 +217,12 @@ export function useLearner(account, leave) {
       queue.close()
     }
   }, [])
-  function update(profile) {
+  // A change that follows a slow request is given as a function, so it builds on
+  // the record as it is then and not as it was when the request was sent.
+  function update(change) {
     if (ended.current || closing) return
+    const profile = typeof change === 'function' ? change(latest.current) : change
+    latest.current = profile
     setProfile(profile)
     queue.put(profile)
   }
@@ -243,6 +246,7 @@ export function SyncAlert() {
     sync: { failure, show, closing, soon, discard },
   } = useStudy()
   const unsaved = status !== 'saved' && status !== 'saving'
+  const [read, dismiss] = useState(false)
   const message = messages[status] || messages.network
   async function retry() {
     try {
@@ -286,6 +290,23 @@ export function SyncAlert() {
         <CloudOff size={18} />
         <span>{message}</span>
         <button onClick={() => show(true)}>確認</button>
+      </div>
+    )
+  if (account.behind && !read)
+    return (
+      <div className="syncNotice" role="status">
+        <CloudOff size={18} />
+        <span>
+          {account.recovery?.cached
+            ? '新しいコースの記録は、サーバーの更新までこの端末に暗号化して保存します。'
+            : '新しいコースの記録は、まだ保存できていません。画面を閉じる前にバックアップを取ってください。'}
+          <small lang="zh-HK">
+            {account.recovery?.cached
+              ? '新課程嘅進度會等管理員更新伺服器先同步，請用返呢部機同瀏覽器登入。'
+              : '呢部機儲唔到新課程進度。請喺頭像設定下載加密備份。'}
+          </small>
+        </span>
+        <button onClick={() => dismiss(true)}>OK</button>
       </div>
     )
   return soon ? (

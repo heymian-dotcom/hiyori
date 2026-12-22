@@ -17,8 +17,12 @@ import {
   Check,
   Quote,
   Settings2,
+  Sparkles,
 } from 'lucide-react'
-import { useStudy, Fire, Star, Art, Play, JP, Save, Modal } from './ui'
+import { useStudy, Bilingual, Fire, Star, Art, Play, JP, Save, Modal, SpeedButton, SpeedPanel } from './ui'
+import { setPrefs, usePrefs } from './prefs'
+import { StepLink, learnLink } from './learn'
+import { AiLink } from 'virtual:hiyori-coach'
 import { ShareLink } from './welcome'
 import { WorldLink } from './world'
 import { HoldingLink } from './branch'
@@ -40,11 +44,12 @@ import {
 } from './study'
 
 export const pages = [
-  ['home', 'ホーム', House],
-  ['courses', 'レッスン', Map],
-  ['cases', '海外監査', BriefcaseBusiness],
-  ['library', 'フレーズ帳', BookMarked],
-  ['achievements', '学習記録', Trophy],
+  ['home', 'ホーム', House, '主頁'],
+  ['courses', 'レッスン', Map, '課程'],
+  ['ai', 'AI', Sparkles, 'AI 練習'],
+  ['cases', '海外監査', BriefcaseBusiness, '故事'],
+  ['library', 'フレーズ帳', BookMarked, '句子簿'],
+  ['achievements', '学習記録', Trophy, '紀錄'],
 ]
 export function Header({ page }) {
   const { account, p, streak, go } = useStudy()
@@ -58,14 +63,17 @@ export function Header({ page }) {
             日本語日和
           </a>
           <nav>
-            {pages.map(([id, label, Icon]) => (
+            {pages.map(([id, label, Icon, zh]) => (
               <a key={id} href={'#' + id} aria-current={page === id ? 'page' : undefined}>
                 <Icon size={21} strokeWidth={2.3} />
-                {label}
+                <span>
+                  <Bilingual ja={label} zh={zh} />
+                </span>
               </a>
             ))}
           </nav>
           <div className="rightNav">
+            <SpeedButton />
             <button className="stat" title="連続学習日数" onClick={() => go('achievements')}>
               <Fire /> {streak} 日
             </button>
@@ -121,32 +129,51 @@ function Profile({ close }) {
         <p>今のレベルを終えると自動で次へ。「レッスン」から自由に選ぶこともできます。</p>
       )}
       <Plan p={p} update={update} />
-      <h3>音声の速さ</h3>
-      <div className="levels">
-        {[0.9, 1, 1.15].map((speed) => (
-          <button
-            key={speed}
-            className={(p.speed ?? 1) === speed ? 'chosen' : ''}
-            aria-pressed={(p.speed ?? 1) === speed}
-            onClick={() => update({ ...p, speed })}
-          >
-            {speed}×
-          </button>
-        ))}
-      </div>
+      <h3>
+        <Bilingual ja="音声の速さ" zh="語速" />
+      </h3>
+      <SpeedPanel />
+      <SupportSettings />
       <SampleSpeaker />
-      <p className="muted">録音はその場で聞くだけで、送信も保存もされません。</p>
+      <p className="muted">録音は保存されません。AIに送るのは、「AIに聞いてもらう」やAI練習のマイクを使った時だけです。</p>
       <Backup />
       <ShareLink />
     </Modal>
+  )
+}
+const supportChoices = [
+  ['auto', '自動', 'N5、N4 自動顯示'],
+  ['full', 'いつも表示', '一直顯示中文'],
+  ['tap', 'タップで表示', '撳先出中文'],
+]
+function SupportSettings() {
+  const { support, romaji } = usePrefs()
+  return (
+    <>
+      <h3>
+        <Bilingual ja="中国語サポート" zh="中文同讀音輔助" />
+      </h3>
+      <div className="planOptions" role="group" aria-label="中国語サポート">
+        {supportChoices.map(([id, ja, zh]) => (
+          <button type="button" key={id} aria-pressed={support === id} onClick={() => setPrefs({ support: id })}>
+            {ja}
+            <small lang="zh-HK">{zh}</small>
+          </button>
+        ))}
+      </div>
+      <label className="romajiSwitch">
+        <input type="checkbox" checked={romaji} onChange={(e) => setPrefs({ romaji: e.target.checked })} />
+        <Bilingual ja="ローマ字も表示（ステップコース）" zh="同時顯示羅馬拼音" />
+      </label>
+    </>
   )
 }
 function Hero() {
   const { p, today, start, go } = useStudy()
   const resume = p.record?.kind === 'lesson'
   const l = resume ? lessons[p.record.lesson - 1] : recommended(p, today)
-  const preview = !resume && l.arc && l.level === 'N4' && !p.done.includes(l.number)
-  const question = l.arc || (resume && p.record.hard)
+  const preview = !resume && l.arc && l.arc !== 'n1' && !p.done.includes(l.number)
+  const question = l.arc || l.core || (resume && p.record.hard)
   const title =
     l.number === 1 ? 'はじめまして、よろしくお願いします。' : question ? l.turns[0].prompt : l.turns[0].reply
   const action = resume ? '続きから' : p.done.includes(l.number) ? 'もう一度挑戦' : '挑戦する'
@@ -167,7 +194,9 @@ function Hero() {
           </span>
           <b>{dayNumber(l)}</b>
         </div>
-        <h1>{l.title}</h1>
+        <h1>
+          <Bilingual ja={l.title} zh={l.titleZh} />
+        </h1>
         <div className={'tagline ' + (title.length > 32 ? 'long' : '')}>
           <JP text={title} kana={false} />
           <Play
@@ -192,7 +221,11 @@ function Hero() {
         <button
           className="primary heroBtn"
           onClick={() =>
-            preview ? go(caseLink(l)) : start(resume ? p.record : startRound('lesson', l.turns, l.number))
+            !resume && l.core
+              ? go(learnLink(l))
+              : preview
+                ? go(caseLink(l))
+                : start(resume ? p.record : startRound('lesson', l.turns, l.number))
           }
         >
           <Triangle size={18} fill="currentColor" strokeWidth={2.7} />
@@ -291,7 +324,7 @@ export function LearningCard() {
 function Quick() {
   const { p, today, start } = useStudy()
   const due = turns.filter((t) => dueSkills(p, t, today).length)
-  const pending = p.record && ['reply', 'order', 'ending'].includes(p.record.kind)
+  const pending = p.record && ['reply', 'order', 'ending', 'blank', 'match'].includes(p.record.kind)
   return (
     <section>
       <h2>
@@ -311,7 +344,9 @@ function Quick() {
                 <ChevronRight size={17} strokeWidth={3} />
               </span>
               <Art id={d.icon} />
-              <b>{d.title}</b>
+              <b>
+                <Bilingual ja={d.title} zh={d.titleZh} />
+              </b>
               <span>{active ? '続きから' : d.desc}</span>
             </button>
           )
@@ -336,7 +371,7 @@ export function TopicCard({ topic }) {
   const cnt = ls.filter((l) => p.done.includes(l.number)).length
   return (
     <a className="topicCard panel" href={'#courses/' + topic.id}>
-      <Art id={topic.id} />
+      <Art id={topic.art || topic.id} />
       <div>
         <div className="row">
           <b>{topic.title}</b>
@@ -388,6 +423,8 @@ export default function Home() {
   return (
     <>
       <Hero />
+      <StepLink />
+      <AiLink />
       <WorldLink />
       <div className="storyLinks">
         <HoldingLink />

@@ -151,7 +151,8 @@ def roundtrip(browser, *, unlimited=False):
             assert len(original) == 1 and json.loads(original[0]["data"])["callProgress"] == {"aoki": [True]}
             open_panel(p)
             check_balance(p, 3)
-            assert operations == ["register", "progress", "progress"] and not calls
+            # A beginner record asks once which format the service can store.
+            assert operations == ["register", "capabilities", "progress", "progress"] and not calls
             reply(p, "日本時間の午後四時までにお願いします。", ["conflict"])
             expect(p.locator(".coachRewrite")).to_contain_text("午後5時")
             check_balance(p, 2)
@@ -178,6 +179,7 @@ def roundtrip(browser, *, unlimited=False):
             assert out.value.status == 204
             assert operations == [
                 "register",
+                "capabilities",
                 "progress",
                 "progress",
                 "coach",

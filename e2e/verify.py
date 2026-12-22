@@ -18,6 +18,7 @@ from group_invite import composer, invited
 from playwright.sync_api import Error, expect, sync_playwright
 from roundtrip import roundtrip
 from setup_guide import guide
+from steps import steps, studio
 from story_regression import stories
 from support import (
     API,
@@ -107,7 +108,7 @@ def anchor_tests(browser, name):
         assert sent == {
             "exercise_id": "phone-aoki-1",
             "catalog_version": CATALOG["version"],
-            "level": "N4",
+            "level": "N5",
             "answer_ja": AOKI,
             "request_id": sent["request_id"],
         }
@@ -582,6 +583,8 @@ def main():
                     print(name, "independent accounts and concurrent saves OK", flush=True)
                 with mock_server(name + "-recovery"):
                     interrupted_story(browser, name)
+                with mock_server(name + "-studio"):
+                    studio(browser, name)
                 guide(browser)
                 print(name, "phone setup guide and clipboard fallback OK", flush=True)
                 composer(browser, name)
@@ -594,6 +597,7 @@ def main():
                 portable(browser)
                 intercepted_live(browser, name)
                 print(name, "intercepted HTTPS build OK", flush=True)
+                steps(browser, name)
                 stories(browser, name)
                 roundtrip(browser)
                 roundtrip(browser, unlimited=True)

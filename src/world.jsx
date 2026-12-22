@@ -190,7 +190,7 @@ function RouteTabs({ id }) {
   )
 }
 
-export function CaseWord({ t, preview = false }) {
+export function CaseWord({ t }) {
   const [term, explanation, cantonese] = t.word
   return (
     <div className="caseWord">
@@ -199,8 +199,8 @@ export function CaseWord({ t, preview = false }) {
           <JP text={term} />
         </b>
         <div className="fieldAudio">
-          <Play t={t} part="v" normal={preview} label="発音" />
-          <Play t={t} part="v" slow label="0.75×" />
+          <Play t={t} part="v" label="発音" />
+          <Play t={t} part="v" slow />
         </div>
       </div>
       <p>{explanation}</p>
@@ -250,7 +250,7 @@ function Launch({ l, hard, setHard, active, explicit }) {
   const [preview, setPreview] = useState(false)
   const resume = active === l && !!p.record.hard === hard
   const done = p.done.includes(l.number)
-  const showWords = l.level === 'N4' && !done && active !== l
+  const showWords = l.arc !== 'n1' && !done && active !== l
   function close() {
     stopSound()
     setPreview(false)
@@ -281,7 +281,7 @@ function Launch({ l, hard, setHard, active, explicit }) {
               <p>目安は30〜60秒。聞いて、まねしてみましょう。</p>
               <div className="previewList">
                 {l.turns.map((t) => (
-                  <CaseWord key={t.id} t={t} preview />
+                  <CaseWord key={t.id} t={t} />
                 ))}
               </div>
               <button className="primary" onClick={begin}>
@@ -415,7 +415,7 @@ export function CaseSummary({ advanced = false }) {
       <p>
         {advanced
           ? '全12話、文書読解、日替わり7日、実戦金メダル。4つのバッジを集めよう。'
-          : 'N4〜N2の各編を全話クリアするとバッジと20 XP。実戦で星3つを取ると金メダル！'}
+          : 'N3〜N2の各編を全話クリアするとバッジと20 XP。実戦で星3つを取ると金メダル！'}
       </p>
     </a>
   )
@@ -563,7 +563,7 @@ function Notebook() {
           {allProgress(p)} / {allEpisodes.length} 話
         </span>
       </div>
-      {['海外監査 ・ N4〜N2', '本社への提言 ・ N1'].map((title, index) => (
+      {['海外監査 ・ N3〜N2', '本社への提言 ・ N1'].map((title, index) => (
         <React.Fragment key={title}>
           <h3 className="boardTitle">{title}</h3>
           <div className={'pinBoard' + (index ? ' advancedPins' : '')}>

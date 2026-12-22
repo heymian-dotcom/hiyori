@@ -5,13 +5,15 @@ import logging
 from pathlib import Path
 
 import httpx
-from openai import APIError, APITimeoutError, AsyncOpenAI
+from openai import APIError, APIStatusError, APITimeoutError, AsyncOpenAI
 
+from . import studio, voices
 from .contracts import Feedback, Problem, Submission
 from .settings import Settings
 
 MAX_OUTPUT_TOKENS = 1200
 MAX_INPUT_TOKENS = 8192
+MAX_STUDIO_BYTES = 40_000
 TEACHER = Path(__file__).with_name("teacher.txt").read_text(encoding="utf-8").strip()
 RULES = """
 補充規則
@@ -34,6 +36,8 @@ def compact(data) -> str:
 
 
 class OpenAIProvider:
+    audio_type = "audio/mpeg"
+
     def __init__(self, config: Settings, *, transport: httpx.AsyncBaseTransport | None = None):
         if config.mode != "live" or not config.api_key or not config.model:
             raise RuntimeError("Live provider is not configured")
@@ -41,6 +45,9 @@ class OpenAIProvider:
         for name in ("openai", "httpx", "httpcore"):
             logging.getLogger(name).setLevel(logging.WARNING)
         self.model = config.model
+        self.speech_model = config.speech_model
+        self.listen_model = config.listen_model
+        self.price = config.price
         timeout = httpx.Timeout(config.timeout, connect=min(4.0, config.timeout))
         client = httpx.AsyncClient(
             transport=transport, follow_redirects=False, trust_env=False, timeout=timeout
@@ -86,17 +93,112 @@ class OpenAIProvider:
             raise Problem(422, "invalid_request")
         return params
 
+    def prepare_studio(self, task: studio.StudioRequest, data) -> dict:
+        kind = task.spec
+        params = {
+            "model": self.model,
+            "store": False,
+            "stream": False,
+            "instructions": studio.instructions(task, data),
+            "input": [{"role": "user", "content": studio.content(data)}],
+            "text": {
+                "format": {
+                    "type": "json_schema",
+                    "name": "hiyori_" + task.kind,
+                    "strict": True,
+                    "schema": studio.schema(kind),
+                }
+            },
+            "tools": [],
+            "tool_choice": "none",
+            "truncation": "disabled",
+            "max_output_tokens": kind.tokens,
+            "timeout": kind.seconds,
+        }
+        if self.model.startswith("gpt-5"):
+            params["reasoning"] = {"effort": kind.effort}
+        size = len(compact(params).encode()) - (len(data.image) if task.kind == "photo" else 0)
+        if size > MAX_STUDIO_BYTES:
+            raise Problem(422, "invalid_request")
+        return params
+
+    @staticmethod
+    def _failed(exc, usage) -> Problem:
+        """An HTTP error or a refused connection is not billed. A lost reply may be."""
+        if isinstance(exc, APITimeoutError):
+            return Problem(504, "timeout")
+        if isinstance(exc, APIStatusError) or isinstance(exc.__cause__, httpx.ConnectError):
+            usage.pop("cost", None)
+        return Problem(502, "provider_error")
+
+    async def speak(self, request: studio.Speech, usage: dict) -> bytes:
+        voice, manner = voices.VOICES[request.voice]
+        text = request.text
+        # The speech endpoint returns audio only, without token counts.
+        usage["cost"] = voices.speech_cost(text, request.slow)
+        try:
+            result = await self.client.audio.speech.create(
+                model=self.speech_model,
+                voice=voice,
+                input=text,
+                instructions=voices.STYLE + manner + (voices.SLOW if request.slow else ""),
+                response_format="mp3",
+                timeout=25,
+            )
+            data = result.content
+        except APIError as exc:
+            raise self._failed(exc, usage) from None
+        if not 200 < len(data) < 4_000_000:
+            raise Problem(502, "provider_error")
+        return data
+
+    async def listen(self, audio: bytes, kind: str, usage: dict) -> str:
+        # The transcript may not report a length. Judge it from the size, at a
+        # modest bit rate, and never record less than the game's half minute.
+        usage["cost"] = voices.listen_cost(max(30, len(audio) * 8 / 48_000))
+        try:
+            result = await self.client.audio.transcriptions.create(
+                model=self.listen_model,
+                file=("speech." + kind, audio, "audio/" + kind),
+                language="ja",
+                response_format="json",
+                timeout=22,
+            )
+        except APIError as exc:
+            raise self._failed(exc, usage) from None
+        if not isinstance(result.text, str):
+            raise Problem(502, "provider_error")
+        return result.text.strip()[:400]
+
     async def generate(self, prepared: dict, usage: dict) -> str:
+        # Count the request before it is sent. If the reply never arrives, the
+        # work may still be billed, so the budget keeps this estimate.
+        content = prepared["input"][0]["content"]
+        image = len(content[1]["image_url"]) if isinstance(content, list) else 0
+        size = len(compact({k: v for k, v in prepared.items() if k != "timeout"}).encode()) - image
+        usage["cost"] = voices.text_cost(
+            self.model,
+            {
+                "input_tokens": size // 3 + (1500 if image else 0),
+                "output_tokens": prepared["max_output_tokens"] // 2,
+            },
+            self.price,
+        )
         try:
             response = await self.client.responses.create(**prepared)
-        except APITimeoutError:
-            raise Problem(504, "timeout") from None
-        except APIError:
-            raise Problem(502, "provider_error") from None
+        except APIError as exc:
+            raise self._failed(exc, usage) from None
         for name in ("input_tokens", "output_tokens"):
             value = getattr(getattr(response, "usage", None), name, None)
             if type(value) is int and 0 <= value < 10**9:
                 usage[name] = value
+        cached = getattr(
+            getattr(getattr(response, "usage", None), "input_tokens_details", None), "cached_tokens", 0
+        )
+        counts = {**usage, "cached_tokens": cached if type(cached) is int and cached > 0 else 0}
+        # Without token counts the estimate from before the call stands.
+        if "input_tokens" in usage and "output_tokens" in usage:
+            usage["cost"] = voices.text_cost(self.model, counts, self.price)
         if getattr(response, "status", None) == "incomplete":
             raise Problem(502, "incomplete")
         if getattr(response, "status", None) != "completed" or getattr(response, "error", None):

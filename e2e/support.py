@@ -302,7 +302,9 @@ def reply(p, text, states):
 
 
 @contextmanager
-def page_for(browser, width=390, mobile=True):
+def page_for(browser, width=390, mobile=True, support="tap"):
+    # The earlier suites check that a translation stays closed until tapped.
+    # steps.py covers the default, where beginners see it at once.
     context = browser.new_context(
         viewport={"width": width, "height": 844},
         is_mobile=mobile,
@@ -318,6 +320,16 @@ def page_for(browser, width=390, mobile=True):
         window.micCount++; throw new DOMException("denied","NotAllowedError")
       };
     """)
+    # Answer for a missing setting without writing one: several checks require
+    # that the browser holds no stored data at all.
+    p.add_init_script(
+        """(() => { const read = Storage.prototype.getItem
+          Storage.prototype.getItem = function (key) {
+            const value = read.call(this, key)
+            return value === null && key === 'hiyori-prefs-1' ? '{"support":"%s"}' : value
+          } })()"""
+        % support
+    )
     try:
         yield p
         assert not errors, errors

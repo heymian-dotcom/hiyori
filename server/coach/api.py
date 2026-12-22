@@ -1,6 +1,8 @@
 """Learning service with separate authenticated progress and opt-in coaching."""
 
 import asyncio
+import base64
+import binascii
 import re
 import secrets
 import time
@@ -12,14 +14,18 @@ from fastapi.responses import JSONResponse, Response
 from starlette.exceptions import HTTPException
 from starlette.requests import ClientDisconnect
 
+from . import studio
 from .contracts import Feedback, Login, Problem, Submission, decode
 from .ledger import Ledger, MemoryStore, new_secret
 from .members import Credentials, GroupStatus, Join, Members
+from .progress import VERSION as PROGRESS_VERSION
 from .progress import Save
 from .settings import Settings
 
 NO_STORE = {"Cache-Control": "no-store", "X-Content-Type-Options": "nosniff"}
 MAX_BYTES = 8192
+# A photo or half a minute of speech, already shrunk by the browser.
+MAX_MEDIA_BYTES = 3 * 1024 * 1024
 
 
 async def body(request: Request, limit=MAX_BYTES) -> dict:
@@ -135,7 +141,7 @@ def create_app(config: Settings | None = None, *, ledger=None, provider=None, le
             policy = "unlimited" if config.limits.unlimited else "limited"
         # Preserve the public response body used by older team setup tools.
         result = reply({"corrections": policy})
-        result.headers["X-Hiyori-Progress"] = "2"
+        result.headers["X-Hiyori-Progress"] = PROGRESS_VERSION
         result.headers["Access-Control-Expose-Headers"] = "X-Hiyori-Progress"
         return result
 
@@ -254,18 +260,27 @@ def create_app(config: Settings | None = None, *, ledger=None, provider=None, le
 
             service = Demo(request.headers.get("x-hiyori-demo", "normal"))
         prepared = service.prepare(task)
-        key, remaining = await db(ledger.reserve, token, task.request_id)
+
+        async def work(usage, remaining):
+            text = await service.generate(prepared, usage)
+            result = Feedback.verified(text, task)
+            return reply(
+                {"request_id": task.request_id, "remaining_today": remaining, "feedback": result.model_dump()}
+            )
+
+        return await metered(token, task.request_id, "coach", config.timeout, work)
+
+    async def metered(token, request_id, feature, seconds, work):
+        """Reserve once, call the model at most once, always record the outcome."""
+        key, remaining = await db(ledger.reserve, token, request_id, feature)
         usage = {}
         status = "cancelled"
         start = time.monotonic()
         try:
-            async with asyncio.timeout(config.timeout):
-                text = await service.generate(prepared, usage)
-            result = Feedback.verified(text, task)
+            async with asyncio.timeout(seconds):
+                result = await work(usage, remaining)
             status = "ok"
-            return reply(
-                {"request_id": task.request_id, "remaining_today": remaining, "feedback": result.model_dump()}
-            )
+            return result
         except TimeoutError:
             status = "timeout"
             return error(Problem(504, status), remaining)
@@ -277,7 +292,88 @@ def create_app(config: Settings | None = None, *, ledger=None, provider=None, le
             return error(Problem(502, status), remaining)
         finally:
             elapsed = round(1000 * (time.monotonic() - start))
-            # Even if recording the outcome fails, the original reservation stays consumed.
-            await db(ledger.finish, key, status, elapsed, usage)
+            # The reservation stays consumed either way. A learner never loses a
+            # finished answer because its bookkeeping failed. Recording twice is
+            # harmless: only the first attempt that commits counts.
+            for pause in (0.1, 0.5, None):
+                try:
+                    await db(ledger.finish, key, status, elapsed, usage)
+                    break
+                except Problem:
+                    if pause is None:
+                        ledger.unrecorded(usage.get("cost", 0))
+                    else:
+                        await asyncio.sleep(pause)
+
+    async def studio_call(request):
+        """Check the session before reading a large body from anyone."""
+        guard(request)
+        if config.mode == "members":
+            raise Problem(503, "disabled")
+        token = bearer(request)
+        await db(ledger.balance, token)
+        raw = await body(request, MAX_MEDIA_BYTES)
+        if config.mode == "mock":
+            from .studio_demo import StudioDemo
+
+            return token, raw, StudioDemo(request.headers.get("x-hiyori-demo", "normal"))
+        return token, raw, provider
+
+    def validated(model, raw):
+        try:
+            return model.model_validate(raw)
+        except ValueError:
+            raise Problem(422, "invalid_request") from None
+
+    @app.get("/v1/ai/status")
+    async def studio_status(request: Request):
+        guard(request)
+        if config.mode == "members":
+            raise Problem(503, "disabled")
+        remaining = await db(ledger.balance, bearer(request))
+        return reply({"remaining_today": remaining, "budget": await db(ledger.budget)})
+
+    @app.post("/v1/ai")
+    async def ai(request: Request):
+        token, raw, service = await studio_call(request)
+        task, data = studio.StudioRequest.read(raw)
+        ruled = studio.settled(task.level, data)
+        if ruled is not None:
+            remaining = await db(ledger.balance, token)
+            return reply({"request_id": task.request_id, "remaining_today": remaining, "result": ruled})
+        prepared = service.prepare_studio(task, data)
+
+        async def work(usage, remaining):
+            text = await service.generate(prepared, usage)
+            result = studio.verified(task, data, text)
+            return reply({"request_id": task.request_id, "remaining_today": remaining, "result": result})
+
+        return await metered(token, task.request_id, task.kind, task.spec.seconds + 1, work)
+
+    @app.post("/v1/speech")
+    async def speech(request: Request):
+        token, raw, service = await studio_call(request)
+        task = validated(studio.Speech, raw)
+
+        async def work(usage, remaining):
+            audio = await service.speak(task, usage)
+            return Response(audio, media_type=service.audio_type, headers=NO_STORE)
+
+        return await metered(token, task.request_id, "speech", 26, work)
+
+    @app.post("/v1/transcribe")
+    async def transcribe(request: Request):
+        token, raw, service = await studio_call(request)
+        task = validated(studio.Clip, raw)
+        try:
+            audio = base64.b64decode(task.audio, validate=True)
+        except (binascii.Error, ValueError):
+            raise Problem(422, "invalid_request") from None
+
+        async def work(usage, remaining):
+            text = await service.listen(audio, task.type, usage)
+            return reply({"request_id": task.request_id, "remaining_today": remaining, "text": text})
+
+        return await metered(token, task.request_id, "transcribe", 23, work)
 
     return app

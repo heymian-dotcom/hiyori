@@ -63,7 +63,7 @@ def visible(s: str) -> str:
 class Submission(Strict):
     exercise_id: str = Field(min_length=1, max_length=64, pattern=r"^[a-z0-9-]+$")
     catalog_version: str = Field(min_length=1, max_length=64, pattern=r"^[A-Za-z0-9._-]+$")
-    level: Literal["N4", "N3", "N2", "N1"]
+    level: Literal["N5", "N4", "N3", "N2", "N1"]
     answer_ja: str = Field(min_length=1, max_length=400, repr=False)
     request_id: str = Field(pattern=r"^[0-9a-f]{8}-[0-9a-f]{4}-7[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$")
 

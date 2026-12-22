@@ -1,4 +1,4 @@
-import React, { createContext, useContext, useId, useLayoutEffect, useRef, useState } from 'react'
+import React, { useContext, useId, useLayoutEffect, useRef, useState } from 'react'
 import {
   Check,
   ChevronDown,
@@ -15,6 +15,7 @@ import {
 } from 'lucide-react'
 import { Help, useStudy } from './ui'
 import { memberClient } from './memberClient'
+import { Auth } from './aiContext'
 import { activeCoach, CoachError, messages, send, states, submission, verifiedReply } from './coachClient'
 import './coach.css'
 
@@ -22,7 +23,7 @@ const config = __COACH__
 const demo = config.mode === 'mock'
 const enabled = activeCoach(config, window.location, window.HIYORI)
 export const members = enabled ? memberClient(config) : null
-const Auth = createContext(null)
+export { AiHub, AiLink, AskAi, SpeakCheck } from './studio'
 const revoke = (token) =>
   send(config, 'logout', { token, controller: new AbortController(), keepalive: true })
 
@@ -35,6 +36,16 @@ export function CoachSession({ children }) {
   const [session, setSession] = useState(current.current)
   const [expired, setExpired] = useState(false)
   const [generation, reset] = useState(0)
+  // Consent, unfinished conversations and generated speech last for one sign-in.
+  const [agreed, setAgreed] = useState(false)
+  const kept = useRef(new Map())
+  const clients = useRef(new Map())
+  useLayoutEffect(
+    () => () => {
+      for (const client of clients.current.values()) client.close()
+    },
+    [],
+  )
   function clear() {
     const token = current.current?.token
     current.current = null
@@ -46,8 +57,17 @@ export function CoachSession({ children }) {
       return
     }
     clear()
+    kept.current.clear()
+    setAgreed(false)
     setSession(null)
     setExpired(expired)
+  }
+  async function demoLogin() {
+    try {
+      login(await send(config, 'demo', { controller: new AbortController(), data: {} }))
+    } catch {
+      notify(messages.unavailable)
+    }
   }
   function login({ token, expires_at, remaining_today }) {
     current.current = { token, expires_at, remaining_today }
@@ -78,8 +98,25 @@ export function CoachSession({ children }) {
     return () => clearTimeout(timer)
   }, [session?.expires_at])
   if (!enabled || (!member && !demo) || (member && !session?.coach_enabled)) return children
+  const leave = useRef(logout)
+  leave.current = logout
+  const value = {
+    leave,
+    session,
+    login,
+    logout,
+    balance,
+    expired,
+    generation,
+    member,
+    agreed,
+    agree: () => setAgreed(true),
+    kept,
+    clients: clients.current,
+    demoLogin,
+  }
   return (
-    <Auth.Provider value={{ session, login, logout, balance, expired, generation, member }}>
+    <Auth.Provider value={value}>
       {children}
     </Auth.Provider>
   )
@@ -113,6 +150,7 @@ function Privacy() {
         送信時に回答とこの問題の情報をOpenAIに渡します。実在の顧客名・契約内容・社外秘は入力しないでください。
       </p>
       <Help
+        quiet
         text={
           (demo ? '示範版只會喺本機對照指定例句，唔會連接 OpenAI。' : '') +
           '連線版只會喺你確認同撳掣後，將今次答案同呢題嘅虛構資料交畀 OpenAI。唔好輸入真實客戶、合約或公司機密。唔會傳錄音或存檔，亦唔會改分。'
@@ -155,7 +193,7 @@ function Notes({ feedback: f, goals, answer, retry, titleRef }) {
       <p className="coachRewrite" lang="ja">
         {f.rewrite_ja}
       </p>
-      <Help text={f.why_yue} literal />
+      <Help text={f.why_yue} literal quiet />
       <p className="coachRetry">
         <MoveRight size={17} />
         {f.retry_ja}

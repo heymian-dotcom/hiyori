@@ -14,7 +14,7 @@ export function GroupNames({ names, pick, pending, ordinary, retry, device, erro
       />
       <div className="gateBody">
         <div className="gateMeta">
-          <UsersRound size={18} /> チーム招待 <i /> N4 〜 N1
+          <UsersRound size={18} /> チーム招待 <i /> N5 〜 N1
         </div>
         <h1>自分の名前を選んでください</h1>
         <div className="groupNames" aria-busy={!!pending}>

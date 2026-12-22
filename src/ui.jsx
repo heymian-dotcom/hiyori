@@ -1,5 +1,20 @@
 import React, { createContext, useContext, useEffect, useState, useCallback, useRef } from 'react'
-import { Volume2, Bookmark, Square, X } from 'lucide-react'
+import { createPortal } from 'react-dom'
+import { Volume2, Bookmark, Square, X, Gauge, Minus, Plus } from 'lucide-react'
+import {
+  getPrefs,
+  roundSpeed,
+  setPrefs,
+  slowSpeed,
+  speedLabel,
+  speedPresets,
+  speedRange,
+  usePrefs,
+  wantsChinese,
+  watchPrefs,
+} from './prefs'
+import { readings } from './readings'
+import { romaji } from './romaji'
 
 export const Context = createContext(null)
 export const useStudy = () => useContext(Context)
@@ -40,16 +55,38 @@ export function Star({ size = 20 }) {
     </svg>
   )
 }
-export function JP({ text, kana = true }) {
-  const { user } = useStudy()
+// Chinese and readings are on by default for beginners, one tap away for others.
+export function useSupport() {
+  const { p } = useStudy()
+  return wantsChinese(usePrefs().support, p?.level)
+}
+export function Bilingual({ ja, zh }) {
+  const support = useSupport()
   return (
-    <span lang="ja">
-      {resolve(text, user)
+    <>
+      {ja}
+      {support && zh && (
+        <span className="zhSub" lang="zh-HK">
+          {zh}
+        </span>
+      )}
+    </>
+  )
+}
+// Text written without readings borrows them from the generated list when the
+// learner wants support. An explicit choice in the notebook always wins.
+export function JP({ text, kana = true, strict = false, lang = 'ja' }) {
+  const { user } = useStudy()
+  const support = useSupport()
+  const show = kana || (support && !strict)
+  return (
+    <span lang={lang}>
+      {resolve((support && !strict && readings[text]) || text, user)
         .split(/([一-龥々]+\([ぁ-んー]+\))/g)
         .map((w, i) => {
           if (!w.includes('(')) return w
           const [k, reading] = w.slice(0, -1).split('(')
-          return kana ? (
+          return show ? (
             <ruby key={i}>
               {k}
               <rt>{reading}</rt>
@@ -60,6 +97,13 @@ export function JP({ text, kana = true }) {
         })}
     </span>
   )
+}
+export function Romaji({ id }) {
+  return usePrefs().romaji && romaji[id] ? (
+    <span className="romaji" lang="ja-Latn">
+      {romaji[id]}
+    </span>
+  ) : null
 }
 export const simple = (txt) => txt.replace(/\([^)]+\)/g, '')
 export function Save({ t }) {
@@ -81,11 +125,39 @@ export function Save({ t }) {
 }
 
 let player = null
+const silence = 'data:audio/wav;base64,UklGRiQAAABXQVZFZm10IBAAAAABAAEAQB8AAEAfAAABAAgAZGF0YQAAAAA='
+const pace = (audio, rate) => {
+  // Both values: loading the next clip resets the rate to the default one.
+  audio.defaultPlaybackRate = audio.playbackRate = rate
+  audio.preservesPitch = audio.webkitPreservesPitch = true
+}
+// Moving the speed control changes the sentence that is already playing.
+watchPrefs(() => {
+  if (player?.rate) pace(player.audio, player.rate())
+})
 export function stopSound() {
   if (player) {
     player.audio.pause()
     player.done()
     player = null
+  }
+}
+// Call inside a tap, then hand over the clip once it is ready.
+export function reserveSound(fallback = 1) {
+  stopSound()
+  const audio = new Audio(silence)
+  const rate = () => getPrefs().speed ?? fallback
+  const own = { audio, rate, done() {} }
+  player = own
+  audio.play().catch(() => {})
+  return (url) => {
+    if (player !== own) return
+    audio.src = url
+    pace(audio, rate())
+    audio.onended = () => {
+      if (player === own) player = null
+    }
+    audio.play().catch(() => {})
   }
 }
 export function Play({
@@ -95,7 +167,6 @@ export function Play({
   withReactions = false,
   part = 'a',
   slow = false,
-  normal = false,
   id,
   src,
   label,
@@ -106,7 +177,12 @@ export function Play({
   playOnMount = false,
 }) {
   const { user, notify, p } = useStudy()
+  const { speed } = usePrefs()
+  const own = speed ?? p.speed ?? 1
   const [active, set] = useState(false)
+  if (slow) label = speedLabel(slowSpeed(own))
+  // Speech made on request arrives after the tap that asked for it.
+  const lazy = t?.sound && !src ? () => t.sound(part) : null
   const voiceKey = (line, side) =>
     line.id + side + (side === 'a' && line.reply.includes('{name}') ? user : '')
   const keys = sequence
@@ -119,7 +195,7 @@ export function Play({
               ...(withReactions && line.arc ? [voiceKey(line, 'r')] : []),
             ],
       )
-    : [id || (t ? voiceKey(t, part) : null)]
+    : [id || (lazy ? 'made-' + part : t ? voiceKey(t, part) : null)]
   const key = keys[0]
   const setOff = useCallback(() => set(false), [])
   useEffect(() => {
@@ -127,26 +203,33 @@ export function Play({
     return () => {
       if (player?.done === setOff) stopSound()
     }
-  }, [key, src])
+  }, [key, src, t?.sound])
 
   const play = () => {
     stopSound()
     if (active) return
-    const audio = new Audio(src || audioUrl(key))
+    const audio = new Audio(src || (lazy ? silence : audioUrl(key)))
     audio.onplaying = () => {
       if (player?.audio === audio) onStart?.()
     }
-    audio.defaultPlaybackRate = audio.playbackRate = src || normal ? 1 : slow ? 0.75 : (p.speed ?? 1)
+    // A learner's own recording always plays back as it was said.
+    const rate = src
+      ? null
+      : () => {
+          const base = getPrefs().speed ?? p.speed ?? 1
+          return slow ? slowSpeed(base) : base
+        }
+    if (rate) pace(audio, rate())
     const finish = () => {
       if (player?.audio === audio) {
         set(false)
         player = null
       }
     }
-    player = { audio, done: setOff }
+    player = { audio, done: setOff, rate }
     let index = 0
     audio.onended = () => {
-      if (player?.audio !== audio) return
+      if (player?.audio !== audio || (lazy && audio.src === silence)) return
       if (++index === keys.length) return finish()
       audio.src = audioUrl(keys[index])
       audio.play().catch(failed)
@@ -157,7 +240,23 @@ export function Play({
       notify('音声を再生できません。通信と端末の設定を確認してください。')
     }
     set(true)
-    audio.play().catch(failed)
+    if (!lazy) return audio.play().catch(failed)
+    // Starting with silence inside the tap keeps the element unlocked on iPhone.
+    audio.play().catch(() => {})
+    lazy()
+      .then((url) => {
+        if (player?.audio !== audio) return
+        audio.src = url
+        pace(audio, rate())
+        audio.play().catch(failed)
+      })
+      .catch((err) => {
+        if (player?.audio !== audio) return
+        if (!t.failed) return failed()
+        // The service knows why there is no sound: say that instead.
+        finish()
+        t.failed(err)
+      })
   }
   const Icon = active ? Square : Volume2
   return (
@@ -230,10 +329,92 @@ export function Modal({ title, close, children }) {
   )
 }
 
+export function SpeedPanel() {
+  const { p } = useStudy()
+  const { speed } = usePrefs()
+  const value = speed ?? p.speed ?? 1
+  const change = (n) => setPrefs({ speed: roundSpeed(n) })
+  return (
+    <div className="speedPanel">
+      <div className="speedSlide">
+        <button
+          type="button"
+          className="iconBtn"
+          aria-label="遅くする"
+          disabled={value <= speedRange.min}
+          onClick={() => change(value - 0.05)}
+        >
+          <Minus size={20} />
+        </button>
+        <input
+          type="range"
+          aria-label="音声の速さ"
+          aria-valuetext={speedLabel(value)}
+          {...speedRange}
+          value={value}
+          onChange={(e) => change(Number(e.target.value))}
+        />
+        <button
+          type="button"
+          className="iconBtn"
+          aria-label="速くする"
+          disabled={value >= speedRange.max}
+          onClick={() => change(value + 0.05)}
+        >
+          <Plus size={20} />
+        </button>
+        <output>{speedLabel(value)}</output>
+      </div>
+      <div className="speedPresets" role="group" aria-label="速さを選ぶ">
+        {speedPresets.map((n) => (
+          <button type="button" key={n} aria-pressed={value === n} onClick={() => change(n)}>
+            {speedLabel(n)}
+          </button>
+        ))}
+      </div>
+      <div className="row">
+        <Play id="intro" label="試しに聞く" />
+        <small lang="zh-HK">
+          播緊都可以即時調。所有課文、電話同 AI 語音一齊跟，設定留喺呢部機。
+        </small>
+      </div>
+    </div>
+  )
+}
+// The same control sits in the header, every exercise and every call.
+export function SpeedButton() {
+  const { p } = useStudy()
+  const { speed } = usePrefs()
+  const [open, set] = useState(false)
+  const value = speed ?? p.speed ?? 1
+  return (
+    <>
+      <button
+        type="button"
+        className="speedChip"
+        aria-label={'音声の速さ　' + speedLabel(value)}
+        onClick={() => set(true)}
+      >
+        <Gauge size={18} />
+        {speedLabel(value)}
+      </button>
+      {open &&
+        createPortal(
+          <Modal title="音声の速さ" close={() => set(false)}>
+            <SpeedPanel />
+          </Modal>,
+          document.body,
+        )}
+    </>
+  )
+}
+
 // A translation is scoped to one phrase. Closing it leaves the exercise unchanged.
-export function Help({ text, literal = false }) {
+export function Help({ text, literal = false, quiet = false }) {
   const { user } = useStudy()
-  const [show, toggle] = useState(false)
+  const support = useSupport()
+  const [chosen, toggle] = useState(null)
+  const show = chosen ?? (support && !quiet)
   const lines = [text].flat().filter(Boolean)
   return (
     <div className="help">

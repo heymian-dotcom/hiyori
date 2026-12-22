@@ -1,5 +1,5 @@
 {
-  "lessons": 78,
+  "lessons": 142,
   "calls": [
     "two",
     "aoki",
@@ -14,6 +14,53 @@
     "52",
     "53",
     "54"
+  ],
+  "kana": [
+    "h-a",
+    "h-k",
+    "h-s",
+    "h-t",
+    "h-n",
+    "h-h",
+    "h-m",
+    "h-y",
+    "h-r",
+    "h-g",
+    "h-z",
+    "h-d",
+    "h-b",
+    "h-p",
+    "h-y1",
+    "h-y2",
+    "h-y3",
+    "k-a",
+    "k-k",
+    "k-s",
+    "k-t",
+    "k-n",
+    "k-h",
+    "k-m",
+    "k-y",
+    "k-r",
+    "k-g",
+    "k-z",
+    "k-d",
+    "k-b",
+    "k-p",
+    "k-y1",
+    "k-y2",
+    "k-y3"
+  ],
+  "studio": [
+    "talk",
+    "ask",
+    "lesson",
+    "story",
+    "write",
+    "game",
+    "photo",
+    "speak",
+    "drill"
   ],
   "turns": {
     "1-0": {
@@ -735,6 +782,1030 @@
       "order": 4,
       "read": 3,
       "usage": 4
+    },
+    "79-0": {
+      "lesson": 79,
+      "order": 3,
+      "blank": 3,
+      "match": 6
+    },
+    "79-1": {
+      "lesson": 79,
+      "order": 3,
+      "blank": 3
+    },
+    "79-2": {
+      "lesson": 79,
+      "order": 3,
+      "blank": 3
+    },
+    "80-0": {
+      "lesson": 80,
+      "order": 3,
+      "blank": 3,
+      "match": 6
+    },
+    "80-1": {
+      "lesson": 80,
+      "order": 4,
+      "blank": 3
+    },
+    "80-2": {
+      "lesson": 80,
+      "order": 4,
+      "blank": 3
+    },
+    "81-0": {
+      "lesson": 81,
+      "order": 4,
+      "blank": 3,
+      "match": 6
+    },
+    "81-1": {
+      "lesson": 81,
+      "order": 3,
+      "blank": 3
+    },
+    "81-2": {
+      "lesson": 81,
+      "order": 4,
+      "blank": 3
+    },
+    "82-0": {
+      "lesson": 82,
+      "order": 3,
+      "blank": 3,
+      "match": 6
+    },
+    "82-1": {
+      "lesson": 82,
+      "order": 3,
+      "blank": 3
+    },
+    "82-2": {
+      "lesson": 82,
+      "order": 3,
+      "blank": 3
+    },
+    "83-0": {
+      "lesson": 83,
+      "order": 3,
+      "blank": 3,
+      "match": 6
+    },
+    "83-1": {
+      "lesson": 83,
+      "order": 3,
+      "blank": 3
+    },
+    "83-2": {
+      "lesson": 83,
+      "order": 5,
+      "blank": 3
+    },
+    "84-0": {
+      "lesson": 84,
+      "order": 3,
+      "blank": 3,
+      "match": 6
+    },
+    "84-1": {
+      "lesson": 84,
+      "order": 3,
+      "blank": 3
+    },
+    "84-2": {
+      "lesson": 84,
+      "order": 4,
+      "blank": 3
+    },
+    "85-0": {
+      "lesson": 85,
+      "order": 3,
+      "blank": 3,
+      "match": 6
+    },
+    "85-1": {
+      "lesson": 85,
+      "order": 4,
+      "blank": 3
+    },
+    "85-2": {
+      "lesson": 85,
+      "order": 3,
+      "blank": 3
+    },
+    "86-0": {
+      "lesson": 86,
+      "order": 4,
+      "blank": 3,
+      "match": 6
+    },
+    "86-1": {
+      "lesson": 86,
+      "order": 4,
+      "blank": 3
+    },
+    "86-2": {
+      "lesson": 86,
+      "order": 4,
+      "blank": 3
+    },
+    "87-0": {
+      "lesson": 87,
+      "order": 3,
+      "blank": 3,
+      "match": 6
+    },
+    "87-1": {
+      "lesson": 87,
+      "order": 3,
+      "blank": 3
+    },
+    "87-2": {
+      "lesson": 87,
+      "order": 3,
+      "blank": 3
+    },
+    "88-0": {
+      "lesson": 88,
+      "order": 4,
+      "blank": 3,
+      "match": 6
+    },
+    "88-1": {
+      "lesson": 88,
+      "order": 3,
+      "blank": 3
+    },
+    "88-2": {
+      "lesson": 88,
+      "order": 4,
+      "blank": 3
+    },
+    "89-0": {
+      "lesson": 89,
+      "order": 3,
+      "blank": 3,
+      "match": 6
+    },
+    "89-1": {
+      "lesson": 89,
+      "order": 4,
+      "blank": 3
+    },
+    "89-2": {
+      "lesson": 89,
+      "order": 5,
+      "blank": 3
+    },
+    "90-0": {
+      "lesson": 90,
+      "order": 3,
+      "blank": 3,
+      "match": 6
+    },
+    "90-1": {
+      "lesson": 90,
+      "order": 3,
+      "blank": 3
+    },
+    "90-2": {
+      "lesson": 90,
+      "order": 4,
+      "blank": 3
+    },
+    "91-0": {
+      "lesson": 91,
+      "order": 4,
+      "blank": 3,
+      "match": 6
+    },
+    "91-1": {
+      "lesson": 91,
+      "order": 3,
+      "blank": 3
+    },
+    "91-2": {
+      "lesson": 91,
+      "order": 4,
+      "blank": 3
+    },
+    "92-0": {
+      "lesson": 92,
+      "order": 3,
+      "blank": 3,
+      "match": 6
+    },
+    "92-1": {
+      "lesson": 92,
+      "order": 4,
+      "blank": 3
+    },
+    "92-2": {
+      "lesson": 92,
+      "order": 5,
+      "blank": 3
+    },
+    "93-0": {
+      "lesson": 93,
+      "order": 4,
+      "blank": 3,
+      "match": 6
+    },
+    "93-1": {
+      "lesson": 93,
+      "order": 3,
+      "blank": 3
+    },
+    "93-2": {
+      "lesson": 93,
+      "order": 4,
+      "blank": 3
+    },
+    "94-0": {
+      "lesson": 94,
+      "order": 3,
+      "blank": 3,
+      "match": 6
+    },
+    "94-1": {
+      "lesson": 94,
+      "order": 5,
+      "blank": 3
+    },
+    "94-2": {
+      "lesson": 94,
+      "order": 4,
+      "blank": 3
+    },
+    "95-0": {
+      "lesson": 95,
+      "order": 5,
+      "blank": 3,
+      "match": 6
+    },
+    "95-1": {
+      "lesson": 95,
+      "order": 5,
+      "blank": 3
+    },
+    "95-2": {
+      "lesson": 95,
+      "order": 5,
+      "blank": 3
+    },
+    "96-0": {
+      "lesson": 96,
+      "order": 4,
+      "blank": 3,
+      "match": 6
+    },
+    "96-1": {
+      "lesson": 96,
+      "order": 5,
+      "blank": 3
+    },
+    "96-2": {
+      "lesson": 96,
+      "order": 5,
+      "blank": 3
+    },
+    "97-0": {
+      "lesson": 97,
+      "order": 3,
+      "blank": 3,
+      "match": 6
+    },
+    "97-1": {
+      "lesson": 97,
+      "order": 4,
+      "blank": 3
+    },
+    "97-2": {
+      "lesson": 97,
+      "order": 4,
+      "blank": 3
+    },
+    "98-0": {
+      "lesson": 98,
+      "order": 4,
+      "blank": 3,
+      "match": 6
+    },
+    "98-1": {
+      "lesson": 98,
+      "order": 5,
+      "blank": 3
+    },
+    "98-2": {
+      "lesson": 98,
+      "order": 4,
+      "blank": 3
+    },
+    "99-0": {
+      "lesson": 99,
+      "order": 4,
+      "blank": 3,
+      "match": 6
+    },
+    "99-1": {
+      "lesson": 99,
+      "order": 4,
+      "blank": 3
+    },
+    "99-2": {
+      "lesson": 99,
+      "order": 4,
+      "blank": 3
+    },
+    "100-0": {
+      "lesson": 100,
+      "order": 4,
+      "blank": 3,
+      "match": 6
+    },
+    "100-1": {
+      "lesson": 100,
+      "order": 4,
+      "blank": 3
+    },
+    "100-2": {
+      "lesson": 100,
+      "order": 3,
+      "blank": 3
+    },
+    "101-0": {
+      "lesson": 101,
+      "order": 4,
+      "blank": 3,
+      "match": 6
+    },
+    "101-1": {
+      "lesson": 101,
+      "order": 5,
+      "blank": 3
+    },
+    "101-2": {
+      "lesson": 101,
+      "order": 5,
+      "blank": 3
+    },
+    "102-0": {
+      "lesson": 102,
+      "order": 4,
+      "blank": 3,
+      "match": 6
+    },
+    "102-1": {
+      "lesson": 102,
+      "order": 5,
+      "blank": 3
+    },
+    "102-2": {
+      "lesson": 102,
+      "order": 5,
+      "blank": 3
+    },
+    "103-0": {
+      "lesson": 103,
+      "order": 5,
+      "blank": 3,
+      "match": 6
+    },
+    "103-1": {
+      "lesson": 103,
+      "order": 5,
+      "blank": 3
+    },
+    "103-2": {
+      "lesson": 103,
+      "order": 6,
+      "blank": 3
+    },
+    "104-0": {
+      "lesson": 104,
+      "order": 5,
+      "blank": 3,
+      "match": 6
+    },
+    "104-1": {
+      "lesson": 104,
+      "order": 5,
+      "blank": 3
+    },
+    "104-2": {
+      "lesson": 104,
+      "order": 6,
+      "blank": 3
+    },
+    "105-0": {
+      "lesson": 105,
+      "order": 5,
+      "blank": 3,
+      "match": 6
+    },
+    "105-1": {
+      "lesson": 105,
+      "order": 5,
+      "blank": 3
+    },
+    "105-2": {
+      "lesson": 105,
+      "order": 5,
+      "blank": 3
+    },
+    "106-0": {
+      "lesson": 106,
+      "order": 5,
+      "blank": 3,
+      "match": 6
+    },
+    "106-1": {
+      "lesson": 106,
+      "order": 5,
+      "blank": 3
+    },
+    "106-2": {
+      "lesson": 106,
+      "order": 6,
+      "blank": 3
+    },
+    "107-0": {
+      "lesson": 107,
+      "order": 5,
+      "blank": 3,
+      "match": 6
+    },
+    "107-1": {
+      "lesson": 107,
+      "order": 5,
+      "blank": 3
+    },
+    "107-2": {
+      "lesson": 107,
+      "order": 5,
+      "blank": 3
+    },
+    "108-0": {
+      "lesson": 108,
+      "order": 4,
+      "blank": 3,
+      "match": 6
+    },
+    "108-1": {
+      "lesson": 108,
+      "order": 6,
+      "blank": 3
+    },
+    "108-2": {
+      "lesson": 108,
+      "order": 5,
+      "blank": 3
+    },
+    "109-0": {
+      "lesson": 109,
+      "order": 4,
+      "blank": 3,
+      "match": 6
+    },
+    "109-1": {
+      "lesson": 109,
+      "order": 5,
+      "blank": 3
+    },
+    "109-2": {
+      "lesson": 109,
+      "order": 4,
+      "blank": 3
+    },
+    "110-0": {
+      "lesson": 110,
+      "order": 5,
+      "blank": 3,
+      "match": 6
+    },
+    "110-1": {
+      "lesson": 110,
+      "order": 6,
+      "blank": 3
+    },
+    "110-2": {
+      "lesson": 110,
+      "order": 5,
+      "blank": 3
+    },
+    "111-0": {
+      "lesson": 111,
+      "order": 6,
+      "blank": 3,
+      "match": 6
+    },
+    "111-1": {
+      "lesson": 111,
+      "order": 6,
+      "blank": 3
+    },
+    "111-2": {
+      "lesson": 111,
+      "order": 6,
+      "blank": 3
+    },
+    "112-0": {
+      "lesson": 112,
+      "order": 5,
+      "blank": 3,
+      "match": 6
+    },
+    "112-1": {
+      "lesson": 112,
+      "order": 6,
+      "blank": 3
+    },
+    "112-2": {
+      "lesson": 112,
+      "order": 6,
+      "blank": 3
+    },
+    "113-0": {
+      "lesson": 113,
+      "order": 5,
+      "blank": 3,
+      "match": 6
+    },
+    "113-1": {
+      "lesson": 113,
+      "order": 6,
+      "blank": 3
+    },
+    "113-2": {
+      "lesson": 113,
+      "order": 6,
+      "blank": 3
+    },
+    "114-0": {
+      "lesson": 114,
+      "order": 6,
+      "blank": 3,
+      "match": 6
+    },
+    "114-1": {
+      "lesson": 114,
+      "order": 6,
+      "blank": 3
+    },
+    "114-2": {
+      "lesson": 114,
+      "order": 6,
+      "blank": 3
+    },
+    "115-0": {
+      "lesson": 115,
+      "order": 5,
+      "blank": 3,
+      "match": 6
+    },
+    "115-1": {
+      "lesson": 115,
+      "order": 5,
+      "blank": 3
+    },
+    "115-2": {
+      "lesson": 115,
+      "order": 7,
+      "blank": 3
+    },
+    "116-0": {
+      "lesson": 116,
+      "order": 6,
+      "blank": 3,
+      "match": 6
+    },
+    "116-1": {
+      "lesson": 116,
+      "order": 6,
+      "blank": 3
+    },
+    "116-2": {
+      "lesson": 116,
+      "order": 6,
+      "blank": 3
+    },
+    "117-0": {
+      "lesson": 117,
+      "order": 6,
+      "blank": 3,
+      "match": 6
+    },
+    "117-1": {
+      "lesson": 117,
+      "order": 4,
+      "blank": 3
+    },
+    "117-2": {
+      "lesson": 117,
+      "order": 6,
+      "blank": 3
+    },
+    "118-0": {
+      "lesson": 118,
+      "order": 6,
+      "blank": 3,
+      "match": 6
+    },
+    "118-1": {
+      "lesson": 118,
+      "order": 6,
+      "blank": 3
+    },
+    "118-2": {
+      "lesson": 118,
+      "order": 6,
+      "blank": 3
+    },
+    "119-0": {
+      "lesson": 119,
+      "order": 4,
+      "blank": 3,
+      "match": 6
+    },
+    "119-1": {
+      "lesson": 119,
+      "order": 4,
+      "blank": 3
+    },
+    "119-2": {
+      "lesson": 119,
+      "order": 4,
+      "blank": 3
+    },
+    "120-0": {
+      "lesson": 120,
+      "order": 4,
+      "blank": 3,
+      "match": 6
+    },
+    "120-1": {
+      "lesson": 120,
+      "order": 5,
+      "blank": 3
+    },
+    "120-2": {
+      "lesson": 120,
+      "order": 5,
+      "blank": 3
+    },
+    "121-0": {
+      "lesson": 121,
+      "order": 4,
+      "blank": 3,
+      "match": 6
+    },
+    "121-1": {
+      "lesson": 121,
+      "order": 4,
+      "blank": 3
+    },
+    "121-2": {
+      "lesson": 121,
+      "order": 4,
+      "blank": 3
+    },
+    "122-0": {
+      "lesson": 122,
+      "order": 3,
+      "blank": 3,
+      "match": 6
+    },
+    "122-1": {
+      "lesson": 122,
+      "order": 4,
+      "blank": 3
+    },
+    "122-2": {
+      "lesson": 122,
+      "order": 5,
+      "blank": 3
+    },
+    "123-0": {
+      "lesson": 123,
+      "order": 6,
+      "blank": 3,
+      "match": 6
+    },
+    "123-1": {
+      "lesson": 123,
+      "order": 5,
+      "blank": 3
+    },
+    "123-2": {
+      "lesson": 123,
+      "order": 5,
+      "blank": 3
+    },
+    "124-0": {
+      "lesson": 124,
+      "order": 5,
+      "blank": 3,
+      "match": 6
+    },
+    "124-1": {
+      "lesson": 124,
+      "order": 5,
+      "blank": 3
+    },
+    "124-2": {
+      "lesson": 124,
+      "order": 5,
+      "blank": 3
+    },
+    "125-0": {
+      "lesson": 125,
+      "order": 5,
+      "blank": 3,
+      "match": 6
+    },
+    "125-1": {
+      "lesson": 125,
+      "order": 5,
+      "blank": 3
+    },
+    "125-2": {
+      "lesson": 125,
+      "order": 5,
+      "blank": 3
+    },
+    "126-0": {
+      "lesson": 126,
+      "order": 5,
+      "blank": 3,
+      "match": 6
+    },
+    "126-1": {
+      "lesson": 126,
+      "order": 5,
+      "blank": 3
+    },
+    "126-2": {
+      "lesson": 126,
+      "order": 6,
+      "blank": 3
+    },
+    "127-0": {
+      "lesson": 127,
+      "order": 4,
+      "blank": 3,
+      "match": 6
+    },
+    "127-1": {
+      "lesson": 127,
+      "order": 5,
+      "blank": 3
+    },
+    "127-2": {
+      "lesson": 127,
+      "order": 5,
+      "blank": 3
+    },
+    "128-0": {
+      "lesson": 128,
+      "order": 6,
+      "blank": 3,
+      "match": 6
+    },
+    "128-1": {
+      "lesson": 128,
+      "order": 5,
+      "blank": 3
+    },
+    "128-2": {
+      "lesson": 128,
+      "order": 7,
+      "blank": 3
+    },
+    "129-0": {
+      "lesson": 129,
+      "order": 4,
+      "blank": 3,
+      "match": 6
+    },
+    "129-1": {
+      "lesson": 129,
+      "order": 5,
+      "blank": 3
+    },
+    "129-2": {
+      "lesson": 129,
+      "order": 5,
+      "blank": 3
+    },
+    "130-0": {
+      "lesson": 130,
+      "order": 4,
+      "blank": 3,
+      "match": 6
+    },
+    "130-1": {
+      "lesson": 130,
+      "order": 5,
+      "blank": 3
+    },
+    "130-2": {
+      "lesson": 130,
+      "order": 5,
+      "blank": 3
+    },
+    "131-0": {
+      "lesson": 131,
+      "order": 6,
+      "blank": 3,
+      "match": 6
+    },
+    "131-1": {
+      "lesson": 131,
+      "order": 6,
+      "blank": 3
+    },
+    "131-2": {
+      "lesson": 131,
+      "order": 6,
+      "blank": 3
+    },
+    "132-0": {
+      "lesson": 132,
+      "order": 6,
+      "blank": 3,
+      "match": 6
+    },
+    "132-1": {
+      "lesson": 132,
+      "order": 7,
+      "blank": 3
+    },
+    "132-2": {
+      "lesson": 132,
+      "order": 5,
+      "blank": 3
+    },
+    "133-0": {
+      "lesson": 133,
+      "order": 5,
+      "blank": 3,
+      "match": 6
+    },
+    "133-1": {
+      "lesson": 133,
+      "order": 6,
+      "blank": 3
+    },
+    "133-2": {
+      "lesson": 133,
+      "order": 6,
+      "blank": 3
+    },
+    "134-0": {
+      "lesson": 134,
+      "order": 4,
+      "blank": 3,
+      "match": 6
+    },
+    "134-1": {
+      "lesson": 134,
+      "order": 5,
+      "blank": 3
+    },
+    "134-2": {
+      "lesson": 134,
+      "order": 6,
+      "blank": 3
+    },
+    "135-0": {
+      "lesson": 135,
+      "order": 6,
+      "blank": 3,
+      "match": 6
+    },
+    "135-1": {
+      "lesson": 135,
+      "order": 5,
+      "blank": 3
+    },
+    "135-2": {
+      "lesson": 135,
+      "order": 5,
+      "blank": 3
+    },
+    "136-0": {
+      "lesson": 136,
+      "order": 5,
+      "blank": 3,
+      "match": 6
+    },
+    "136-1": {
+      "lesson": 136,
+      "order": 6,
+      "blank": 3
+    },
+    "136-2": {
+      "lesson": 136,
+      "order": 6,
+      "blank": 3
+    },
+    "137-0": {
+      "lesson": 137,
+      "order": 6,
+      "blank": 3,
+      "match": 6
+    },
+    "137-1": {
+      "lesson": 137,
+      "order": 6,
+      "blank": 3
+    },
+    "137-2": {
+      "lesson": 137,
+      "order": 5,
+      "blank": 3
+    },
+    "138-0": {
+      "lesson": 138,
+      "order": 6,
+      "blank": 3,
+      "match": 6
+    },
+    "138-1": {
+      "lesson": 138,
+      "order": 6,
+      "blank": 3
+    },
+    "138-2": {
+      "lesson": 138,
+      "order": 7,
+      "blank": 3
+    },
+    "139-0": {
+      "lesson": 139,
+      "order": 6,
+      "blank": 3,
+      "match": 6
+    },
+    "139-1": {
+      "lesson": 139,
+      "order": 7,
+      "blank": 3
+    },
+    "139-2": {
+      "lesson": 139,
+      "order": 7,
+      "blank": 3
+    },
+    "140-0": {
+      "lesson": 140,
+      "order": 7,
+      "blank": 3,
+      "match": 6
+    },
+    "140-1": {
+      "lesson": 140,
+      "order": 7,
+      "blank": 3
+    },
+    "140-2": {
+      "lesson": 140,
+      "order": 6,
+      "blank": 3
+    },
+    "141-0": {
+      "lesson": 141,
+      "order": 6,
+      "blank": 3,
+      "match": 6
+    },
+    "141-1": {
+      "lesson": 141,
+      "order": 5,
+      "blank": 3
+    },
+    "141-2": {
+      "lesson": 141,
+      "order": 7,
+      "blank": 3
+    },
+    "142-0": {
+      "lesson": 142,
+      "order": 6,
+      "blank": 3,
+      "match": 6
+    },
+    "142-1": {
+      "lesson": 142,
+      "order": 7,
+      "blank": 3
+    },
+    "142-2": {
+      "lesson": 142,
+      "order": 7,
+      "blank": 3
     }
   }
 }

@@ -1,4 +1,4 @@
-import { cleanName, profileData } from './progress.js'
+import { cleanName, forOlderService, profileData } from './progress.js'
 import { openRecovery } from './privateSave.js'
 import { validBalance } from './coachClient.js'
 
@@ -15,6 +15,13 @@ const errors = new Set([
 const reject = (message) => {
   throw Error(message)
 }
+// Key order differs after a round trip through the service.
+const canonical = (value) =>
+  JSON.stringify(value, (_, v) =>
+    v && typeof v === 'object' && !Array.isArray(v)
+      ? Object.fromEntries(Object.entries(v).sort(([a], [b]) => (a < b ? -1 : 1)))
+      : v,
+  )
 const validRevision = (n) => Number.isSafeInteger(n) && n >= 0
 export function memberClient(config) {
   async function request(path, { data, token, method = 'POST', keepalive = false } = {}) {
@@ -50,6 +57,35 @@ export function memberClient(config) {
       return parsed
     } catch (err) {
       if (errors.has(err.message)) throw err
+      reject('network')
+    } finally {
+      clearTimeout(timer)
+    }
+  }
+
+  // Ask once per page which record format the service stores. A failed check
+  // is reported as a network problem and retried by the save queue.
+  let format = 0
+  async function serviceFormat() {
+    if (format) return format
+    const controller = new AbortController()
+    const timer = setTimeout(() => controller.abort(), 12000)
+    try {
+      const res = await fetch(config.origin + '/v1/capabilities', {
+        credentials: 'omit',
+        cache: 'no-store',
+        redirect: 'error',
+        referrerPolicy: 'no-referrer',
+        signal: controller.signal,
+      })
+      // The first account services had no such route. That is an answer, not a fault.
+      if (res.status === 404) return 1
+      if (!res.ok) reject('network')
+      const current = Number(res.headers.get('X-Hiyori-Progress')) || 1
+      // Remember only an up-to-date answer: the owner may upgrade while this tab is open.
+      if (current >= 3) format = current
+      return current
+    } catch {
       reject('network')
     } finally {
       clearTimeout(timer)
@@ -95,8 +131,25 @@ export function memberClient(config) {
     const token = r.token
     const saved = profile(r)
     // Private browsing can disable storage. In that case keep the normal queue and manual export.
-    const recovery = await openRecovery(name, password, config.origin, () => revision).catch(() => null)
-    return {
+    const vault = await openRecovery(name, password, config.origin, () => revision).catch(() => null)
+    // While the service is older than the game, the full record stays encrypted
+    // on this device. The next sign-in offers it back.
+    let behind = false
+    let complete = null
+    let previous = vault?.previous || []
+    const recovery = vault && {
+      get previous() {
+        return previous
+      },
+      get cached() {
+        return vault.cached
+      },
+      save: (p) => vault.save(p),
+      clear: () => behind || vault.clear(),
+      // Giving up unsaved changes returns to the last complete copy.
+      discard: () => (behind && complete ? vault.save(complete).catch(() => {}) : vault.clear()),
+    }
+    const person = {
       kind: 'cloud',
       name,
       ticket,
@@ -105,15 +158,27 @@ export function memberClient(config) {
       get revision() {
         return revision
       },
+      get behind() {
+        return behind
+      },
       async save(p) {
-        const reply = await request('progress', {
-          token,
-          method: 'PUT',
-          data: { revision, progress: profileData(p) },
-        })
+        const started = vault?.version
+        let progress = profileData(p)
+        const older = forOlderService(progress)
+        const trim = older.trimmed && (await serviceFormat()) < 3
+        if (trim) progress = older.profile
+        const reply = await request('progress', { token, method: 'PUT', data: { revision, progress } })
         if (!validRevision(reply?.revision) || reply.revision < revision || reply.revision > revision + 1)
           reject('progress_changed')
         revision = reply.revision
+        behind = trim
+        if (!trim) return
+        // The service has accepted its part. A full device is reported on screen,
+        // not as a failed save.
+        complete = p
+        // Something newer may have been stored while this was on its way.
+        if (!vault || vault.version > started) return
+        await vault.save(p).catch(() => {})
       },
       async refresh() {
         const reply = await request('progress', { token, method: 'GET' })
@@ -123,6 +188,27 @@ export function memberClient(config) {
       },
       close: () => request('logout', { token, keepalive: true }),
     }
+    // The service holds exactly the older part of a copy kept here. Continue
+    // from the complete copy without asking: there is nothing to choose between.
+    // The comparison decides, not the revision: a reply may have been lost.
+    const rest = previous
+      .filter((copy) => {
+        const older = saved && forOlderService(copy.profile)
+        return older?.trimmed && canonical(older.profile) === canonical(saved)
+      })
+      .sort((a, b) => b.revision - a.revision)[0]
+    if (rest) {
+      try {
+        await person.save(rest.profile)
+        person.profile = rest.profile
+        previous = previous.filter((copy) => copy !== rest)
+        // Keep the old copy until the record is safe somewhere else.
+        if (!behind || vault.cached) rest.remove()
+      } catch {
+        // The recovery screen still offers it.
+      }
+    }
+    return person
   }
   return {
     enter,

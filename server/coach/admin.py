@@ -14,7 +14,7 @@ from pathlib import Path
 from google.cloud.firestore_v1.base_query import FieldFilter
 
 from .firestore import Firestore
-from .ledger import HK, Ledger, digest, new_secret
+from .ledger import HK, SHARDS, Ledger, digest, new_secret
 from .members import Members, group_key, group_marker, invite_key, member_key
 from .progress import Progress
 from .settings import Limits, Settings, database_settings
@@ -242,13 +242,36 @@ def usage(client, day: date):
 def summarize(rows, day: date):
     totals = Counter()
     statuses = Counter()
+    features = Counter()
     for row in rows:
         statuses[row["status"]] += 1
+        features[row.get("feature", "coach")] += 1
         totals["reservations"] += 1
         totals["with_token_counts"] += int("input_tokens" in row and "output_tokens" in row)
-        for metric in ("input_tokens", "output_tokens", "elapsed_ms"):
+        for metric in ("input_tokens", "output_tokens", "elapsed_ms", "cost"):
             totals[metric] += row.get(metric, 0)
-    return {"date_hk": day.isoformat(), "statuses": dict(statuses), "totals": dict(totals)}
+    dollars = round(totals.pop("cost", 0) / 1e6, 4)
+    return {
+        "date_hk": day.isoformat(),
+        "statuses": dict(statuses),
+        "features": dict(features),
+        "totals": dict(totals),
+        "estimated_usd": dollars,
+    }
+
+
+def set_budget(ledger, dollars: int, restart=False):
+    """The cap covers the whole team and every AI feature. Spending is an estimate."""
+    if not 1 <= dollars <= 99_999:
+        raise ValueError("Choose a budget from 1 to 99999 US dollars")
+
+    def change(tx):
+        tx.set("config/budget", {"usd": dollars})
+        if restart:
+            for n in range(SHARDS):
+                tx.set(f"config/spend-{n}", {"micro": 0})
+
+    ledger.store.run(change)
 
 
 def main():
@@ -267,6 +290,9 @@ def main():
     commands.add_parser("usage").add_argument(
         "--date", type=date.fromisoformat, default=datetime.now(HK).date()
     )
+    budget = commands.add_parser("budget")
+    budget.add_argument("--usd", type=int)
+    budget.add_argument("--restart", action="store_true")
     commands.add_parser("enable")
     commands.add_parser("disable")
     commands.add_parser("snapshot-progress").add_argument("--out", type=Path, required=True)
@@ -291,7 +317,12 @@ def main():
         elif args.command == "revoke":
             revoke(ledger, args.file)
         elif args.command == "usage":
-            print(json.dumps(usage(store.client, args.date)))
+            print(json.dumps({**usage(store.client, args.date), "budget": ledger.budget()}))
+            return
+        elif args.command == "budget":
+            if args.usd is not None:
+                set_budget(ledger, args.usd, args.restart)
+            print(json.dumps(ledger.budget(fresh=True)))
             return
         else:
             store.run(lambda tx: tx.set("config/coach", {"enabled": args.command == "enable"}))

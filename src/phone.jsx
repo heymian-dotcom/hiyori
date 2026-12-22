@@ -14,7 +14,7 @@ import {
 } from 'lucide-react'
 import { calls, callTurn, completeCall, callEnd } from './calls'
 import { arcs, people } from './cases'
-import { Art, Help, JP, Modal, Play, useStudy, stopSound } from './ui'
+import { Art, Help, JP, Modal, Play, SpeedButton, useStudy, stopSound } from './ui'
 import Recorder from './recorder'
 import { Coach } from 'virtual:hiyori-coach'
 
@@ -114,7 +114,7 @@ function CallStep({ t, reply }) {
     <div className="liveCall">
       <div className="fieldAudio">
         <Play label="相手の声を聞く" part="q" t={t} onStart={() => setPlayed(true)} />
-        <Play label="0.75×" slow part="q" t={t} onStart={() => setPlayed(true)} />
+        <Play slow part="q" t={t} onStart={() => setPlayed(true)} />
         <button
           className="transcript"
           aria-expanded={transcript}
@@ -158,7 +158,7 @@ function CallStep({ t, reply }) {
               <b>返事の例</b>
               <div className="fieldAudio">
                 <Play t={t} label="聞く" />
-                <Play t={t} label="0.75×" slow />
+                <Play t={t} slow />
               </div>
             </div>
             <div>
@@ -284,6 +284,7 @@ export function PhoneSession({ who }) {
           <ChevronLeft size={18} />
           電話一覧
         </a>
+        <SpeedButton />
         {!result && (
           <button
             className="docButton"

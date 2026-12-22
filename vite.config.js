@@ -21,7 +21,15 @@ export default defineConfig({
     outDir: 'docs',
     // Keep the framework cacheable across updates to the lessons.
     rollupOptions: {
-      output: { manualChunks: { react: ['react', 'react-dom/client'] } },
+      output: {
+        manualChunks: (id) =>
+          /node_modules\/(react|react-dom|scheduler)\//.test(id)
+            ? 'react'
+            : // Lesson text changes on its own schedule. Plain data without imports.
+              /\/src\/(core\/u|support\/s|readings|romaji|usage|scenes|aiTasks)/.test(id)
+              ? 'lessons'
+              : undefined,
+      },
     },
   },
   plugins: [react()],

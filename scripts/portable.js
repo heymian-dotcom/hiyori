@@ -22,8 +22,8 @@ const js = buildSync({
   write: false,
 }).outputFiles[0].text
 const css = read(html.match(/stylesheet.*?href="\.\/([^"]+)"/)[1]).replace(
-  /(\.\.\/|\.\/|\/)rounded\.woff2/g,
-  data('rounded.woff2', 'font/woff2'),
+  /(?:\.\.\/|\.\/|\/)(rounded(?:-more)?\.woff2)/g,
+  (_, name) => data(name, 'font/woff2'),
 )
 html = html
   .replace(/<script[^>]*><\/script>/, '')

@@ -1,10 +1,12 @@
 import { advancedBadges, caseBadges, caseReward, caseSteps, readingStep, written, shuffle } from './field.js'
 import { groups, endings } from './senpai.js'
-import { lessons, turns, stages, mainPath } from './course.js'
+import { lessons, turns, stages, mainPath, electives } from './course.js'
+import { coreSteps, stepSize } from './core/index.js'
+import { kanaIds, kanaStars } from './kana.js'
 export const drills = [
-  { id: 'listen', icon: 'headphones', title: '聞き取り', desc: '要点をつかむ' },
-  { id: 'speak', icon: 'talk', title: '話す練習', desc: '声で答える' },
-  { id: 'flash', icon: 'flash', title: '復習カード', desc: '会話を復習' },
+  { id: 'listen', icon: 'headphones', title: '聞き取り', titleZh: '聽力', desc: '要点をつかむ' },
+  { id: 'speak', icon: 'talk', title: '話す練習', titleZh: '開口講', desc: '声で答える' },
+  { id: 'flash', icon: 'flash', title: '復習カード', titleZh: '溫習卡', desc: '会話を復習' },
 ]
 export const skillNames = {
   listen: '聞き取り',
@@ -13,6 +15,8 @@ export const skillNames = {
   order: '言葉を並べる',
   ending: '動詞の聞き分け',
   flash: '復習カード',
+  blank: '穴埋め',
+  match: 'ことば合わせ',
 }
 export const goal = 30
 export const dailyTargets = [10, 30, 50]
@@ -89,13 +93,16 @@ export function recommended(p, today) {
     // Keep the level progression and all of the original lesson IDs. Favour the
     // learner's chosen subject only within the next unfinished level.
     return (
-      course.find((l) => l.level === open.level && l.topic === p.studyTopic && !p.done.includes(l.number)) ||
-      open
+      // Step lessons build on each other, so a subject never reorders them.
+      course.find(
+        (l) => !l.core && l.level === open.level && l.topic === p.studyTopic && !p.done.includes(l.number),
+      ) || open
     )
   }
   const due = course.flatMap((l) => l.turns).find((t) => dueSkills(p, t, today).length)
   return due ? lessons[due.number - 1] : course[Math.floor(Date.parse(today) / 86400000) % course.length]
 }
+const travel = new Set(electives.map((l) => l.number))
 export function reviewDeck(p, today, kind) {
   const next = recommended(p, today)
   const byPriority = (t, mode) => {
@@ -126,9 +133,10 @@ export function reviewDeck(p, today, kind) {
   }
   const pool = turns.filter(
     (t) =>
-      t.topic !== 'travel' &&
+      !travel.has(t.number) &&
       (t.level === next.level || (p.level !== 'N1' && (p.memory[t.id] || p.skillMemory?.[t.id]))) &&
       (kind !== 'order' || t.chunks) &&
+      (!['blank', 'match'].includes(kind) || (t.core && stepSize(t, kind))) &&
       (kind !== 'ending' || endings[t.id]),
   )
   const ordered = ranked(pool, kind)
@@ -157,6 +165,14 @@ export function usageRound(items) {
   const steps = items.map((t) => ({ id: t.id, mode: 'usage', order: shuffle(t.usage.choices.length) }))
   return { kind: 'usage', lesson: null, hard: false, steps, at: 0, answers: [], selected: null }
 }
+export function coreRound(l) {
+  const steps = coreSteps
+    .map(([i, mode]) => [l.turns[i], mode, stepSize(l.turns[i], mode)])
+    // A lesson written by AI may leave out a puzzle that could not be checked.
+    .filter(([t, mode, size]) => size && (mode !== 'blank' || t.blank))
+    .map(([t, mode, size]) => ({ id: t.id, mode, order: shuffle(size, mode === 'order') }))
+  return { kind: 'lesson', lesson: l.number, hard: false, steps, at: 0, answers: [], selected: null }
+}
 export function startRound(kind, deck, lesson = null, challenge = false) {
   const scene = kind === 'lesson' && lessons[lesson - 1]
   if (scene?.arc)
@@ -169,6 +185,7 @@ export function startRound(kind, deck, lesson = null, challenge = false) {
       answers: [],
       selected: null,
     }
+  if (scene?.core) return coreRound(scene)
   const hard = !!(scene?.meeting && challenge)
   const modes = hard
     ? ['listen', 'speak', 'reply']
@@ -178,7 +195,7 @@ export function startRound(kind, deck, lesson = null, challenge = false) {
   const steps = deck.flatMap((t, index) =>
     modes.map((m) => {
       const mode = kind === 'grammar' ? (index < 3 ? 'listen' : 'ending') : m
-      const order = mode === 'order' ? shuffle(t.chunks.length, true) : shuffle(3)
+      const order = mode === 'order' ? shuffle(t.chunks.length, true) : shuffle(mode === 'match' ? 6 : 3)
       return { id: t.id, mode, order }
     }),
   )
@@ -321,7 +338,51 @@ export function badges(p, today) {
       5,
     ],
     ['star', '日本語の達人', '30レッスンをクリア', p.done.length, 30],
+    [
+      'flash',
+      'かな名人',
+      'ひらがな・カタカナの全セットで星2つ以上',
+      Object.values(p.kana || {}).filter((n) => n >= 2).length,
+      kanaIds.length,
+    ],
+    [
+      'pin-tokyo',
+      '入門コース修了',
+      'N5のステップコースを全部クリア',
+      lessons.filter((l) => l.core && l.level === 'N5' && p.done.includes(l.number)).length,
+      lessons.filter((l) => l.core && l.level === 'N5').length,
+    ],
+    ['talk', 'AIと仲良し', '6種類のAI練習を体験', Object.keys(p.ai || {}).length, 6],
   ]
+}
+
+const bonus = (p, today, xp) => ({
+  rounds: p.rounds + 1,
+  xp: p.xp + xp,
+  days: { ...p.days, [today]: (p.days[today] || 0) + xp },
+})
+// Every kana set keeps its best stars. A repeat still counts as practice today.
+export function completeKana(p, today, id, hits) {
+  if (!kanaIds.includes(id)) return p
+  const best = p.kana?.[id] || 0
+  const stars = kanaStars(hits)
+  return {
+    ...p,
+    ...bonus(p, today, 10 + 5 * Math.max(0, stars - best)),
+    kana: { ...p.kana, [id]: Math.max(best, stars) },
+  }
+}
+export const studioKinds = ['talk', 'ask', 'lesson', 'story', 'write', 'game', 'photo', 'speak', 'drill']
+// Each kind of AI practice earns XP once a day. Its text is never part of the record.
+export function completeStudio(p, today, kind) {
+  if (!studioKinds.includes(kind)) return p
+  const old = p.ai?.[kind]
+  const entry = { day: today, count: (old?.count || 0) + 1 }
+  return {
+    ...p,
+    ...(old?.day === today ? {} : bonus(p, today, 10)),
+    ai: { ...p.ai, [kind]: entry },
+  }
 }
 
 // Free responses use self-assessment. Keep their rewards separate from quiz accuracy and saved rounds.

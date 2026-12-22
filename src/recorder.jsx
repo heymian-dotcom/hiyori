@@ -2,9 +2,12 @@ import React, { useEffect, useRef, useState } from 'react'
 import { Mic, Square } from 'lucide-react'
 import { Play, stopSound } from './ui'
 
-export default function Recorder() {
+// With onClip, the learner may choose to send a finished recording. Without it
+// nothing leaves the page.
+export default function Recorder({ onClip, action, busy }) {
   const [state, set] = useState('idle')
   const [clip, setClip] = useState(null)
+  const [blob, keep] = useState(null)
   const [time, tick] = useState(0)
   const [error, warn] = useState('')
   const recorder = useRef(null)
@@ -59,8 +62,11 @@ export default function Recorder() {
         stream.getTracks().forEach((t) => t.stop())
         if (!alive.current) return
         set('idle')
-        if (data.length) setClip(URL.createObjectURL(new Blob(data, { type: r.mimeType })))
-        else warn('録音できませんでした。もう一度試すか、そのまま声に出しましょう。')
+        if (data.length) {
+          const recorded = new Blob(data, { type: r.mimeType })
+          keep(recorded)
+          setClip(URL.createObjectURL(recorded))
+        } else warn('録音できませんでした。もう一度試すか、そのまま声に出しましょう。')
       }
       setClip(null)
       r.start()
@@ -94,6 +100,11 @@ export default function Recorder() {
             {state === 'pending' ? 'マイクの許可を確認中…' : clip ? '録り直す' : '録音する'}
           </button>
         )}
+        {onClip && clip && state === 'idle' && (
+          <button className="primary compact" disabled={busy} onClick={() => onClip(blob)}>
+            {action}
+          </button>
+        )}
       </div>
       <small>
         {error ||
@@ -101,7 +112,9 @@ export default function Recorder() {
             ? '録音とお手本の間やイントネーションを比べましょう。'
             : state === 'recording'
               ? '録音は30秒まで'
-              : '声に出してみましょう。録音は任意で、送信されません。')}
+              : onClip
+                ? '録音は任意です。ボタンを押した時だけAIに送ります。'
+                : '声に出してみましょう。録音は任意で、送信されません。')}
       </small>
     </div>
   )

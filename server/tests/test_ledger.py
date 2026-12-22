@@ -130,6 +130,7 @@ def test_defaults_and_anonymous_expiring_rows():
         if key.startswith("requests/"):
             assert set(doc) == {
                 "status",
+                "feature",
                 "elapsed_ms",
                 "input_tokens",
                 "output_tokens",

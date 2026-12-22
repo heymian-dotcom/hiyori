@@ -17,7 +17,7 @@ def course():
             "node",
             "--input-type=module",
             "-e",
-            "import {lessons} from './src/course.js';console.log(JSON.stringify(lessons.slice(54)))",
+            "import {lessons} from './src/course.js';console.log(JSON.stringify(lessons.slice(54, 78)))",
         ],
         cwd=ROOT,
     )
@@ -281,7 +281,7 @@ def previews(browser, name):
             resume(p)
     for number in (55, 56, 61, 67):
         with guest(browser, number, width=360) as p:
-            assert bool(btn(p, "先にことばを見る").count()) == (number == 55)
+            assert bool(btn(p, "先にことばを見る").count()) == (number != 67)
             if number == 55:
                 btn(p, "先にことばを見る").click()
                 p.locator(".wordPreview .sound").first.click()
@@ -297,7 +297,7 @@ def previews(browser, name):
                 btn(p, "資料").click()
                 p.locator(".modal .glossary summary").click()
                 expect(p.locator(".modal .caseWord")).to_have_count(3)
-    print(name, "all N4 previews, 9 words at two speeds, skip, documents and resume OK", flush=True)
+    print(name, "all story previews, 9 words at two speeds, skip, documents and resume OK", flush=True)
 
 
 def stories(browser, name):
@@ -322,14 +322,15 @@ def home_entry(browser, name):
         profile.update(
             speed=1.15,
             xp=210,
-            done=[1, 43, 44, 2, 45, 31, 32, 33, 4, 5, 6, 35, 8],
+            level="N2",
+            done=[n for n in range(1, 143) if n not in (55, 56) and not 67 <= n <= 78],
             memory={"1-0": {"rank": 3, "due": DAY}},
         )
         seed(p, profile, "home")
         p.locator(".heroBtn").click()
         btn(p, "先にことばを見る").click()
         p.locator(".wordPreview .sound").first.click()
-        audio(p, "55-0v")
+        audio(p, "55-0v", 1.15)
         assert state(p) == profile
         p.locator(".wordPreview .primary").click()
         btn(p, "会話を聞く").click()
@@ -351,7 +352,7 @@ def home_entry(browser, name):
         fits(p)
     print(
         name,
-        "home launch, saved speed, voluntary transcript, restored assist and completed N4 OK",
+        "home launch, saved speed, voluntary transcript, restored assist and completed story OK",
         flush=True,
     )
 

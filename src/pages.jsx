@@ -20,6 +20,8 @@ import { SkillReview } from './review'
 import { World, WorldLink, CaseSummary, CaseWord } from './world'
 import { caseLink } from './field'
 import { LearningCard } from './home'
+import { KanaPage } from './kanaPage'
+import { LevelCheck, StepCourse, StepLink, learnLink } from './learn'
 function PageTitle({ icon: Icon, title, children }) {
   return (
     <div className="pageTitle">
@@ -40,6 +42,9 @@ export function Courses({ category, number }) {
   // Keep previously shared WhatsApp links working.
   if (category === 'holding' || category === 'bank') return <Holding />
   if (category === 'senpai') return <Classroom />
+  if (category === 'step') return <StepCourse />
+  if (category === 'kana') return <KanaPage />
+  if (category === 'check') return <LevelCheck />
   const list = [...mainPath, ...electives].filter(
     (l) => (!selected || selected.id === l.topic) && (!level || l.level === level),
   )
@@ -50,6 +55,7 @@ export function Courses({ category, number }) {
           クリア {p.done.length} / {lessons.length} 課
         </b>
       </PageTitle>
+      <StepLink />
       <WorldLink />
       <div className="storyLinks">
         <HoldingLink />
@@ -62,7 +68,7 @@ export function Courses({ category, number }) {
             key={t.id}
             href={'#courses/' + (selected === t ? '' : t.id)}
           >
-            <Art id={t.id} />
+            <Art id={t.art || t.id} />
             <div>
               <b>{t.title}</b>
               <span>{t.intro}</span>
@@ -93,12 +99,18 @@ export function Courses({ category, number }) {
             <button
               key={l.number}
               className="panel lessonRow"
-              onClick={() => (l.arc ? go(caseLink(l)) : start(startRound('lesson', l.turns, l.number)))}
+              onClick={() => 
+                l.arc
+                  ? go(caseLink(l))
+                  : l.core
+                    ? go(learnLink(l))
+                    : start(startRound('lesson', l.turns, l.number))
+              }
             >
               <div className={'lessonNum ' + (done ? 'done' : '')}>
                 {done ? (
                   <Check />
-                ) : l.topic === 'travel' ? (
+                ) : electives.includes(l) ? (
                   '選' + (electives.indexOf(l) + 1)
                 ) : (
                   pad(mainPath.indexOf(l) + 1)
@@ -111,7 +123,10 @@ export function Courses({ category, number }) {
                   {l.focus ? ' · ' + l.focus : ''}
                 </small>
                 <h3>{l.title}</h3>
-                <p>{l.scene}</p>
+                <p>
+                  <JP text={l.scene} kana={!!l.core} />
+                </p>
+                <small lang="zh-HK">{l.titleZh}</small>
               </div>
               <ChevronRight size={19} />
             </button>
@@ -232,14 +247,18 @@ export function Library({ initialLevel }) {
               ? '会話が見つかりません'
               : tab === 'saved'
                 ? '保存した会話はありません'
-                : '今日の復習は終わりです'}
+                : tab === 'due'
+                  ? '今日の復習は終わりです'
+                  : 'このレベルの会話はありません'}
           </h2>
           <p>
             {search
               ? '別の言葉で検索してみましょう。'
               : tab === 'saved'
                 ? '会話の右上にあるしおりで保存できます。'
-                : '新しいレッスンや別のフレーズに挑戦してみましょう。'}
+                : tab === 'due'
+                  ? '新しいレッスンや別のフレーズに挑戦してみましょう。'
+                  : '海外監査の物語はN3からです。レベルを変えて探してみましょう。'}
           </p>
           <button
             className="link"
@@ -295,20 +314,20 @@ function Phrase({ t, kana }) {
       <div className="speech">
         <Play part="q" t={t} />
         <div>
-          <JP text={t.prompt} kana={kana} />
+          <JP text={t.prompt} kana={kana} strict />
         </div>
       </div>
       <div className="speech">
         <Play t={t} />
         <div>
-          <JP text={t.reply} kana={kana} />
+          <JP text={t.reply} kana={kana} strict />
         </div>
       </div>
       {t.arc && (
         <div className="speech npcLine">
           <Play t={t} part="r" />
           <div>
-            <JP text={t.reaction} kana={kana} />
+            <JP text={t.reaction} kana={kana} strict />
           </div>
         </div>
       )}
@@ -319,7 +338,9 @@ function Phrase({ t, kana }) {
             <Lightbulb size={17} />
             ポイント
           </summary>
-          <p>{t.tip}</p>
+          <p>
+            <JP text={t.tip} />
+          </p>
           {t.word && <CaseWord t={t} />}
         </details>
         <button className="link" onClick={() => start(startRound('speak', [t]))}>

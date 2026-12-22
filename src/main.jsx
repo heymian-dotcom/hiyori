@@ -11,13 +11,15 @@ import './branch.css'
 import './cases.css'
 import './advanced.css'
 import './profile.css'
+import './core.css'
 import { Entrance, useLearner, SyncAlert, route } from './session'
 import { PhoneSession } from './phone'
 import { calls } from './calls'
 import { World } from './world'
 import { lessons } from './course'
 import { written } from './field'
-import { CoachSession } from 'virtual:hiyori-coach'
+import { CoreLesson, learnLink } from './learn'
+import { AiHub, CoachSession } from 'virtual:hiyori-coach'
 
 function Game({ account, leave, welcome }) {
   const learner = useLearner(account, leave)
@@ -91,7 +93,7 @@ function Game({ account, leave, welcome }) {
     } else enter(round)
   }
   const value = { ...learner, user, today, streak: streak(p.days, today), start, notify, go }
-  const regular = pages.some(([id]) => id === page) ? page : 'home'
+  const regular = page === 'learn' ? 'courses' : pages.some(([id]) => id === page) ? page : 'home'
   const screen = (
     <>
       {page === 'call' && Object.hasOwn(calls, category) ? (
@@ -103,6 +105,8 @@ function Game({ account, leave, welcome }) {
             go(
               written(p.record.kind)
                 ? 'cases/n1'
+                : lesson?.core
+                  ? learnLink(lesson)
                 : lesson?.arc
                   ? 'cases/' + lesson.arc
                   : lesson?.holding
@@ -126,6 +130,10 @@ function Game({ account, leave, welcome }) {
           <main className={'container ' + regular} key={user + regular}>
             {regular === 'cases' ? (
               <World section={category?.toLowerCase()} number={Number(number)} key={path} />
+            ) : page === 'learn' ? (
+              <CoreLesson key={category} number={Number(category)} />
+            ) : regular === 'ai' ? (
+              <AiHub key={category || 'hub'} section={category} item={number} />
             ) : regular === 'courses' ? (
               <Courses category={category} number={Number(number)} />
             ) : regular === 'library' ? (

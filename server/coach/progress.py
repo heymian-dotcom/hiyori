@@ -11,6 +11,8 @@ from .contracts import Strict
 
 MAP = json.loads(Path(__file__).with_suffix(".json").read_text(encoding="utf-8"))
 TURNS = MAP["turns"]
+# Sent to the game before it saves anything an older service would refuse.
+VERSION = "3"
 
 
 def exists(value, choices):
@@ -29,6 +31,8 @@ Day = Annotated[str, Field(pattern=r"^\d{4}-\d{2}-\d{2}$"), AfterValidator(calen
 Turn = Annotated[str, AfterValidator(lambda key: exists(key, TURNS))]
 Call = Annotated[str, AfterValidator(lambda key: exists(key, MAP["calls"]))]
 Meeting = Annotated[str, AfterValidator(lambda key: exists(key, MAP["meetings"]))]
+KanaSet = Annotated[str, AfterValidator(lambda key: exists(key, MAP["kana"]))]
+Studio = Annotated[str, AfterValidator(lambda key: exists(key, MAP["studio"]))]
 Lesson = Annotated[int, Field(ge=1, le=MAP["lessons"])]
 LessonKey = Annotated[str, AfterValidator(lambda key: exists(key + "-0", TURNS)[:-2])]
 Count = Annotated[int, Field(ge=0, le=1_000_000_000)]
@@ -36,7 +40,8 @@ Choice = Annotated[int, Field(ge=0, le=12)]
 Stars = Annotated[int, Field(ge=0, le=3)]
 
 
-Skill = Literal["listen", "reply", "speak", "flash", "order", "ending"]
+Skill = Literal["listen", "reply", "speak", "flash", "order", "ending", "blank", "match"]
+SIZED = ("ending", "order", "read", "usage", "blank", "match")
 
 
 class SkillMemory(Strict):
@@ -59,14 +64,19 @@ class Phone(Strict):
     day: Day
 
 
+class StudioDay(Strict):
+    day: Day
+    count: int = Field(ge=1, le=1_000_000)
+
+
 class Step(Strict):
     id: Turn
-    mode: Literal["listen", "reply", "speak", "ending", "order", "read", "usage", "flash"]
+    mode: Literal["listen", "reply", "speak", "ending", "order", "read", "usage", "flash", "blank", "match"]
     order: list[Choice] = Field(min_length=1, max_length=12)
 
     @model_validator(mode="after")
     def check_order(self) -> Self:
-        size = TURNS[self.id].get(self.mode) if self.mode in ("ending", "order", "read", "usage") else 3
+        size = TURNS[self.id].get(self.mode) if self.mode in SIZED else 3
         if not size or sorted(self.order) != list(range(size)):
             raise ValueError("Invalid choice order")
         return self
@@ -74,7 +84,18 @@ class Step(Strict):
 
 class Round(Strict):
     kind: Literal[
-        "lesson", "listen", "speak", "flash", "grammar", "read", "usage", "reply", "order", "ending"
+        "lesson",
+        "listen",
+        "speak",
+        "flash",
+        "grammar",
+        "read",
+        "usage",
+        "reply",
+        "order",
+        "ending",
+        "blank",
+        "match",
     ]
     lesson: Lesson | None
     hard: bool = False
@@ -96,7 +117,7 @@ class Round(Strict):
         if self.lesson and any(TURNS[s.id]["lesson"] != self.lesson for s in self.steps):
             raise ValueError("Wrong lesson")
         permitted = {
-            "lesson": {"listen", "reply", "speak", "read", "order"},
+            "lesson": {"listen", "reply", "speak", "read", "order", "blank", "match"},
             "grammar": {"listen", "ending"},
         }.get(self.kind, {self.kind})
         if any(s.mode not in permitted for s in self.steps):
@@ -112,7 +133,7 @@ class Round(Strict):
 class Progress(Strict):
     days: dict[Day, Count] = Field(max_length=5000)
     xp: Count
-    level: Literal["N4", "N3", "N2", "N1"]
+    level: Literal["N5", "N4", "N3", "N2", "N1"]
     done: list[Lesson] = Field(max_length=MAP["lessons"])
     saved: list[Turn] = Field(max_length=len(TURNS))
     memory: dict[Turn, Memory]
@@ -132,6 +153,8 @@ class Progress(Strict):
     gold: list[Lesson] = Field(default_factory=list, max_length=MAP["lessons"])
     dailyCases: list[Day] = Field(default_factory=list, max_length=5000)
     proposals: dict[Meeting, Day] = Field(default_factory=dict)
+    kana: dict[KanaSet, Stars] = Field(default_factory=dict)
+    ai: dict[Studio, StudioDay] = Field(default_factory=dict)
     record: Round | None = None
     speed: float = 1
     dailyTarget: Count = 30
@@ -142,7 +165,9 @@ class Progress(Strict):
     @model_validator(mode="after")
     def check_preferences(self) -> Self:
         for turn, cards in self.skillMemory.items():
-            if any(mode in cards and not TURNS[turn].get(mode) for mode in ("order", "ending")):
+            if any(
+                mode in cards and not TURNS[turn].get(mode) for mode in ("order", "ending", "blank", "match")
+            ):
                 raise ValueError("Unavailable exercise for turn")
         if self.speed not in (0.9, 1, 1.15) or self.dailyTarget not in (10, 30, 50):
             raise ValueError("Unsupported study preferences")

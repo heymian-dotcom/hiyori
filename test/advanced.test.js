@@ -45,14 +45,14 @@ function complete(l, hard = false, misses = []) {
 }
 
 test('N1 follows N2, works from a fresh profile, and leaves old episode keys and order intact', () => {
-  assert.deepEqual(stages, ['N4', 'N3', 'N2', 'N1'])
+  assert.deepEqual(stages, ['N5', 'N4', 'N3', 'N2', 'N1'])
   assert.equal(stages.length, stageLabels.length)
   assert.equal(advanced.length, 12)
-  assert.deepEqual(mainPath.slice(60), advanced)
+  assert.deepEqual(mainPath.slice(-12), advanced)
   assert.deepEqual(track('n1'), advanced)
   assert.equal(allEpisodes.length, 24)
   assert.equal(episodes.length, 12)
-  assert.equal(mainPath[59].number, 66)
+  assert.equal(mainPath.at(-13).level, 'N2')
   assert.equal(series.n1, advancedArc)
   assert.equal(all.length, 36)
   assert.deepEqual(
@@ -65,7 +65,7 @@ test('N1 follows N2, works from a fresh profile, and leaves old episode keys and
   )
   const p = emptyProfile()
   assert.equal(recommended({ ...p, level: 'N1' }, day), advanced[0])
-  const previous = { ...p, level: 'N2', done: mainPath.slice(0, 60).map((l) => l.number) }
+  const previous = { ...p, level: 'N2', done: mainPath.slice(0, -12).map((l) => l.number) }
   assert.equal(recommended(previous, day), advanced[0])
   assert.equal(recommended({ ...previous, done: [...previous.done, 67] }, day).number, 68)
   const profile = { ...p, level: 'N1', memory: { '55-1': { due: day, rank: 0 } } }

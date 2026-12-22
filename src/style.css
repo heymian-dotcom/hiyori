@@ -4,6 +4,13 @@
   font-weight: 100 900;
   font-display: swap;
 }
+/* Letters added with the step-by-step courses, loaded only when one is on screen. */
+@font-face {
+  font-family: HiyoriMore;
+  src: url('/rounded-more.woff2') format('woff2');
+  font-weight: 100 900;
+  font-display: swap;
+}
 :root {
   --coral: #f6653c;
   --rust: #e6552e;
@@ -15,7 +22,7 @@
   --teal: #278568;
   color: var(--ink);
   background: var(--paper);
-  font-family: Hiyori, 'PingFang HK', 'Noto Sans HK', 'Microsoft JhengHei', sans-serif;
+  font-family: Hiyori, HiyoriMore, 'PingFang HK', 'Noto Sans HK', 'Microsoft JhengHei', sans-serif;
   font-synthesis: none;
   -webkit-font-smoothing: antialiased;
 }
@@ -137,7 +144,7 @@ em {
 }
 span[lang='ja'] {
   font-family:
-    'Hiragino Kaku Gothic ProN', 'Yu Gothic', 'Noto Sans CJK JP', 'Noto Sans JP', Hiyori, sans-serif;
+    'Hiragino Kaku Gothic ProN', 'Yu Gothic', 'Noto Sans CJK JP', 'Noto Sans JP', Hiyori, HiyoriMore, sans-serif;
   letter-spacing: 0.015em;
   line-height: 1.65;
   line-break: strict;

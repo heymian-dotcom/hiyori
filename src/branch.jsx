@@ -386,7 +386,7 @@ function Proposal({ l }) {
           </div>
           <div className="listenButtons">
             <Play sequence={speakers} promptsOnly label="二人の話を聞く" />
-            <Play sequence={speakers} promptsOnly slow label="0.75×" />
+            <Play sequence={speakers} promptsOnly slow />
           </div>
           <details className="spoken">
             <summary>原文を見る</summary>
@@ -429,7 +429,7 @@ function Proposal({ l }) {
               </div>
               <div className="audioGroup">
                 <Play id={'bridge' + n} label="お手本を聞く" />
-                <Play id={'bridge' + n} slow label="0.75×" />
+                <Play id={'bridge' + n} slow />
               </div>
               <div className="note">
                 <section>

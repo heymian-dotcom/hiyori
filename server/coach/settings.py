@@ -31,6 +31,8 @@ class Limits:
     logins_per_minute: int = 12
     session_seconds: int = 1800
     unlimited: bool = False
+    # Estimated US dollars for the whole team, all AI features together.
+    budget_usd: int = 200
 
 
 @dataclass(frozen=True)
@@ -44,6 +46,9 @@ class Settings:
     project: str = ""
     database: str = ""
     timeout: float = 18.0
+    speech_model: str = "gpt-4o-mini-tts"
+    listen_model: str = "gpt-4o-mini-transcribe"
+    price: tuple | None = None
 
     @classmethod
     def from_env(cls) -> "Settings":
@@ -105,13 +110,30 @@ class Settings:
                 logins_per_minute=int(env.get("COACH_LOGINS_PER_MINUTE", 12)),
                 session_seconds=int(env.get("COACH_SESSION_SECONDS", 1800)),
                 unlimited=policy == "unlimited",
+                budget_usd=int(env.get("COACH_BUDGET_USD", 200)),
             )
+            audio = {
+                key: env.get(name, default)
+                for key, name, default in (
+                    ("speech_model", "OPENAI_SPEECH_MODEL", cls.speech_model),
+                    ("listen_model", "OPENAI_LISTEN_MODEL", cls.listen_model),
+                )
+            }
+            if not all(re.fullmatch(r"[a-zA-Z0-9._:-]{1,128}", name) for name in audio.values()):
+                raise ValueError
+            # Dollars per million tokens as "input/cached/output" for a model
+            # that is newer than the built-in price list.
+            price = tuple(float(v) for v in env["COACH_PRICE"].split("/")) if env.get("COACH_PRICE") else None
+            if price and (len(price) != 3 or not all(0 < v < 1000 for v in price)):
+                raise ValueError
             if (
                 not all(1 <= v <= 10000 for k, v in vars(limits).items() if k != "unlimited")
                 or not 60 <= limits.session_seconds <= 3600
             ):
                 raise ValueError
-            return cls("live", origin, limits, model, key, openai_project, project, database)
+            return cls(
+                "live", origin, limits, model, key, openai_project, project, database, price=price, **audio
+            )
         except (KeyError, ValueError):
             raise RuntimeError("Live coach configuration is incomplete or unsafe") from None
 

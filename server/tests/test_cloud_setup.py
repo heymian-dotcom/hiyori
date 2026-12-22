@@ -102,6 +102,10 @@ def cloud(monkeypatch):
         return "unlimited" if latest == "enable" else "disabled"
 
     monkeypatch.setattr(installer, "policy", current_policy)
+    instance.format_ready = True
+    monkeypatch.setattr(
+        installer, "progress_policy", lambda url: (current_policy(url), instance.format_ready)
+    )
     return instance
 
 
@@ -377,6 +381,69 @@ def test_never_enable_a_stale_or_failed_upgrade(cloud, monkeypatch):
     with pytest.raises(installer.Stop, match="有變更"):
         cloud.connect()
     assert not cloud.admin and not any("deploy" in a for a in cloud.calls)
+
+
+def test_connecting_ai_replaces_an_image_from_before_the_studio(cloud, monkeypatch):
+    # Quota and group links are already set, so only the record format tells.
+    legacy_service(cloud, monkeypatch)
+    cloud.connect()
+    cloud.calls.clear()
+    cloud.connect()
+    assert not any(a[:2] in (("run", "deploy"), ("builds", "describe")) for a in cloud.calls)
+    cloud.format_ready = False
+    cloud.connect()
+    assert any(a[:2] == ("builds", "describe") for a in cloud.calls)
+    assert any(a[:2] == ("run", "deploy") for a in cloud.calls)
+
+
+def test_reconnecting_keeps_optional_settings_from_the_owner(cloud, monkeypatch):
+    legacy_service(cloud, monkeypatch)
+    cloud.connect()
+    env = cloud.created["spec"]["template"]["spec"]["containers"][0]["env"]
+    env += [{"name": "COACH_BUDGET_USD", "value": "50"}, {"name": "COACH_PRICE", "value": "1/0.1/6"}]
+    cloud.versions = [{"state": "ENABLED", "name": "versions/9"}]
+    cloud.calls.clear()
+    cloud.connect()
+    deploy = next(a for a in cloud.calls if a[:2] == ("run", "deploy"))
+    settings = next(a for a in deploy if a.startswith("--set-env-vars="))
+    assert "COACH_BUDGET_USD=50" in settings and "COACH_PRICE=1/0.1/6" in settings
+
+
+@pytest.mark.parametrize("code,expected", [(404, ("unknown", False)), (503, None)])
+def test_a_service_without_the_capability_route_is_old_not_broken(monkeypatch, code, expected):
+    def opener(*_):
+        def fail(request, timeout):
+            raise installer.HTTPError(request.full_url, code, "x", {}, None)
+
+        return SimpleNamespace(open=fail)
+
+    monkeypatch.setattr(installer, "build_opener", opener)
+    monkeypatch.setattr(installer.time, "sleep", lambda _: None)
+    if expected:
+        assert installer.progress_policy(URL) == expected
+    else:
+        with pytest.raises(installer.Stop):
+            installer.progress_policy(URL)
+
+
+def test_the_uploaded_folder_contains_everything_the_service_imports(tmp_path):
+    """Only files named in .dockerignore reach Google. Run the real image check on exactly those."""
+    server = root / "server"
+    for name in (".dockerignore", ".gcloudignore"):
+        lines = (server / name).read_text().split()
+        folder = tmp_path / name.strip(".") / "coach"
+        folder.mkdir(parents=True)
+        for line in lines:
+            if line.startswith("!coach/") and not line.endswith("/"):
+                (folder / line.rsplit("/", 1)[1]).write_bytes((server / line[1:]).read_bytes())
+        for check in (installer.PROGRESS_CHECK, "import coach.provider, coach.__main__, coach.firestore"):
+            installer.subprocess.run(
+                [installer.sys.executable, "-c", check],
+                env={"COACH_MODE": "off", "COACH_CONTAINER": "1"},
+                cwd=folder.parent,
+                check=True,
+                timeout=20,
+            )
 
 
 def test_failed_feature_check_pauses_billing(cloud, monkeypatch):

@@ -157,6 +157,7 @@ def device(browser, label):
         register(p)
         p.locator(".profile").click()
         btn(p, "1.15×").click()
+        assert json.loads(p.evaluate("localStorage['hiyori-prefs-1']"))["speed"] == 1.15
         btn(p, "暗号化した記録を保存").click()
         with p.expect_download() as file:
             btn(p, "ファイルをダウンロード").click()
@@ -180,7 +181,8 @@ def device(browser, label):
         p.locator("[name=unlock]").fill(password)
         register(p)
         p.locator(".profile").click()
-        expect(btn(p, "1.15×")).to_have_attribute("aria-pressed", "true")
+        # Speed belongs to the device it was chosen on, not to the learning record.
+        expect(btn(p, "1×")).to_have_attribute("aria-pressed", "true")
         expect(btn(p, "50 XP")).to_have_attribute("aria-pressed", "true")
         expect(btn(p, "経理・財務")).to_have_attribute("aria-pressed", "true")
         expect(p.locator(".levelSelector .chosen")).to_contain_text("N1")

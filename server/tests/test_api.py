@@ -175,7 +175,7 @@ async def test_reject_untrusted_or_outdated_content_before_charging(service, cap
         invalid = [
             {"exercise_id": "phone-aoki-7"},
             {"exercise_id": None},
-            {"level": "N5"},
+            {"level": "N6"},
             {"answer_ja": ""},
             {"answer_ja": "\t\n\u3000\u200b "},
             {"answer_ja": 0},

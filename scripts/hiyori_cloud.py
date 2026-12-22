@@ -48,6 +48,11 @@ LABEL = "hiyori=learning"
 REGION = "asia-east2"
 REGION_NAMES = {"asia-east2": "香港", "asia-northeast1": "東京"}
 MODEL = "gpt-5.4-mini-2026-03-17"
+# The newest record format in server/coach/progress.py. An upgrade is complete
+# only when the live address reports it.
+RECORD = "3"
+# Settings an owner may add in Cloud Run. Reconnecting OpenAI must not drop them.
+OPTIONAL = ("COACH_BUDGET_USD", "COACH_PRICE", "OPENAI_SPEECH_MODEL", "OPENAI_LISTEN_MODEL")
 API = ("iam", "cloudresourcemanager", "run", "artifactregistry", "firestore", "secretmanager")
 PERMISSIONS = {
     "datastore.databases.get",
@@ -142,6 +147,11 @@ except Problem as e:
 else:
     raise RuntimeError("Dropped skills were accepted")
 assert members.read(token) == dict(revision=2, progress=new)
+# Beginner lessons, kana and AI practice days.
+latest = dict(new, level="N5", done=[79], kana={"h-a": 2}, ai={"talk": {"day": "2026-12-22", "count": 1}})
+latest["skillMemory"]["79-0"] = {"match": card, "blank": card}
+members.save(token, Save(revision=2, progress=latest))
+assert members.read(token) == dict(revision=3, progress=latest)
 """
 
 
@@ -393,10 +403,14 @@ def progress_policy(url):
                     and value in ("disabled", "limited", "unlimited")
                 ):
                     return value, (
-                        response.headers.get("X-Hiyori-Progress") == "2"
+                        response.headers.get("X-Hiyori-Progress") == RECORD
                         and "x-hiyori-progress"
                         in response.headers.get("Access-Control-Expose-Headers", "").lower().split(",")
                     )
+        except HTTPError as err:
+            # The first account services had no such route. They are simply old.
+            if err.code == 404:
+                return "unknown", False
         except (OSError, ValueError, AttributeError):
             pass
         if attempt < 2:
@@ -608,6 +622,11 @@ class Cloud:
             "model": env.get("OPENAI_MODEL"),
             "unlimited": env.get("COACH_QUOTA") == "unlimited",
             "groups": env.get("COACH_GROUP_LINKS") == "1",
+            "optional": {
+                key: env[key]
+                for key in OPTIONAL
+                if re.fullmatch(r"[A-Za-z0-9._:/-]{1,128}", env.get(key) or "")
+            },
             "version": str(secret.get("key", "")) if secret.get("name") == SECRET else "",
             "revision": revision,
             **candidate,
@@ -619,13 +638,15 @@ class Cloud:
         health(state["url"], state["mode"])
         print("已通過 Cloud Run、網頁來源同 Firestore 認證檢查。")
         print("部署模式", state["mode"], "  未執行任何付費模型測試。")
+        # A service from before this release keeps its settings, but has no AI studio.
+        state["current"] = progress_policy(state["url"])[1]
         if state["mode"] == "live" and state["unlimited"]:
             state["policy"] = policy(state["url"])
             print(
                 "AI 批改",
-                {"unlimited": "已啟用，遊戲唔限次數", "limited": "仍有限額", "disabled": "已暫停"}[
-                    state["policy"]
-                ],
+                {"unlimited": "已啟用，遊戲唔限次數", "limited": "仍有限額", "disabled": "已暫停"}.get(
+                    state["policy"], "舊版服務，未能查詢"
+                ),
             )
         print("公開服務網址")
         print(state["url"])
@@ -967,7 +988,7 @@ class Cloud:
         health(url, mode)
         previous_policy, ready = progress_policy(url)
         if ready and "preview" not in state:
-            print("分項進度服務已上線，毋須重複建置。", url)
+            print("新版學習服務已上線，毋須重複建置。", url)
             return
         check(
             not ready and (mode == "members" or (state["version"] and state["model"])),
@@ -1033,7 +1054,7 @@ class Cloud:
             progress_policy(url) == (previous_policy, True),
             "未能核對正式網址，請重跑同一指令。保留已更新嘅存檔。",
         )
-        print("分項進度服務已上線。請重新開啟遊戲。", url)
+        print("新版學習服務已上線。請重新開啟遊戲。", url)
 
     def deploy(self, image, version=None, model=MODEL):
         values = {
@@ -1056,6 +1077,7 @@ class Cloud:
                 COACH_LOGINS_PER_MINUTE="12",
                 COACH_SESSION_SECONDS="1800",
             )
+            values.update((self.service() or {}).get("optional", {}))
             secret = "--set-secrets=OPENAI_API_KEY=" + SECRET + ":" + str(version)
         self.g(
             "run",
@@ -1192,7 +1214,8 @@ class Cloud:
         print("請先確認服務同所有使用者都喺 OpenAI 支援地區。")
         print("https://developers.openai.com/api/docs/supported-countries")
         print("接駁 OpenAI", model, "，使用 Secret Manager 最新已啟用版本，唔會讀出密鑰。")
-        print("已註冊同事主動提交先會批改。個人同全隊都唔設每日或每分鐘批改次數上限。")
+        print("包括批改、會話、編課、作文、語音同相片。已註冊同事主動使用先會呼叫模型。")
+        print("個人同全隊都唔設每日或每分鐘次數上限。全隊總預算預設 200 美元（估算），用選項 13 更改。")
         print("OpenAI API 按用量收費，供應商限制仍然適用。Google Cloud 另外計費。")
         if upgrade:
             print("舊版需要由 Google Cloud Build 更新容器，保留現有帳戶同存檔。建置同日誌可能收費。")
@@ -1203,7 +1226,7 @@ class Cloud:
         print(f"邀請 {len(labels)} 位同事", "、".join(labels))
         print("每人一個七日有效嘅一次性碼，只會下載一份私人文字檔。每人只可以收到自己嗰個碼。")
         print("代號只用嚟分辨邀請碼，唔會預先開帳戶。重跑同一名單會沿用原有邀請。")
-        self.explain_access(model, not service["unlimited"] or not service["groups"])
+        self.explain_access(model, self.outdated(service))
         action = menu_input("輸入 y 下載邀請碼同開放付費 AI，輸入 i 只下載邀請碼，其他鍵離開 > ")
         check(action in {"y", "i"}, "已停止，冇派碼或更改批改設定。")
         self.issue_team(labels)
@@ -1220,7 +1243,7 @@ class Cloud:
         print(f"一條群組連結，{len(labels)} 個獨立帳戶", "、".join(labels))
         print("持有連結嘅人可以認領未用嘅名字。每個名字只可註冊一次，請勿外傳。")
         print("邀請由首次發出起七日內有效。舊邀請沿用原有期限，唔需要下載或者分派檔案。")
-        self.explain_access(model, not service["groups"] or not service["unlimited"])
+        self.explain_access(model, self.outdated(service))
         action = menu_input("開通群組同付費 AI 請輸入 y。只開通群組輸入 i，其他鍵退出 > ")
         check(action in {"y", "i"}, "已停止，冇更改設定。")
         if action == "y":
@@ -1236,12 +1259,16 @@ class Cloud:
         verify_group(updated["url"], group_id)
         print("群組連結已開通。只要將同一條遊戲邀請貼入內部 WhatsApp 群組就得。")
 
+    @staticmethod
+    def outdated(service):
+        return not (service["unlimited"] and service["groups"] and service["current"])
+
     def upgrade_image(self, service, version=None):
         revision = public_revision()
         print("用 GitHub 版本", revision[:10], "更新日語服務。")
         image = self.cloud_build(revision, upgrade=True)
         check(
-            self.service() == {k: v for k, v in service.items() if k != "policy"}
+            self.service() == {k: v for k, v in service.items() if k not in ("policy", "current")}
             and (version is None or self.secret_version() == version),
             "建置期間服務或密鑰版本有變更，未覆蓋現有設定。請核對後重試。",
         )
@@ -1252,7 +1279,7 @@ class Cloud:
         service = self.status()
         version = self.secret_version()
         print(f"選用 Secret Manager 版本 {version}。")
-        upgrade = not service["unlimited"] or not service["groups"]
+        upgrade = self.outdated(service)
         if not confirmed:
             self.explain_access(model, upgrade)
             confirm("確認接駁同開放不限次數嘅付費 AI 批改？")
@@ -1328,6 +1355,13 @@ class Cloud:
                 self.diagnose()
             elif action == "usage":
                 self.operator("usage")
+            elif action == "budget":
+                amount = input("全隊 AI 總預算，美元整數（例如 200）> ").strip()
+                check(re.fullmatch(r"[1-9][0-9]{0,4}", amount), "請輸入 1 至 99999 嘅整數。")
+                restart = menu_input("由零重新計算已用金額請輸入 r，保留累計就直接按 Enter > ")
+                check(restart in ("", "r"), "已停止，冇更改預算。")
+                self.operator("budget", "--usd", amount, *(["--restart"] if restart else []))
+                print("預算係按公開價目估算，最遲半分鐘後生效。請同時喺 OpenAI 項目設定用量上限。")
             elif action == "pause":
                 self.operator("disable")
                 print("已停止新嘅 AI 批改，登入同進度服務保留。")
@@ -1363,6 +1397,7 @@ OPTIONS = {
     "withdraw": "撤回未使用嘅邀請碼或重設碼",
     "cloud-build": "上傳失敗時由 Google Cloud Build 接續安裝",
     "diagnose": "只查上次建置結果，唔會重送",
+    "budget": "設定全隊 AI 總預算",
 }
 
 
@@ -1373,7 +1408,9 @@ def main():
     parser.add_argument("--region", default=REGION)
     parser.add_argument("--check-build", action="store_true", help="先檢查上次建置再開選單，唔會自動安裝")
     parser.add_argument("--manage", action="store_true", help="核對現有服務，開啟團隊管理選單")
-    parser.add_argument("--upgrade-progress", action="store_true", help="只更新現有服務嘅分項存檔支援")
+    parser.add_argument(
+        "--upgrade-progress", action="store_true", help="只更新現有服務嘅存檔格式同 AI 功能，保留所有設定"
+    )
     parser.add_argument("--team", help="一次過下載全組邀請碼，可同時接駁 AI。輸入用逗號分隔嘅英文代號")
     parser.add_argument("--group-id", help="群組連結嘅 SHA-256 識別碼，必須配合 --team")
     parser.add_argument("--model", default=MODEL)

@@ -1,9 +1,11 @@
 // Web Crypto keys and decrypted content live only in the open game.
 // Each save gets a new IV. Passwords never enter storage, a URL or an export.
-import { cleanName, profileData, validName, validPassword } from './progress.js'
+import { cleanName, forOlderService, profileData, validName, validPassword } from './progress.js'
 
 const format = 'hiyori-personal-1'
 const skillFormat = 'hiyori-personal-2'
+// Kana, step lessons and AI days. An older page would silently drop them.
+const stepFormat = 'hiyori-personal-3'
 // Keep the old storage key. Readers that discard new fields must not open upgraded saves.
 const prefix = format + ':'
 const encode = (s) => new TextEncoder().encode(s)
@@ -36,8 +38,9 @@ async function derive(password, salt) {
 async function seal(key, name, salt, id, profile, sync) {
   const iv = random(12)
   const data = profileData(profile)
-  const version =
-    sync || data.skillMemory || ['reply', 'order', 'ending'].includes(data.record?.kind)
+  const version = forOlderService(data).trimmed
+    ? stepFormat
+    : sync || data.skillMemory || ['reply', 'order', 'ending'].includes(data.record?.kind)
       ? skillFormat
       : format
   const body = encode(JSON.stringify({ name, profile: data, sync }))
@@ -55,7 +58,7 @@ async function unseal(raw, password) {
     const data = JSON.parse(raw)
     const salt = binary(data.salt),
       iv = binary(data.iv)
-    if (![format, skillFormat].includes(data.format) || salt.length !== 16 || iv.length !== 12)
+    if (![format, skillFormat, stepFormat].includes(data.format) || salt.length !== 16 || iv.length !== 12)
       fail('invalid_backup')
     const key = await derive(password, salt)
     const bytes = await crypto.subtle.decrypt(
@@ -185,6 +188,9 @@ export async function openRecovery(name, password, origin, revision, storage = l
     previous,
     get cached() {
       return stored === version
+    },
+    get version() {
+      return version
     },
     async save(profile) {
       const current = ++version

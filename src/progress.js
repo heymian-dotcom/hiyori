@@ -1,4 +1,6 @@
-import { emptyProfile, studyTopics, dailyTargets, skillNames } from './study.js'
+import { emptyProfile, studyTopics, dailyTargets, skillNames, studioKinds } from './study.js'
+import { stepSize } from './core/index.js'
+import { kanaIds } from './kana.js'
 import { stages, lessons, turns } from './course.js'
 import { calls } from './calls.js'
 import { endings } from './senpai.js'
@@ -32,7 +34,7 @@ const check = (ok) => {
 
 function checkRound(r) {
   const allowed = {
-    lesson: ['listen', 'reply', 'speak', 'read', 'order'],
+    lesson: ['listen', 'reply', 'speak', 'read', 'order', 'blank', 'match'],
     grammar: ['listen', 'ending'],
     read: ['read'],
     usage: ['usage'],
@@ -42,6 +44,8 @@ function checkRound(r) {
     reply: ['reply'],
     order: ['order'],
     ending: ['ending'],
+    blank: ['blank'],
+    match: ['match'],
   }
   check(
     only(r, [
@@ -83,6 +87,8 @@ function checkRound(r) {
           speak: 3,
           reply: 3,
           flash: 3,
+          blank: t.core && 3,
+          match: t.core && stepSize(t, 'match'),
         }[s.mode]
         return size && list(s.order, (v) => integer(v) && v < size, size) && new Set(s.order).size === size
       },
@@ -108,6 +114,8 @@ export function profileData(source) {
     'dailyTarget',
     'speaker',
     'avatar',
+    'kana',
+    'ai',
   ]) {
     if (Object.hasOwn(source, key)) p[key] = source[key]
   }
@@ -131,6 +139,12 @@ export function profileData(source) {
   )
   map(p.callProgress, (k, v) => Object.hasOwn(calls, k) && list(v, bool, 2))
   map(p.marks, (k, v) => lessonKey(k) && !!lessons[Number(k) - 1]?.meeting && integer(v) && v <= 3)
+  if (p.kana !== undefined) map(p.kana, (k, v) => kanaIds.includes(k) && integer(v) && v <= 3)
+  if (p.ai !== undefined)
+    map(
+      p.ai,
+      (k, v) => studioKinds.includes(k) && only(v, ['day', 'count']) && date(v.day) && integer(v.count) && v.count > 0,
+    )
   if (p.proposals !== undefined)
     map(p.proposals, (k, v) => lessonKey(k) && !!lessons[Number(k) - 1]?.meeting && date(v))
   map(
@@ -163,6 +177,7 @@ export function profileData(source) {
           Object.hasOwn(skillNames, mode) &&
           (mode !== 'order' || ids.get(id).chunks) &&
           (mode !== 'ending' || endings[id]) &&
+          (!['blank', 'match'].includes(mode) || (ids.get(id).core && stepSize(ids.get(id), mode))) &&
           only(card, ['rank', 'due']) &&
           integer(card.rank) &&
           card.rank <= 4 &&
@@ -180,6 +195,26 @@ export function profileData(source) {
   )
   check(p.dailyTarget === undefined || dailyTargets.includes(p.dailyTarget))
   return p
+}
+
+// What a learning service from before the N5 update can store. Used only until
+// the owner upgrades it, so older parts of the record keep syncing meanwhile.
+const olderLessons = 78
+export function forOlderService(p) {
+  const known = (id) => Number(String(id).split('-')[0]) <= olderLessons
+  const keep = (map, test) => Object.fromEntries(Object.entries(map || {}).filter(([k, v]) => test(k, v)))
+  const { kana, ai, ...rest } = p
+  const record = p.record?.steps.every((s) => known(s.id)) ? p.record : null
+  const slim = {
+    ...rest,
+    level: p.level === 'N5' ? 'N4' : p.level,
+    done: p.done.filter(known),
+    saved: p.saved.filter(known),
+    memory: keep(p.memory, known),
+    ...(p.skillMemory && { skillMemory: keep(p.skillMemory, known) }),
+    record,
+  }
+  return { profile: slim, trimmed: JSON.stringify(slim) !== JSON.stringify(p) }
 }
 
 export function availableLegacy() {
@@ -273,7 +308,8 @@ export function saveQueue(writer, changed, recovery) {
       return !!(pending || next || running)
     },
     discard() {
-      recovery?.clear()
+      if (recovery?.discard) recovery.discard()
+      else recovery?.clear()
       this.close()
     },
     close() {

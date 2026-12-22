@@ -90,7 +90,7 @@ function CloudRecovery({ person, resume, cancel }) {
     try {
       await person.save(copy.profile)
       person.profile = copy.profile
-      copy.remove()
+      if (!person.behind || person.recovery.cached) copy.remove()
       resume(person, 'この端末の記録を同期しました。')
     } catch (err) {
       warn(err.message)
@@ -111,7 +111,8 @@ function CloudRecovery({ person, resume, cancel }) {
       <section className="panel startScreen gateBody cloudRecovery">
         <h1>未同期の記録</h1>
         <p>
-          {person.name} さんのクラウドの記録は {person.profile.xp} XP です。
+          {person.name} さんのクラウドの記録は {person.profile.xp} XP ・ クリア {person.profile.done.length}{' '}
+          課です。
         </p>
         {copies.map((copy, i) => {
           const { xp, record } = copy.profile
@@ -119,7 +120,7 @@ function CloudRecovery({ person, resume, cancel }) {
           return (
             <section className="recoveryItem" key={i}>
               <b>
-                この端末 · {xp} XP {record && ' · ' + (record.at + 1) + ' / ' + record.steps.length + ' 問'}
+                この端末 · {xp} XP ・ クリア {copy.profile.done.length} 課 {record && ' · ' + (record.at + 1) + ' / ' + record.steps.length + ' 問'}
               </b>
               {current ? (
                 <button className="primary" disabled={busy} onClick={() => restore(copy)}>
@@ -183,7 +184,7 @@ export function Welcome({ path, open, guest, banner, pendingGuest, ordinary }) {
   const [error, warn] = useState('')
   const [initial, setInitial] = useState({
     ...emptyProfile(),
-    level: advanced ? 'N1' : 'N4',
+    level: advanced ? 'N1' : 'N5',
     avatar: named || 'shiba',
     speaker: named || 'Amanda',
   })
@@ -235,7 +236,12 @@ export function Welcome({ path, open, guest, banner, pendingGuest, ordinary }) {
       const online = status === 'ready' || status === 'expired'
       const speaker = speakers.find((s) => s.toLowerCase() === name)
       choose({ name, status, local })
-      setInitial({ ...emptyProfile(), avatar: speaker || 'shiba', speaker: speaker || 'Amanda' })
+      setInitial({
+        ...emptyProfile(),
+        level: 'N5',
+        avatar: speaker || 'shiba',
+        speaker: speaker || 'Amanda',
+      })
       select(online && local ? 'sameDevice' : pendingGuest ? 'guest' : 'new')
       change(status === 'expired' || (!online && local) ? 'login' : 'create', online)
     } catch {
@@ -417,8 +423,8 @@ export function Welcome({ path, open, guest, banner, pendingGuest, ordinary }) {
             />
             <div className="gateBody">
               <div className="gateMeta">
-                <span>{advanced ? 'N1 本社への提言' : 'N4 〜 N1'}</span> <i /> {advanced ? '12話' : '24話'}{' '}
-                <i /> 電話練習 {members?.demo && <b>デモ</b>}
+                <span>{advanced ? 'N1 本社への提言' : 'N5 〜 N1'}</span> <i /> {advanced ? '12話' : '全142課'}{' '}
+                <i /> {members ? 'AI会話' : '電話練習'} {members?.demo && <b>デモ</b>}
               </div>
               <h1 ref={title}>{advanced ? '本社への提言に挑戦' : '自分のペースで、今日も一歩。'}</h1>
               {path.startsWith(groupPrefix) && (

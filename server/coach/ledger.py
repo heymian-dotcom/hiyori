@@ -15,6 +15,13 @@ from .contracts import Login, Problem
 from .settings import Limits
 
 HK = timezone(timedelta(hours=8))
+# Running cost lives in a few small documents, so finishing two requests at the
+# same moment rarely touches the same one.
+SHARDS = 8
+# A conversation needs many short requests: reply, speech, transcript. Where
+# request limits apply, the studio has its own, larger allowance.
+STUDIO_DAILY = 20
+STUDIO_MINUTE = 10
 Balance = int | Literal["unlimited"]
 
 
@@ -90,6 +97,8 @@ class Ledger:
         self.store = store
         self.limits = limits
         self.clock = clock
+        self._spend = None
+        self._missed = 0
 
     def register(self, code: str):
         """Operator only. This operation is never exposed by the HTTP service."""
@@ -183,7 +192,33 @@ class Ledger:
 
         return self.store.run(read)
 
-    def reserve(self, token: str, request_id: str) -> tuple[str, Balance]:
+    def budget(self, fresh=False) -> dict:
+        """Estimated team spending in US dollars. An instance re-reads it twice a minute."""
+        now = self.clock()
+        if self._spend and not fresh and now - self._spend[0] < timedelta(seconds=30):
+            return self._spend[1]
+
+        def read(tx):
+            limit = (tx.get("config/budget") or {}).get("usd", self.limits.budget_usd)
+            rows = [tx.get(f"config/spend-{n}") or {} for n in range(SHARDS)]
+            return {"limit_usd": limit, "used_usd": round(sum(r.get("micro", 0) for r in rows) / 1e6, 4)}
+
+        value = self.store.run(read)
+        self._spend = (now, value)
+        return value
+
+    def within_budget(self):
+        value = self.budget()
+        if value["used_usd"] + self._missed / 1e6 >= value["limit_usd"]:
+            raise Problem(503, "budget_spent")
+
+    def unrecorded(self, cost: int):
+        """Spending the database could not store still counts on this instance."""
+        self._missed += cost
+
+    def reserve(self, token: str, request_id: str, feature: str = "coach") -> tuple[str, Balance]:
+        self.within_budget()
+
         def take(tx, *, reconcile=False):
             _enabled(tx)
             now = self.clock()
@@ -197,9 +232,13 @@ class Ledger:
             key = "requests/" + digest(uid + "/" + request_id)
             if tx.get(key):
                 raise Problem(409, "duplicate")
+            coach = feature == "coach"
             rows, remaining = self._balances(tx, uid, now)
-            if remaining == 0:
+            if coach and remaining == 0:
                 raise Problem(429, "daily_limit")
+            if not coach and rows:
+                rows = {k.replace("limits/", "limits/studio-"): None for k in rows}
+                rows = {k: tx.get(k) or {} for k in rows}
             if reconcile:
                 # A previous transaction was interrupted or its commit is uncertain.
                 # Report a known duplicate or exhausted limit, never spend on an
@@ -207,8 +246,12 @@ class Ledger:
                 raise Problem(503, "unavailable")
             for limit_key, row in rows.items():
                 recent = _recent(row, now)
-                limit = self.limits.total_per_minute if limit_key == "limits/all" else self.limits.per_minute
-                if len(recent) >= limit:
+                shared = limit_key.endswith("all")
+                limit = self.limits.total_per_minute if shared else self.limits.per_minute
+                daily = self.limits.total_daily if shared else self.limits.daily
+                if not coach and _count(row, now) >= daily * STUDIO_DAILY:
+                    raise Problem(429, "daily_limit")
+                if len(recent) >= (limit if coach else limit * STUDIO_MINUTE):
                     raise Problem(429, "minute_limit")
                 tx.set(
                     limit_key,
@@ -219,8 +262,16 @@ class Ledger:
                         "expires_at": now + timedelta(days=2),
                     },
                 )
-            tx.set(key, {"status": "reserved", "started_at": now, "expires_at": now + timedelta(days=7)})
-            return key, remaining if remaining == "unlimited" else remaining - 1
+            tx.set(
+                key,
+                {
+                    "status": "reserved",
+                    "feature": feature,
+                    "started_at": now,
+                    "expires_at": now + timedelta(days=7),
+                },
+            )
+            return key, remaining if remaining == "unlimited" or not coach else remaining - 1
 
         try:
             return self.store.run(take)
@@ -234,7 +285,11 @@ class Ledger:
             row = tx.get(key)
             if not row or row.get("status") != "reserved":
                 return
-            totals = {k: usage[k] for k in ("input_tokens", "output_tokens") if k in usage}
+            totals = {k: usage[k] for k in ("input_tokens", "output_tokens", "cost") if k in usage}
+            shard = f"config/spend-{int(digest(key)[:4], 16) % SHARDS}"
+            spent = (tx.get(shard) or {}).get("micro", 0) if usage.get("cost") else None
             tx.set(key, {**row, "status": status, "elapsed_ms": elapsed_ms, **totals})
+            if spent is not None:
+                tx.set(shard, {"micro": spent + usage["cost"]})
 
         self.store.run(record)

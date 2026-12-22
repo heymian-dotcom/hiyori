@@ -323,17 +323,15 @@ test('first guided episode: two retries and an unspoken answer score 5/7 and 2/3
   assert.deepEqual([result.choices, result.total, result.spoken, result.stars], [5, 7, 2, 2])
 })
 
-test('all three N4 story previews can use three original bilingual vocabulary tracks', () => {
-  const beginner = episodes.filter((l) => l.level === 'N4')
-  assert.deepEqual(
-    beginner.map((l) => l.number),
-    [55, 62, 64],
-  )
-  for (const l of beginner) {
+test('every N4–N2 story can preview three original bilingual vocabulary tracks', () => {
+  // An audit of these stories found no true N4 episode. Beginners start with the step course.
+  assert.ok(episodes.every((l) => ['N3', 'N2'].includes(l.level)))
+  assert.equal(episodes.length, 12)
+  for (const l of episodes) {
     assert.equal(l.turns.length, 3)
     for (const t of l.turns) {
       assert.equal(t.word.length, 3)
-      assert.match(t.word[0], /[一-龥々]+\([ぁ-んー]+\)/)
+      assert.doesNotMatch(t.word[0].replace(/[一-龥々]+\([ぁ-んー]+\)/g, ''), /[一-龥々]/)
       assert.ok(t.word.every(Boolean) && !t.word.join('').includes(t.zh))
       assert.ok(statSync('public/voice/' + t.id + 'v.mp3').size > 3000)
     }

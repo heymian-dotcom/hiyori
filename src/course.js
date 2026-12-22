@@ -3,16 +3,27 @@ import {advanced} from "./advanced.js"
 import {localize} from "./japanese.js"
 import {appendHolding} from "./holding.js"
 import { extend, senior } from "./senpai.js"
+import {core} from "./core/index.js"
+import {support} from "./support/index.js"
 // Each turn has a prompt, a meaning with two listening distractors,
 // a model reply, its meaning, a language note and two alternative replies.
 export const topics = [
   {id:'office', title:'職場の会話', intro:'あいさつから会議まで'},
   {id:'audit', title:'内部監査', intro:'ヒアリングと改善提案'},
   {id:'finance', title:'経理・財務', intro:'領収書から予算分析まで'},
-  {id:'travel', title:'旅行・出張', intro:'交通・宿泊・外食'}
+  {id:'travel', title:'旅行・出張', intro:'交通・宿泊・外食'},
+  {id:'life', title:'毎日の暮らし', intro:'買い物・食事・病院まで', art:'tea'}
 ]
-export const stages = ['N4','N3','N2','N1']
-export const stageLabels = ['基礎','実践','ビジネス','上級']
+export const stages = ['N5','N4','N3','N2','N1']
+export const stageLabels = ['入門','基礎','実践','ビジネス','上級']
+export const stageHints = ['由打招呼、數字開始','日常會話同基本句型','一般職場溝通','會議、報告、談判','含蓄語氣同提案']
+// Learners found the first labels too generous, and an audit of vocabulary,
+// grammar and keigo agreed. IDs, order of numbers and content stay the same.
+const regraded = Object.fromEntries(Object.entries({
+  N4: [12, 19],
+  N3: [5, 8, 32, 33, 43, 45, 64],
+  N2: [9, 14, 18, 47, 49, 50, 51, 55, 56, 58, 60, 62, 63, 65],
+}).flatMap(([level,numbers])=>numbers.map(n=>[n,level])))
 const route = []
 function add(topic, title, scene, role, ...turns) {
   const number = route.length+1
@@ -243,14 +254,30 @@ localize(route)
 appendHolding(route)
 appendCases(route)
 route.push(...advanced)
+for(const l of route){
+  if(regraded[l.number]) for(const item of [l,...l.turns]) item.level=regraded[l.number]
+  for(const t of l.turns) Object.assign(t,support[t.id])
+}
+route.push(...core)
 export const lessons = route
 export const turns = lessons.flatMap(l=>l.turns)
-// Keep persisted lesson numbers independent from the suggested order.
-export const mainPath = [
+export const electives = lessons.filter(l=>l.topic==='travel' && !l.core)
+// Keep persisted lesson numbers independent from the suggested order. Within
+// each level the step-by-step lessons lead, with an earlier story in between.
+const earlier = [
   1,43,44,2,45,31,32,33,4,5,6,35,8,55,62,64,
   9,49,46,34,10,11,47,36,50,13,37,14,48,15,38,17,51,39,18,20,56,57,58,60,63,65,
   21,52,40,22,23,53,41,24,25,42,27,28,29,30,54,59,61,66,
   ...advanced.map(l=>l.number)
 ].map(n=>lessons[n-1])
-export const electives = lessons.filter(l=>l.topic==='travel')
-export const dayNumber = l => l.topic==='travel' ? '選択 '+(electives.indexOf(l)+1) : 'DAY '+String(mainPath.indexOf(l)+1).padStart(2,'0')
+export const mainPath = stages.flatMap(level=>{
+  const steps = core.filter(l=>l.level===level), stories = earlier.filter(l=>l.level===level)
+  if(!steps.length) return stories
+  const path = []
+  steps.forEach((l,i)=>{
+    path.push(l)
+    while(stories.length && path.length-i-1 < Math.floor((i+1)*earlier.filter(x=>x.level===level).length/steps.length)) path.push(stories.shift())
+  })
+  return [...path,...stories]
+})
+export const dayNumber = l => electives.includes(l) ? '選択 '+(electives.indexOf(l)+1) : 'DAY '+String(mainPath.indexOf(l)+1).padStart(2,'0')

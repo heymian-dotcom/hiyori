@@ -110,7 +110,7 @@ export function UsageModel({ doc }) {
     <div className="usageModel">
       <div className="fieldAudio">
         <Play t={doc} part="g" label="例文を聞く" />
-        <Play t={doc} part="g" slow label="0.75×" />
+        <Play t={doc} part="g" slow />
       </div>
       <JP text={doc.sentence} />
     </div>
