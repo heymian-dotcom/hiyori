@@ -133,7 +133,7 @@ V3 加入 N5 課程、五十音進度同九種 AI 練習。網頁同後端可以
 
 駁通一次之後，`main` 一有新版後端，GitHub 就會執行 [backend.yml](../.github/workflows/backend.yml)，做返同更新指令一樣嘅步驟：先測試，再建置，喺冇人用緊嘅新版用真 AI 逐樣試一次，全部通過先切換。有任何問題都唔會切換，同事照用舊版。每次試用約 0.1 美元。
 
-喺 Cloud Shell 貼一次，核對畫面講嘅內容，再輸入 `y`。貼多次亦唔會重複建立：
+用[接駁頁](https://heymian-dotcom.github.io/hiyori/setup/link.html#YOUR_PROJECT_ID/tokyo)逐步做，將 `YOUR_PROJECT_ID` 換成原有項目。或者喺 Cloud Shell 直接貼呢條，核對畫面講嘅內容，再輸入 `y`。貼多次亦唔會重複建立：
 
 ```sh
 cd ~ && d=$(mktemp -d) && git clone --depth 1 --filter=blob:none --sparse https://github.com/heymian-dotcom/hiyori.git "$d" && git -C "$d" sparse-checkout set server scripts .github && python3 "$d/scripts/hiyori_cloud.py" YOUR_PROJECT_ID --region asia-northeast1 --link-github

@@ -205,5 +205,27 @@ def guide(browser):
                 expect(p.locator("#copy")).to_be_disabled()
                 expect(p.locator("#command")).to_be_empty()
                 expect(p.locator("#viewerRow")).not_to_be_visible()
+
+            # Once and for all: GitHub upgrades the service from now on.
+            p.goto(STATIC + "setup/link.html#demo-hiyori/tokyo")
+            expect(p.locator("#shell")).to_have_attribute(
+                "href", "https://shell.cloud.google.com/?show=terminal&project=demo-hiyori"
+            )
+            expect(p.locator("section h2")).to_have_count(4)
+            p.locator("#copy").click()
+            expect(p.locator("#status")).to_contain_text("已複製" if enabled else "長按")
+            assert p.evaluate("window.line" if enabled else "getSelection().toString()") == (
+                "cd ~ && d=$(mktemp -d) && git clone --depth 1 --filter=blob:none --sparse "
+                'https://github.com/heymian-dotcom/hiyori.git "$d" && '
+                'git -C "$d" sparse-checkout set server scripts .github && '
+                'python3 "$d/scripts/hiyori_cloud.py" demo-hiyori --region asia-northeast1 --link-github'
+            )
+            p.evaluate("document.querySelectorAll('details').forEach(d=>d.open=true)")
+            fits(p)
+            for bad in ["tokyo/Alex", "tokyo;x", "osaka", ""]:
+                p.evaluate("part=>location.hash='demo-hiyori/'+part", bad)
+                expect(p.locator("#copy")).to_be_disabled()
+                expect(p.locator("#command")).to_be_empty()
+                assert not p.locator("#shell").get_attribute("href")
             assert all(url.startswith(STATIC) and "demo-hiyori" not in url.split("#")[0] for url in requests)
             assert not p.evaluate("localStorage.length+sessionStorage.length")

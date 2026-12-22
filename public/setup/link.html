@@ -1,0 +1,68 @@
+<!doctype html>
+<html lang="zh-HK">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover" />
+    <meta name="robots" content="noindex,nofollow" />
+    <meta name="referrer" content="no-referrer" />
+    <meta
+      http-equiv="Content-Security-Policy"
+      content="default-src 'none'; img-src 'self'; style-src 'self'; script-src 'self'; base-uri 'none'; form-action 'none'"
+    />
+    <meta name="theme-color" content="#fffbf5" />
+    <title>日本語日和 · 駁通 GitHub</title>
+    <link rel="icon" href="../art/shiba.webp" />
+    <link rel="stylesheet" href="guide.css?v=7" />
+    <script defer src="upgrade.js?v=5"></script>
+  </head>
+  <body data-action="link">
+    <main>
+      <header>
+        <img src="../art/shiba.webp" alt="" width="50" height="50" />
+        <b lang="ja">日本語日和</b><span>管理員指引</span>
+      </header>
+      <h1>駁通 GitHub，以後自動更新</h1>
+      <p>做一次就得，大約五分鐘。之後後端有新版會自動試用同更新，唔使再貼指令。</p>
+      <div class="project">Google Cloud 項目<strong id="project">未選擇</strong></div>
+      <div class="project">Cloud Run 地區<strong id="region">未選擇</strong></div>
+      <p id="invalid" class="warning">請用包含項目同地區嘅管理員連結開啟。</p>
+      <section id="update" hidden>
+        <h2><span>1</span>複製指令</h2>
+        <button type="button" id="copy" disabled>複製接駁指令</button>
+        <p id="status" role="status"></p>
+        <details>
+          <summary>查看或手動複製指令</summary>
+          <code id="command"></code>
+        </details>
+      </section>
+      <section>
+        <h2><span>2</span>打開 Cloud Shell</h2>
+        <a class="action" id="shell" target="_blank" rel="noopener noreferrer">打開 Google Cloud Shell ↗</a>
+        <p>用原有 Google 管理帳戶登入。如有提示，核對項目再按「授權」。等到見到 <kbd>$</kbd> 先繼續。仲喺舊選單就先輸入 <kbd>0</kbd> 離開。</p>
+      </section>
+      <section>
+        <h2><span>3</span>貼上指令，撳 Enter</h2>
+        <p>同之前更新嗰次一樣。貼好之後，畫面會列出駁通之後有咩權限。</p>
+      </section>
+      <section>
+        <h2><span>4</span>輸入 y，再撳 Enter</h2>
+        <div class="terminal"><small>畫面會問</small>確認駁通？　輸入 y 確認，其他鍵退出 &gt;</div>
+        <p>睇完同意先輸入 <kbd>y</kbd>。輸入其他嘢就會停低，唔會有任何改動。</p>
+        <div class="note">
+          <b>見到「已駁通 GitHub」就完成</b>
+          <p>大約等幾分鐘，保留住個畫面。斷線可以重貼同一條指令。完成後影張相，或者同 Claude 講聲「得咗」。見到其他訊息都係影相就得，唔使自己重試。</p>
+        </div>
+      </section>
+      <section>
+        <details>
+          <summary>權限、備份同費用</summary>
+          <p>唔會產生任何密鑰檔。Google 只認得呢個 GitHub 倉庫 main 分支嘅更新流程。</p>
+          <p>以後可以改到個 GitHub 倉庫嘅人同程式（你本人，同你授權嘅 Claude）就可以更新後端，亦即係接觸到學習資料同 OpenAI 密鑰。請為 GitHub 同 Google 帳戶都開啟兩步驗證。</p>
+          <p>會順便開啟資料庫每日備份，保留 30 日，同埋 7 日內任何一分鐘嘅還原點，收費極少。每次更新會用真 AI 試一次，約 0.1 美元，由你嘅 OpenAI 項目支付。唔過就唔會切換，同事照用舊版。</p>
+          <p>想停用，喺 Cloud Shell 管理選單揀 15。</p>
+        </details>
+      </section>
+      <footer>日本語日和 · 海外監査ファイル</footer>
+    </main>
+  </body>
+</html>
