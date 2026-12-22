@@ -15,7 +15,7 @@ from google.cloud.firestore_v1.base_query import FieldFilter
 
 from .firestore import Firestore
 from .ledger import HK, SHARDS, Ledger, digest, new_secret
-from .members import Members, group_key, group_marker, invite_key, member_key
+from .members import Members, NoSuchLearner, group_key, group_marker, invite_key, member_key
 from .progress import Progress
 from .settings import Limits, Settings, database_settings
 from .trial import try_ai
@@ -266,11 +266,17 @@ def set_budget(ledger, dollars: int, restart=False):
     if not 1 <= dollars <= 99_999:
         raise ValueError("Choose a budget from 1 to 99999 US dollars")
 
+    shards = [f"config/spend-{n}" for n in range(SHARDS)]
+
     def change(tx):
-        tx.set("config/budget", {"usd": dollars})
+        # The overview still counts what was used before the budget started again.
+        earlier = (tx.get("config/budget") or {}).get("earlier", 0)
         if restart:
-            for n in range(SHARDS):
-                tx.set(f"config/spend-{n}", {"micro": 0})
+            earlier += sum((tx.get(key) or {}).get("micro", 0) for key in shards)
+        tx.set("config/budget", {"usd": dollars, "earlier": earlier})
+        if restart:
+            for key in shards:
+                tx.set(key, {"micro": 0})
 
     ledger.store.run(change)
 
@@ -315,8 +321,8 @@ def main():
         elif args.command == "viewer":
             try:
                 Members(ledger).appoint([] if args.nobody else args.name)
-            except (LookupError, ValueError):
-                outcome = 5  # No such account. Nothing has changed.
+            except NoSuchLearner:
+                outcome = 5  # Nothing has changed.
         elif args.command == "snapshot-progress":
             snapshot_progress(store.client, args.out, project, database)
         elif args.command in ("invite", "reset-member"):

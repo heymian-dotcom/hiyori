@@ -23,6 +23,7 @@ import {
   X,
 } from 'lucide-react'
 import { Bilingual, JP, Play, SpeedButton, simple, stopSound, useStudy, useSupport } from './ui'
+import { useAuth } from './aiContext'
 import { Cost } from './spendView'
 import { Answered, PairLine, Problem, Room, Speak, SpeakCheck, Working, useAi, useKept, useReward, useSoundProblem, useTask } from './studio'
 import { questions, themes, topics, writing } from './aiTasks'
@@ -195,6 +196,7 @@ function MadeLesson({ item, leave }) {
 
 export function Lessons() {
   const { p, account, notify } = useStudy()
+  const { meter } = useAuth()
   const task = useTask()
   const [level, setLevel] = useState(levelOr(p))
   const [topic, type] = useState('')
@@ -277,7 +279,8 @@ export function Lessons() {
                 <button
                   onClick={() => {
                     // A lesson still being written must not replace the one opened now.
-                    task.cancel()
+                    task.stop()
+                    meter.clear()
                     show(x)
                   }}
                 >
@@ -488,7 +491,7 @@ export function Writing() {
     reward()
   }
   function reset() {
-    task.cancel()
+    task.stop()
     choose(null)
     type('')
     show(null)
@@ -803,7 +806,7 @@ function ChainGame({ leave }) {
         <small lang="zh-HK">接到 {words.length} 個詞。接夠 10 個有 +10 XP（每日一次）。</small>
         <button className="link"
           onClick={() => {
-            task.cancel()
+            task.stop()
             keep([])
             say(null)
           }}
@@ -877,12 +880,12 @@ export function Photos() {
     const file = e.target.files?.[0]
     e.target.value = ''
     if (!file) return
-    task.cancel()
+    task.stop()
     show(null)
     try {
       const smaller = await shrink(file)
       // The previous photo could still be sent while this one was prepared.
-      task.cancel()
+      task.stop()
       show(null)
       setImage(smaller)
       task.warn('')

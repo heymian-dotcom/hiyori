@@ -1,8 +1,8 @@
 // What AI costs: next to every answer, in sum for the learner, and for the whole
 // team on a page that only appointed accounts can open.
-import React, { useEffect, useState, useSyncExternalStore } from 'react'
+import React, { useContext, useEffect, useState, useSyncExternalStore } from 'react'
 import { ChevronDown, ChevronLeft, ChevronRight, CircleAlert, LoaderCircle, ReceiptText, RotateCw } from 'lucide-react'
-import { useAuth } from './aiContext'
+import { Paused, useAuth } from './aiContext'
 import { hkd, usd } from './spend'
 import { StudioError } from './studioClient'
 import { Problem, useAi } from './studio'
@@ -17,11 +17,12 @@ export function Paid({ round }) {
   return amount ? <span className="paid">{usd(amount)}</span> : null
 }
 
-// Nothing appears while the service is older than the page and names no amounts.
-export function Cost({ talk, place = '' }) {
+// The amount of a conversation, of one given round, or else of the latest one. Nothing
+// appears while the service is older than the page and names no amounts.
+export function Cost({ talk, round, place = '' }) {
   const { meter } = useAuth()
-  const { round, sums } = useMeter(meter)
-  const amount = meter.of(talk || round)
+  const { round: latest, sums } = useMeter(meter)
+  const amount = meter.of(talk || round || latest)
   if (!sums && !amount) return null
   return (
     <p className={'aiCost ' + place} lang="zh-HK">
@@ -30,7 +31,7 @@ export function Cost({ talk, place = '' }) {
       </span>
       {sums && (
         <span>
-          今日 <b>{usd(sums.today)}</b> <small>約 {hkd(sums.today)}</small>
+          今日 <b>{usd(sums.today)}</b> <small>{hkd(sums.today)}</small>
         </span>
       )}
     </p>
@@ -63,13 +64,13 @@ export function MySpending() {
             <dt>{label}</dt>
             <dd>
               <b>{usd(sums[key])}</b>
-              <small>約 {hkd(sums[key])}</small>
+              <small>{hkd(sums[key])}</small>
             </dd>
           </div>
         ))}
       </dl>
       <p>
-        每次 AI 回覆、讀句子或者聽你講之後，金額即時更新，計入團隊預算。同一句重播唔會再計。
+        每次 AI 回覆、讀句子或者聽你講之後，金額即時更新，計入團隊預算。今次登入期間，同一句重播唔會再計。
         {since && '由 ' + since.replaceAll('-', '/') + ' 開始計。'}
         管理員見到每人用咗幾多，睇唔到練習內容。
       </p>
@@ -94,13 +95,14 @@ function TeamLink({ close }) {
 function Entry({ meter, close }) {
   return useMeter(meter).viewer ? <TeamLink close={close} /> : null
 }
-// In the profile of an appointed account.
+// In the profile of an appointed account, also while AI is paused.
 export function TeamEntry({ close }) {
-  const auth = useAuth()
+  const paused = useContext(Paused)
+  const auth = useAuth() || paused
   return auth?.session ? <Entry meter={auth.meter} close={close} /> : null
 }
 
-function Budget({ used, limit }) {
+function Budget({ used, limit, restarted }) {
   const share = limit > 0 ? used / limit : 1
   const percent = Math.min(100, Math.floor(share * 100))
   const state = share >= 1 ? 'over' : share >= 0.8 ? 'near' : ''
@@ -126,42 +128,45 @@ function Budget({ used, limit }) {
           ? '預算用完，AI 已經停咗。喺 Cloud Shell 管理選單揀 13 可以調高。'
           : (state ? '就嚟用完。' : '') + '仲有 ' + usd(limit - used, 2) + '（用咗 ' + percent + '%）'}
       </small>
+      {restarted && <p className="teamNote">預算由零重新計過，所以少過上面嘅「總共」。</p>}
     </section>
   )
 }
 
 const monthName = (key) => key.replace(/^(\d+)-0?(\d+)$/, '$1 年 $2 月')
+const slashes = (day) => day.replaceAll('-', '/')
+// A period is today, this month, everything so far, or an earlier month like 2026-12.
+const spent = (person, period) => person[period] ?? person.months?.[period] ?? 0
 
-function Person({ person, amount, most, all, day }) {
+function Person({ person, amount, all, months }) {
   const share = (100 * amount) / all
-  const earlier = Object.entries(person.months || {})
-    .filter(([month]) => month < day.slice(0, 7))
-    .sort(([a], [b]) => (a < b ? 1 : -1))
   return (
     <li>
       <details>
         <summary>
-          <b>
-            {person.name} <ChevronDown size={15} aria-hidden="true" />
-          </b>
-          <strong>{usd(amount, 2)}</strong>
-          <i aria-hidden="true">
-            <i style={{ width: (100 * amount) / most + '%' }} />
-          </i>
-          <small>
-            約 {hkd(amount)}
-            <span>佔 {share < 1 ? '<1' : Math.round(share)}%</span>
-          </small>
+          <span className="teamRow">
+            <b>
+              {person.name} <ChevronDown size={15} aria-hidden="true" />
+            </b>
+            <strong>{usd(amount, 2)}</strong>
+            <i aria-hidden="true">
+              <i style={{ width: share + '%' }} />
+            </i>
+            <small>
+              {hkd(amount)}
+              <span>佔 {share < 1 ? '<1' : Math.round(share)}%</span>
+            </small>
+          </span>
         </summary>
         <dl>
           {[
             ...periods.map(([key, label]) => [label, person[key]]),
-            ...earlier.map(([month, n]) => [monthName(month), n]),
+            ...months.filter((m) => person.months?.[m]).map((m) => [monthName(m), person.months[m]]),
           ].map(([label, n]) => (
             <div key={label}>
               <dt>{label}</dt>
               <dd>
-                {usd(n, 2)} <small>約 {hkd(n)}</small>
+                {usd(n, 2)} <small>{hkd(n)}</small>
               </dd>
             </div>
           ))}
@@ -200,11 +205,16 @@ export function TeamSpending() {
     return () => controller.abort()
   }, [ai, asked])
   const people = team?.people || []
-  const sum = (key) => people.reduce((n, x) => n + x[key], 0) + (key === 'total' ? team.other : 0)
+  const months = [...new Set(people.flatMap((x) => Object.keys(x.months || {})))]
+    .filter((m) => m < team.day.slice(0, 7))
+    .sort()
+    .reverse()
+  const sum = (key) => people.reduce((n, x) => n + spent(x, key), 0) + (key === 'total' ? team.other : 0)
   const all = team ? sum(period) : 0
-  const paying = people.filter((x) => x[period] > 0).sort((a, b) => b[period] - a[period])
-  const idle = people.filter((x) => !x[period])
-  const label = periods.find(([key]) => key === period)[1]
+  const paying = people.filter((x) => spent(x, period)).sort((a, b) => spent(b, period) - spent(a, period))
+  const idle = people.filter((x) => !spent(x, period))
+  const label = periods.find(([key]) => key === period)?.[1] || monthName(period)
+  const used = Math.round((team?.budget.used_usd || 0) * 1e6)
   return (
     <div className="studioRoom teamSpending" lang="zh-HK">
       <a className="link" href="#ai">
@@ -227,43 +237,58 @@ export function TeamSpending() {
             {periods.map(([key, name]) => (
               <button key={key} aria-pressed={period === key} onClick={() => choose(key)}>
                 <span>{name}</span>
-                <b>{usd(sum(key), 2)}</b>
-                <small>約 {hkd(sum(key))}</small>
+                <b>{usd(sum(key), sum(key) < 1e9 ? 2 : 0)}</b>
+                <small>{hkd(sum(key))}</small>
               </button>
             ))}
           </div>
+          {months.length > 0 && (
+            <select
+              className="teamMonths"
+              aria-label="以前每月"
+              value={months.includes(period) ? period : ''}
+              onChange={(e) => choose(e.target.value || 'total')}
+            >
+              <option value="">睇返以前每個月…</option>
+              {months.map((m) => (
+                <option key={m} value={m}>
+                  {monthName(m)}　{usd(sum(m), 2)}
+                </option>
+              ))}
+            </select>
+          )}
           <section className="panel">
             <h2>每人用咗幾多（{label}）</h2>
             {paying.length > 0 && (
               <ul className="teamPeople">
                 {paying.map((x) => (
-                  <Person
-                    key={x.name}
-                    person={x}
-                    amount={x[period]}
-                    most={paying[0][period]}
-                    all={all}
-                    day={team.day}
-                  />
+                  <Person key={x.name} person={x} amount={spent(x, period)} all={all} months={months} />
                 ))}
               </ul>
             )}
             {idle.length > 0 && (
               <p className="teamIdle">
-                {label}未用過：{idle.map((x) => x.name).join('、')}
+                {/* What somebody used before the count per person began is not known. */}
+                {period === 'total' ? '由 ' + slashes(team.since) + ' 起' : label}未用過：
+                {idle.map((x) => x.name).join('、')}
               </p>
             )}
-            {!people.length && <p>未有人登入過新版。同事下次登入就會出現喺度。</p>}
             {period === 'total' && team.other >= 5000 && (
               <p className="teamIdle">
                 另外 {usd(team.other, 2)} 分唔到係邊個：開始逐人計算之前嘅使費、更新時嘅試用，或者更新後未重新登入嘅同事。
               </p>
             )}
+            <p className="teamNote">
+              {people.length > 0
+                ? '名單只有 ' + slashes(team.since) + ' 起登入過嘅同事，其他人下次登入就會出現。'
+                : '未有人登入過新版。同事下次登入就會出現喺度。'}
+            </p>
           </section>
-          <Budget used={Math.round(team.budget.used_usd * 1e6)} limit={team.budget.limit_usd * 1e6} />
+          {/* Everybody's sum is in the budget as well, until the owner starts it again. */}
+          <Budget used={used} limit={team.budget.limit_usd * 1e6} restarted={sum('total') > used + 1000} />
           <p className="studioFoot">
-            {team.since && team.since.replaceAll('-', '/') + ' 開始逐人計算。'}
-            按每次實際用量同 OpenAI 公開價計，實際帳單以 OpenAI 為準。日期用香港時間。港元按 7.8 折算。撳人名可以睇每月金額。
+            按每次實際用量同 OpenAI 公開價計，實際帳單以 OpenAI 為準。日期用香港時間，港元按 7.8 折算。
+            {paying.length > 0 && '撳人名可以睇每月金額。'}
           </p>
         </>
       )}

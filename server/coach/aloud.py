@@ -249,6 +249,12 @@ async def read(connect, model: str, text: str, voice: str, slow: bool, usage: di
     tasks = [asyncio.ensure_future(piece(i, part)) for i, part in enumerate(pieces(text))]
     try:
         recordings = await asyncio.gather(*tasks)
+    except Refused as refusal:
+        # Usually the other parts are being refused as well. Their answers say so,
+        # and without them the estimates would be charged for nothing.
+        if not refusal.billed:
+            await asyncio.wait(tasks, timeout=2)
+        raise
     finally:
         for task in tasks:
             task.cancel()

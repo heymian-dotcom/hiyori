@@ -577,6 +577,12 @@ nav a .zhSub {
   justify-content: center;
   min-height: 52px;
 }
+@media (max-width: 840px) {
+  /* Its button stays above the navigation when the result scrolls into view. */
+  .coreVerdict {
+    scroll-margin-bottom: calc(76px + env(safe-area-inset-bottom));
+  }
+}
 .explain {
   display: flex;
   gap: 8px;

@@ -999,8 +999,8 @@ class Cloud:
         outcome = self.operator("viewer", "--name", name, answers=(0, 5))
         check(
             outcome == 0,
-            f"未搵到「{name}」呢個遊戲帳戶，所以未設定邊個可以睇全隊使費。其他嘢冇受影響。\n"
-            "請核對遊戲登入名（要登記過先得），改返個名再貼多次。",
+            f"未搵到「{name}」呢個遊戲帳戶，或者佢而家登入唔到（停用咗，或者派咗重設碼未用）。\n"
+            "邊個可以睇全隊使費冇改動，其他嘢亦冇受影響。請核對遊戲登入名，改返個名再試一次。",
         )
         print(f"已設定「{name}」可以睇全隊 AI 使費。重新登入遊戲，撳自己個頭像就見到入口。")
 
@@ -1452,6 +1452,7 @@ class Cloud:
                 if name:
                     check(re.fullmatch(LOGIN, name), "請核對登入名。")
                     self.appoint(name)
+                    print("如果見唔到入口，請先用更新指令將後端更新到最新版。")
                 else:
                     self.operator("viewer", "--nobody")
                     print("已取消。而家冇帳戶睇到全隊使費，每人仍然見到自己嗰份。")

@@ -22,7 +22,10 @@ const money = (mark, value, places) => {
 // One short answer costs a fraction of a cent, so small amounts keep four places.
 export const usd = (micro, places = micro < 1e6 ? 4 : 2) => money('US$', micro / 1e6, places)
 // Close enough to picture the amount: the rate is held between 7.75 and 7.85.
-export const hkd = (micro) => money('HK$', (micro / 1e6) * 7.8, 2)
+export const hkd = (micro) => {
+  const text = money('HK$', (micro / 1e6) * 7.8, 2)
+  return micro && !text.startsWith('<') ? '約 ' + text : text
+}
 
 // The sign-in already brings the sums, so that nothing has to be asked for them.
 export function createMeter(start) {
@@ -54,16 +57,28 @@ export function createMeter(start) {
     // What was paid in one round, or in one conversation.
     of: (key) => (key && paid.get(key)) || 0,
     // The learner asks for something. The voice that reads the answer belongs to the
-    // same round, and so does the dictation right before it.
+    // same round, and so does what was dictated right before it.
     begin(kind) {
-      if (round.kind !== 'listen' || kind === 'listen') round = {}
+      if (round.kind !== 'listen') round = {}
       round.kind = kind
       change({ round })
       return round
     },
+    // A room or a window opens, and nothing has been paid in it yet. Returns the way
+    // back, so that the page behind a window shows its own amount again.
+    clear() {
+      const before = round
+      round = { kind: '' }
+      change({ round })
+      return () => {
+        round = before
+        change({ round })
+      }
+    },
     // The conversation that requests belong to from now on.
     enter(key) {
       talk = key
+      meter.clear()
     },
     // Called when a request leaves, so that a late answer counts where it was asked.
     open(own = round) {

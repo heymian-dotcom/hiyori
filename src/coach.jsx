@@ -15,7 +15,7 @@ import {
 } from 'lucide-react'
 import { Help, useStudy } from './ui'
 import { memberClient } from './memberClient'
-import { Auth } from './aiContext'
+import { Auth, Paused } from './aiContext'
 import { activeCoach, CoachError, messages, send, states, submission, verifiedReply } from './coachClient'
 import { createMeter } from './spend'
 import { Cost } from './spendView'
@@ -102,7 +102,8 @@ export function CoachSession({ children }) {
     const timer = setTimeout(() => logout(true), Math.max(0, wait))
     return () => clearTimeout(timer)
   }, [session?.expires_at])
-  if (!enabled || (!member && !demo) || (member && !session?.coach_enabled)) return children
+  const paused = member && !session?.coach_enabled
+  if (!enabled || (!member && !demo) || (paused && !session?.spending?.viewer)) return children
   const leave = useRef(logout)
   leave.current = logout
   const value = {
@@ -122,9 +123,9 @@ export function CoachSession({ children }) {
     demoLogin,
   }
   return (
-    <Auth.Provider value={value}>
-      {children}
-    </Auth.Provider>
+    <Paused.Provider value={paused ? value : null}>
+      <Auth.Provider value={paused ? null : value}>{children}</Auth.Provider>
+    </Paused.Provider>
   )
 }
 
@@ -146,7 +147,7 @@ const demos = [
   ['unavailable', '利用停止'],
 ]
 
-function Privacy() {
+function Privacy({ priced }) {
   return (
     <div className="coachPrivacy">
       <p>
@@ -159,7 +160,8 @@ function Privacy() {
         quiet
         text={
           (demo ? '示範版只會喺本機對照指定例句，唔會連接 OpenAI。' : '') +
-          '連線版只會喺你確認同撳掣後，將今次答案同呢題嘅虛構資料交畀 OpenAI。唔好輸入真實客戶、合約或公司機密。唔會傳錄音或存檔，亦唔會改分。使費會記入你個帳戶，管理員見到金額，睇唔到內容。'
+          '連線版只會喺你確認同撳掣後，將今次答案同呢題嘅虛構資料交畀 OpenAI。唔好輸入真實客戶、合約或公司機密。唔會傳錄音或存檔，亦唔會改分。' +
+          (priced ? '使費計入團隊預算。你嘅登入名同金額會存入資料庫，管理員見到每人用咗幾多，睇唔到內容。' : '')
         }
       />
     </div>
@@ -261,6 +263,7 @@ function Panel({ id, goals, onRetry, session, login, logout, balance, expired, m
   const toggle = useRef()
   const retrying = useRef(false)
   const active = useRef(null)
+  const round = useRef(null)
   const outside = useRef(false)
   const size = [...answer].length
   const empty = !answer.replace(/[\s\u200b-\u200f\u2060\ufeff]/gu, '')
@@ -269,10 +272,10 @@ function Panel({ id, goals, onRetry, session, login, logout, balance, expired, m
   const ready = session && checked && !invalid && !pending && session.remaining_today !== 0
   useKeyboard(editor, block, open && !result)
 
+  // The service finishes and books what it has received. Only the wait ends here, so
+  // that the amount still arrives.
   function stop() {
-    const current = active.current
     active.current = null
-    current?.abort()
   }
   useLayoutEffect(() => stop, [])
   useLayoutEffect(() => {
@@ -346,7 +349,7 @@ function Panel({ id, goals, onRetry, session, login, logout, balance, expired, m
       let data
       if (grading) {
         data = submission(id, level, answer)
-        meter.begin('coach')
+        round.current = meter.begin('coach')
         // An interrupted request may still count. Never show a stale balance
         // on the next exercise if this panel unmounts before the reply.
         if (!unlimited) balance(null)
@@ -357,7 +360,7 @@ function Panel({ id, goals, onRetry, session, login, logout, balance, expired, m
         token: session?.token,
         data,
         scenario: grading ? scenario : null,
-        paid: grading ? meter.open() : null,
+        paid: grading ? meter.open(round.current) : null,
       })
       if (active.current !== controller) return
       if (grading) {
@@ -447,7 +450,7 @@ function Panel({ id, goals, onRetry, session, login, logout, balance, expired, m
               </button>
             </div>
           )}
-        {!result && <Privacy />}
+        {!result && <Privacy priced={!!meter.read().sums} />}
         {!session && demo && (
           <div className="coachLogin">
             <button type="button" disabled={!!pending} onClick={() => run('demo')}>
@@ -561,7 +564,7 @@ function Panel({ id, goals, onRetry, session, login, logout, balance, expired, m
             <small className="coachFoot">録音は送りません。添削を使わずに自己評価もできます。</small>
           </>
         )}
-        {submitted && !pending && <Cost place="inline" />}
+        {submitted && !pending && <Cost round={round.current} place="inline" />}
       </div>
     </section>
   )

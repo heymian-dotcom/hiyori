@@ -23,6 +23,10 @@ INVITE_RE = r"^[A-Za-z0-9_-]{24}$"
 GROUP_ID_RE = r"^[0-9a-f]{64}$"
 
 
+class NoSuchLearner(LookupError):
+    """Nobody can sign in with this name: not registered, blocked or waiting for a new password."""
+
+
 def handle(name: str) -> str:
     value = unicodedata.normalize("NFKC", name).strip()
     if not re.fullmatch(r"[\w.-]{2,24}", value) or not any(c.isalnum() for c in value):
@@ -128,26 +132,30 @@ class Members:
     def appoint(self, names: list[str]):
         """Operator only. These accounts, and no others, may see what everyone spends on AI.
         Bound to the account and not to the name, so nobody can take it over by registering."""
-        keys = [member_key(name) for name in names]
+        try:
+            keys = [member_key(name) for name in names]
+        except ValueError:
+            raise NoSuchLearner from None
 
         def change(tx):
             rows = [tx.get(key) for key in keys]
             if any(not row or row.get("blocked") for row in rows):
-                raise LookupError("No such learner")
+                raise NoSuchLearner
             tx.set("config/viewers", {"uids": [row["uid"] for row in rows]})
 
         self.store.run(change)
 
-    def _spending(self, tx, uid, now, since) -> dict:
+    def _spending(self, tx, uid, now) -> dict:
         """What this learner has spent, and whether the account may see the others."""
         viewers = (tx.get("config/viewers") or {}).get("uids", [])
-        return {**sums(tx.get("spending/" + uid), now), "since": since, "viewer": uid in viewers}
+        return {**sums(tx.get("spending/" + uid), now), "viewer": uid in viewers}
 
     def spending(self, token) -> dict:
         def look(tx):
             now = self.clock()
             uid, _ = self.ledger._person(tx, token, now, member_only=not self.ledger.everyone)
-            return self._spending(tx, uid, now, (tx.get("config/people") or {}).get("since"))
+            since = (tx.get("config/people") or {}).get("since")
+            return {**self._spending(tx, uid, now), "since": since}
 
         return self.store.run(look)
 
@@ -162,15 +170,17 @@ class Members:
 
         people = self.store.run(allowed)
         names = people.get("names", {})
-        rows = self.store.read(["spending/" + uid for uid in names])
+        rows = self.store.read(["config/budget", *("spending/" + uid for uid in names)])
         now = self.clock()
         team = []
         for uid, name in names.items():
             row = rows["spending/" + uid] or {}
             team.append({"name": name, **sums(row, now), "months": row.get("months", {})})
         budget = self.ledger.budget(fresh=True)
-        # Spent before the count per person began, or by the trial of an update.
-        other = round(budget["used_usd"] * 1e6) - sum(row["total"] for row in team)
+        # Spent before the count per person began, or by the trial of an update. What the
+        # team had used when the owner restarted the budget stays in the total.
+        used = round(budget["used_usd"] * 1e6) + (rows["config/budget"] or {}).get("earlier", 0)
+        other = used - sum(row["total"] for row in team)
         return {
             "day": now.astimezone(HK).date().isoformat(),
             "since": people.get("since"),
@@ -183,15 +193,18 @@ class Members:
         uid = row["uid"]
         now = self.clock()
         saved = tx.get("progress/" + uid)
+        enabled = self.coaching and (tx.get("config/coach") or {}).get("enabled") is True
+        _, remaining = self.ledger._balances(tx, uid, now)
         costs = {}
         if self.coaching:
+            costs = {"spending": self._spending(tx, uid, now)}
             # The name appears next to the amount in the overview, so it is kept once AI is in use.
+            # Read last: several people may sign in for the first time at the same moment, and
+            # Firestore repeats a transaction on its own only when the conflict shows at the end.
             people = tx.get("config/people") or {}
             since = people.get("since") or now.astimezone(HK).date().isoformat()
             names = people.get("names", {})
-            costs = {"spending": self._spending(tx, uid, now, since)}
-        enabled = self.coaching and (tx.get("config/coach") or {}).get("enabled") is True
-        _, remaining = self.ledger._balances(tx, uid, now)
+            costs["spending"]["since"] = since
         expires = now + timedelta(seconds=self.ledger.limits.session_seconds)
         tx.set(
             "sessions/" + digest(token),

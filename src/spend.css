@@ -42,6 +42,15 @@
 .madeLesson .aiCost.inline {
   display: none;
 }
+/* A window covers that line, so it keeps its own. */
+.studioRoom .modal .aiCost.inline,
+.madeLesson .modal .aiCost.inline {
+  display: flex;
+}
+/* What scrolls into view stays clear of this line. */
+.madeLesson .coreVerdict {
+  scroll-margin-top: calc(54px + env(safe-area-inset-top));
+}
 .paid {
   margin-left: 8px;
   font-size: 12.5px;
@@ -147,44 +156,50 @@
   border-top: 1px solid var(--line);
 }
 .teamPeople summary {
-  display: grid;
-  grid-template-columns: 1fr auto;
-  align-items: baseline;
-  gap: 5px 12px;
-  padding: 12px 0;
   list-style: none;
   cursor: pointer;
 }
 .teamPeople summary::-webkit-details-marker {
   display: none;
 }
-.teamPeople summary > b {
+.teamRow {
+  display: grid;
+  grid-template-columns: 1fr auto;
+  align-items: baseline;
+  gap: 5px 12px;
+  padding: 12px 0;
+}
+.teamRow > b {
   font-size: 17px;
   overflow-wrap: anywhere;
 }
-.teamPeople summary > b > svg {
+.teamRow > b > svg {
   color: var(--muted);
 }
-.teamPeople details[open] summary > b > svg {
+.teamPeople details[open] .teamRow > b > svg {
   transform: rotate(180deg);
 }
-.teamPeople summary > strong {
+.teamRow > strong {
   font-size: 17px;
   font-weight: 800;
   font-variant-numeric: tabular-nums;
 }
-.teamPeople summary > i {
+/* The whole track is everything that was spent in the period. */
+.teamRow > i {
   grid-column: 1 / -1;
   height: 8px;
+  overflow: hidden;
+  border-radius: 4px;
+  background: #dbe6f5;
 }
-.teamPeople summary > i > i {
+.teamRow > i > i {
   display: block;
   min-width: 3px;
   height: 8px;
   border-radius: 0 4px 4px 0;
   background: #3d6fb4;
 }
-.teamPeople summary > small {
+.teamRow > small {
   grid-column: 1 / -1;
   display: flex;
   justify-content: space-between;
@@ -202,18 +217,35 @@
 .teamPeople dl > div {
   display: flex;
   justify-content: space-between;
+  gap: 10px;
 }
 .teamPeople dt {
   color: #6f6157;
+  white-space: nowrap;
 }
 .teamPeople dd {
   margin: 0;
+  text-align: right;
   font-variant-numeric: tabular-nums;
 }
-.teamIdle {
+.teamIdle,
+.teamNote {
   margin-top: 12px;
   font-size: 14px;
   overflow-wrap: anywhere;
+}
+.teamMonths {
+  width: 100%;
+  min-height: 44px;
+  margin-top: 9px;
+  padding: 0 38px 0 14px;
+  border: 2px solid var(--line);
+  border-radius: 14px;
+  appearance: none;
+  background: #fff
+    url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' width='18' height='18'%3E%3Cpath fill='none' stroke='%233d6fb4' stroke-width='2.4' d='M6 9l6 6 6-6' /%3E%3C/svg%3E")
+    no-repeat right 13px center;
+  font-size: 16px;
 }
 .teamBudget {
   --fill: #3d6fb4;
@@ -264,6 +296,11 @@
   .mySpending dd b,
   .teamPeriods b {
     font-size: 16px;
+  }
+}
+@media (max-width: 340px) {
+  .teamPeriods b {
+    font-size: 14px;
   }
 }
 @media (prefers-reduced-motion: no-preference) {

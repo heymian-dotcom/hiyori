@@ -443,6 +443,13 @@
   border: 1.5px solid var(--line);
   box-shadow: 0 -4px 14px #6a4c2a12;
 }
+/* The newest answer scrolls to a place above the input and the navigation. */
+.talkEnd {
+  scroll-margin-bottom: 14px;
+}
+.talkReview {
+  scroll-margin-top: 10px;
+}
 .talkInput .row {
   gap: 8px;
   flex-wrap: wrap;
@@ -678,6 +685,9 @@
   }
   .talkInput {
     bottom: calc(66px + env(safe-area-inset-bottom));
+  }
+  .talkEnd {
+    scroll-margin-bottom: calc(76px + env(safe-area-inset-bottom));
   }
 }
 @media (max-width: 560px) {

@@ -101,6 +101,22 @@ async def test_a_failed_response_is_not_asked_for_again_or_counted(usage):
     assert reply.json()["code"] == "provider_error" and len(upstream.requests) == 1 and "cost" not in row
 
 
+async def test_a_long_text_costs_nothing_when_every_part_is_refused():
+    # The refusals do not arrive at the same moment. The first must not leave the others charged.
+    text = "友(とも)だちと駅(えき)で会(あ)って、いっしょに昼(ひる)ご飯(はん)を食(た)べました。" * 8
+    parts = len(aloud.pieces(text))
+    refusal = {"status": "failed", "status_details": FAULT, "usage": None, "seconds": 0}
+    async with Realtime(*({**refusal, "after": 0.05 * (i + 1)} for i in range(parts))) as upstream:
+        reply, row = await say(upstream, text)
+    assert parts > 2 and len(upstream.requests) == parts
+    assert reply.json()["code"] == "provider_error" and "cost" not in row
+    # Only one part was refused: what the others may have cost is still counted.
+    late = {"after": 4}
+    async with Realtime({**refusal, "after": 0.05}, *[late] * (parts - 1)) as upstream:
+        reply, row = await say(upstream, text)
+    assert reply.json()["code"] == "provider_error" and row["cost"] > 1000 * (parts - 1)
+
+
 async def test_a_fault_after_the_sound_began_still_counts():
     async with Realtime({"status": "failed", "status_details": FAULT}) as upstream:
         reply, row = await say(upstream)

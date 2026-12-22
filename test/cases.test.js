@@ -130,7 +130,8 @@ test('misses, retries and an unfinished puzzle survive serialization without reg
   r = JSON.parse(JSON.stringify(r))
   r = caseAction(r, 'remove', puzzle.order[0])
   assert.deepEqual(r.input, [])
-  for (const i of puzzle.order) r = caseAction(r, 'add', i)
+  // Some shuffled orders are natural Japanese too, so the wrong one is not left to chance.
+  for (const i of puzzle.order.slice().sort().reverse()) r = caseAction(r, 'add', i)
   r = caseAction(r, 'check')
   assert.equal(r.selected, 1)
   r = caseAction(r, 'retry')

@@ -23,8 +23,8 @@ test('small amounts stay visible, and nothing paid looks like nothing', () => {
   assert.equal(usd(125_000, 2), 'US$0.13')
   assert.equal(hkd(0), 'HK$0')
   assert.equal(hkd(300), '<HK$0.01')
-  assert.equal(hkd(2400), 'HK$0.02')
-  assert.equal(hkd(1e6), 'HK$7.80')
+  assert.equal(hkd(2400), '約 HK$0.02')
+  assert.equal(hkd(1e6), '約 HK$7.80')
 })
 
 test('one round holds the question, the voice and the dictation before it', () => {
@@ -40,11 +40,43 @@ test('one round holds the question, the voice and the dictation before it', () =
   const second = meter.begin('talk')
   assert.notEqual(second, round)
   assert.equal(meter.of(second), 0)
-  // Two dictations in a row are two rounds.
-  const first = meter.begin('listen')
+  // A sentence that was dictated twice belongs to the same reply.
+  meter.begin('listen')
   meter.open()('300,4900,4900,4900')
-  assert.notEqual(meter.begin('listen'), first)
-  assert.deepEqual(meter.read().sums, { today: 4900, month: 4900, total: 4900 })
+  meter.begin('listen')
+  meter.open()('200,5100,5100,5100')
+  assert.equal(meter.of(meter.begin('talk')), 500)
+  // A checked pronunciation has nothing to do with the question after it.
+  meter.begin('check')
+  meter.open()('300,5400,5400,5400')
+  assert.equal(meter.of(meter.begin('ask')), 0)
+  assert.deepEqual(meter.read().sums, { today: 5400, month: 5400, total: 5400 })
+})
+
+test('another room, window or conversation starts from nothing', () => {
+  const meter = createMeter()
+  const reply = meter.begin('talk')
+  meter.open()('2400,2400,2400,2400')
+  // A story that is read aloud in the next room is not a part of that reply.
+  const back = meter.clear()
+  assert.equal(meter.of(meter.read().round), 0)
+  meter.open()('1900,4300,4300,4300')
+  assert.equal(meter.of(meter.read().round), 1900)
+  assert.equal(meter.of(reply), 2400)
+  // The page behind a window that closes has its own amount again.
+  back()
+  assert.equal(meter.read().round, reply)
+  meter.open()('100,4400,4400,4400')
+  assert.equal(meter.of(reply), 2500)
+  // Something dictated and never sent stays in its conversation.
+  const [here, there] = [{}, {}]
+  meter.enter(here)
+  meter.begin('listen')
+  meter.open()('300,4700,4700,4700')
+  meter.enter(there)
+  assert.equal(meter.of(meter.begin('talk')), 0)
+  assert.equal(meter.of(here), 300)
+  assert.equal(meter.of(there), 0)
 })
 
 test('a late answer counts where it was asked', () => {

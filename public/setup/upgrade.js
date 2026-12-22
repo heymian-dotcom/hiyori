@@ -3,18 +3,26 @@ const byId = (id) => document.getElementById(id)
 const copy = byId('copy')
 const command = byId('command')
 const status = byId('status')
+function fragment() {
+  try {
+    return decodeURIComponent(location.hash)
+  } catch {
+    return ''
+  }
+}
 function update() {
-  // The optional third part is the game account that may see what everyone spends.
-  const parts = /^#([a-z][a-z0-9-]{4,28}[a-z0-9])\/(tokyo|hk)(?:\/([A-Za-z0-9_][A-Za-z0-9_.-]{1,23}))?$/.exec(
-    location.hash,
-  )
+  // The optional third part is the game account that may see what everyone spends. Its name
+  // can be Chinese or Japanese, but never holds a character that means something to a shell.
+  const parts =
+    /^#([a-z][a-z0-9-]{4,28}[a-z0-9])\/(tokyo|hk)(?:\/([\p{L}\p{N}_][\p{L}\p{N}_.-]{1,23}))?$/u.exec(fragment())
   byId('invalid').hidden = !!parts
   byId('update').hidden = !parts
   copy.disabled = !parts
   byId('project').textContent = parts?.[1] || '未選擇'
   byId('region').textContent = '未選擇'
   byId('viewer').textContent = parts?.[3] || ''
-  byId('viewerRow').hidden = !parts?.[3]
+  byId('viewerRow').hidden = byId('viewerHelp').hidden = !parts?.[3]
+  byId('done').textContent = parts?.[3] ? '已設定「' + parts[3] + '」可以睇全隊 AI 使費' : '新版學習服務已上線'
   byId('shell').removeAttribute('href')
   command.textContent = ''
   status.textContent = ''

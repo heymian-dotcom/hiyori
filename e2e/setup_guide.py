@@ -168,10 +168,19 @@ def guide(browser):
                 'python3 "$d/scripts/hiyori_cloud.py" demo-hiyori --region asia-northeast1 --upgrade-progress'
             )
             expect(p.locator("#viewerRow")).not_to_be_visible()
+            expect(p.locator("#done")).to_have_text("新版學習服務已上線")
+            expect(p.locator("#viewerHelp")).not_to_be_visible()
             fits(p)
-            # The same command can also say which account sees what everyone spends.
+            # The same command can also say which account sees what everyone spends. The page
+            # then names the line that comes last, because the update is online before it.
+            for typed in ("美怡", "%E7%BE%8E%E6%80%A1", "さくら"):
+                p.evaluate("name=>location.hash='demo-hiyori/tokyo/'+name", typed)
+                name = "さくら" if typed == "さくら" else "美怡"
+                expect(p.locator("#done")).to_have_text(f"已設定「{name}」可以睇全隊 AI 使費")
+                assert p.locator("#command").text_content().endswith(f" --upgrade-progress --viewer {name}")
             p.evaluate("location.hash='demo-hiyori/hk/Jun.L'")
             expect(p.locator("#viewerRow")).to_contain_text("Jun.L")
+            expect(p.locator("#viewerHelp")).to_be_visible()
             p.locator("#copy").click()
             expect(p.locator("#status")).to_contain_text("已複製" if enabled else "長按")
             assert p.evaluate("window.line" if enabled else "getSelection().toString()").endswith(
@@ -186,6 +195,11 @@ def guide(browser):
                 "tokyo/a;b",
                 "tokyo/$a",
                 "tokyo/Alex/x",
+                "tokyo/美怡;ls",
+                "tokyo/美怡$(ls)",
+                "tokyo/%E7%BE",
+                "tokyo/Al%0Aex",
+                "tokyo/Al%60ls%60",
             ]:
                 p.evaluate("part=>location.hash='demo-hiyori/'+part", bad)
                 expect(p.locator("#copy")).to_be_disabled()

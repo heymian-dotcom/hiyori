@@ -72,6 +72,7 @@ function Picker({ choose }) {
         goals: made.goals,
         opening: made.opening,
         starters: made.starters,
+        paid: task.round.current,
       })
   }
   return (
@@ -182,9 +183,10 @@ function Bubble({ turn, scene, voice }) {
   )
 }
 
-// paid marks what one reply cost, and bill the whole conversation.
+// paid marks what one reply cost, and bill the whole conversation. The conversation
+// begins with what making its scene has cost.
 const fresh = (s) => ({
-  bill: {},
+  bill: s.paid || {},
   turns: [{ who: 'you', text: s.opening.ja, zh: s.opening.zh, paid: {} }],
   hints: s.starters,
   goals: [false, false, false],
@@ -212,7 +214,9 @@ function Conversation({ scene, leave }) {
     return () => meter.enter(null)
   }, [meter, chat.bill])
   useEffect(() => {
-    end.current?.scrollIntoView({ block: 'nearest', behavior: 'smooth' })
+    // A new scene opens at its description, and a review at its beginning.
+    if (chat.turns.length === 1 && !task.busy && !task.error) return
+    end.current?.scrollIntoView({ block: chat.review ? 'start' : 'nearest', behavior: 'smooth' })
   }, [chat, task.busy])
   const history = (turns) => ({
     ...(scene.made ? { made: scene.made } : { scene: scene.id }),
@@ -305,10 +309,9 @@ function Conversation({ scene, leave }) {
           />
         )}
         <Problem code={task.error} />
-        <div ref={end} />
       </div>
       {chat.review ? (
-        <section className="panel talkReview">
+        <section className="panel talkReview" ref={end}>
           <h2>
             <Bilingual ja="会話の振り返り" zh="今次傾成點" /> <Rating n={chat.review.stars} />
           </h2>
@@ -326,7 +329,7 @@ function Conversation({ scene, leave }) {
             <PairLine key={x.ja} pair={x} />
           ))}
           <p lang="zh-HK">👉 {chat.review.next}</p>
-          <button className="primary" onClick={() => setChat(fresh(scene))}>
+          <button className="primary" onClick={() => setChat(fresh({ ...scene, paid: null }))}>
             <RefreshCcw size={17} /> もう一度話す
           </button>
           <button className="link" onClick={leave}>
@@ -393,6 +396,7 @@ function Conversation({ scene, leave }) {
           </div>
         </form>
       )}
+      {!chat.review && <div className="talkEnd" ref={end} />}
     </div>
   )
 }

@@ -109,3 +109,16 @@ def test_viewer_command_changes_nothing_for_an_unknown_account(monkeypatch, caps
     assert len(store.docs["config/viewers"]["uids"]) == 1
     assert run("--nobody") == 0 and store.docs["config/viewers"] == {"uids": []}
     assert run() == 2 and "uid" not in capsys.readouterr().out
+    # Waiting for a new password: nobody can sign in with this account at the moment.
+    members.invite("b" * 24, "Alex")
+    assert run("--name", "Alex") == 5
+    members.join(Join(name="Alex", password="synthetic-password", invite="b" * 24))
+    assert run("--name", "Alex") == 0
+
+    # The client reports a refused transaction as a ValueError. That is trouble with the
+    # access and says nothing about the account.
+    def refused(_):
+        raise ValueError("The transaction has no transaction ID")
+
+    monkeypatch.setattr(store, "run", refused)
+    assert run("--name", "Alex") == 1 and "access" in capsys.readouterr().err

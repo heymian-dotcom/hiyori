@@ -12,7 +12,9 @@ from realtime import Realtime
 from test_provider import output
 from test_studio import CLIP, ask
 
+from coach import ledger as books
 from coach import voices
+from coach.admin import set_budget
 from coach.api import create_app
 from coach.ledger import HK, Ledger, MemoryStore, book, sums
 from coach.members import Members
@@ -224,19 +226,58 @@ async def test_the_right_belongs_to_the_account_and_not_to_the_name():
         assert (await c.get("/v1/spend/team", headers=auth(r.json()["token"]))).status_code == 200
 
 
-async def test_spending_from_before_the_count_is_shown_apart():
-    team = Team(MemoryStore())
-    team.store.docs["config/spend-3"] = {"micro": 120_000}
+async def test_spending_from_before_the_count_is_shown_apart(stores):
+    team = Team(stores[0])
+    team.store.run(lambda tx: tx.set("config/spend-3", {"micro": 120_000}))
     async with web(team.app) as c:
         alex = await team.join(c, "Alex")
         team.members.appoint(["Alex"])
         r = await c.post("/v1/ai", headers=alex, json=ask("ask", request_id=team.id()))
-        seen = (await c.get("/v1/spend/team", headers=alex)).json()
-        assert abs(seen["other"] - 120_000) <= 100 and seen["people"][0]["total"] == spent(r)[0]
-        # After the owner restarts the budget there is less in it than people have spent.
-        for n in range(8):
-            team.store.docs[f"config/spend-{n}"] = {"micro": 0}
-        assert (await c.get("/v1/spend/team", headers=alex)).json()["other"] == 0
+        one = spent(r)[0]
+
+        async def seen(limit, used, total):
+            reply = (await c.get("/v1/spend/team", headers=alex)).json()
+            assert reply["people"][0]["total"] == total
+            assert abs(reply["other"] - 120_000) <= 100
+            assert reply["budget"]["limit_usd"] == limit
+            assert abs(reply["budget"]["used_usd"] * 1e6 - used) <= 100
+            # Learners are told the same budget and nothing about the overview.
+            status = (await c.get("/v1/ai/status", headers=alex)).json()
+            assert set(status["budget"]) == {"limit_usd", "used_usd"}
+
+        await seen(200, 120_000 + one, one)
+        # The owner starts the budget again. What was spent before does not disappear.
+        set_budget(team.ledger, 200, restart=True)
+        await seen(200, 0, one)
+        await c.post("/v1/ai", headers=alex, json=ask("ask", request_id=team.id()))
+        await seen(200, one, 2 * one)
+        # Another limit changes nothing else, and a second start adds to the first.
+        set_budget(team.ledger, 300)
+        await seen(300, one, 2 * one)
+        set_budget(team.ledger, 300, restart=True)
+        await seen(300, 0, 2 * one)
+
+
+async def test_the_list_of_names_is_read_last(monkeypatch):
+    """A whole team may sign in for the first time at the same moment. Firestore repeats a
+    transaction on its own only if the conflict with another one shows after the last read."""
+    team = Team(MemoryStore())
+    steps = []
+    for name in ("get", "set"):
+        original = getattr(books._MemoryTransaction, name)
+
+        def watched(self, key, *data, name=name, original=original):
+            steps.append((name, key))
+            return original(self, key, *data)
+
+        monkeypatch.setattr(books._MemoryTransaction, name, watched)
+    async with web(team.app) as c:
+        for begin in (team.join, team.login):
+            steps.clear()
+            await begin(c, "Mei")
+            last = max(i for i, (name, _) in enumerate(steps) if name == "get")
+            assert steps[last] == ("get", "config/people")
+            assert all(name == "set" for name, _ in steps[last + 1 :])
 
 
 async def test_somebody_who_was_signed_in_during_the_update_is_listed_after_the_next_sign_in():

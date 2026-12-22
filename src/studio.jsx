@@ -1,5 +1,5 @@
 // AI practice hub and the pieces shared by every activity.
-import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react'
+import React, { useCallback, useContext, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
 import {
   BookOpenText,
   Camera,
@@ -19,11 +19,11 @@ import {
   Sparkles,
 } from 'lucide-react'
 import { Bilingual, JP, Modal, Play, Star, resolve, simple, useStudy } from './ui'
-import { useAuth } from './aiContext'
+import { Auth, Paused, useAuth } from './aiContext'
 import { StudioError, compareSpeech, studioClient, studioMessages } from './studioClient'
 import { completeStudio, streak } from './study'
 import Recorder from './recorder'
-import { Cost, MySpending, TeamSpending } from './spendView'
+import { Cost, MySpending, TeamEntry, TeamSpending } from './spendView'
 import { Talk } from './studioTalk'
 import { Ask, Drills, Games, Lessons, Photos, Shadowing, Stories, Writing } from './studioRooms'
 import './studio.css'
@@ -62,6 +62,9 @@ export function useKept(key, initial) {
   ]
 }
 
+// A photo or a recording can still be stopped on its way. Anything else is answered and
+// booked by the service in any case, so the request goes on and brings its amount.
+const uploads = ['photo', 'listen', 'check']
 export function useTask() {
   const { meter } = useAuth()
   const ai = useAi()
@@ -73,12 +76,16 @@ export function useTask() {
   async function run(name, work) {
     if (active.current || !ai) return null
     const controller = new AbortController()
+    const { signal } = controller
     active.current = controller
     round.current = meter.begin(name)
     wait(name)
     warn('')
+    const stopped = new Promise((_, end) => {
+      signal.addEventListener('abort', () => end(new StudioError('cancelled')))
+    })
     try {
-      const result = await work({ signal: controller.signal })
+      const result = await Promise.race([work(uploads.includes(name) ? { signal } : {}), stopped])
       return active.current === controller ? result : null
     } catch (err) {
       const code = err instanceof StudioError ? err.message : 'unavailable'
@@ -92,6 +99,11 @@ export function useTask() {
       }
     }
   }
+  function stop() {
+    active.current?.abort()
+    active.current = null
+    wait('')
+  }
   return {
     ai,
     busy,
@@ -100,10 +112,11 @@ export function useTask() {
     run,
     round,
     ask: (kind, data, level = ai?.level) => run(kind, (options) => ai.ask(kind, level, data, options)),
+    stop,
+    // Asked for by the learner, who should know that it is not free.
     cancel: () => {
-      active.current?.abort()
-      active.current = null
-      wait('')
+      stop()
+      warn('cancelled')
     },
   }
 }
@@ -237,6 +250,7 @@ function Closed() {
           </li>
         ))}
       </ul>
+      <TeamEntry />
       {!member && (
         <button className="primary" onClick={() => lock(false, account.kind === 'guest')}>
           <Bilingual ja="ログイン画面へ" zh="去登入" />
@@ -249,7 +263,7 @@ function Closed() {
   )
 }
 
-function Consent({ agree }) {
+function Consent({ agree, meter }) {
   return (
     <section className="panel studioConsent">
       <LockKeyhole size={28} />
@@ -261,7 +275,12 @@ function Consent({ agree }) {
         <li>唔好輸入或者影到真實客戶、合約、病歷、證件或者公司機密。</li>
         <li>內容唔會寫入你嘅學習紀錄。關閉或者登出就會清走。你撳「保存」嘅課堂只留喺呢部機。</li>
         <li>AI 會出錯，評語同分數只供練習參考。對方把聲係電腦合成，唔係真人。</li>
-        <li>每次用 AI 都會計入團隊預算，金額即時顯示。管理員見到每人用咗幾多，睇唔到練習內容。</li>
+        {/* Not yet true while the service is older than the page. */}
+        {meter.read().sums && (
+          <li>
+            每次用 AI 都會計入團隊預算，金額即時顯示。你嘅登入名同金額會存入資料庫，管理員見到每人用咗幾多，睇唔到練習內容。
+          </li>
+        )}
       </ul>
       <p>
         送信した文字・録音・写真はOpenAIで処理されます。社外秘や個人情報は入れないでください。AIの声は合成音声です。
@@ -327,6 +346,7 @@ function Hub() {
           <>
             <br />
             團隊 AI 預算（估算）：已用 US${budget.used_usd.toFixed(2)} / {budget.limit_usd}
+            {budget.used_usd >= budget.limit_usd ? '，用完喇' : budget.used_usd >= budget.limit_usd * 0.8 && '，就嚟用完'}
           </>
         )}
       </p>
@@ -336,6 +356,14 @@ function Hub() {
 
 export function AiHub({ section, item }) {
   const auth = useAuth()
+  const paused = useContext(Paused)
+  useLayoutEffect(() => void auth?.meter.clear(), [])
+  if (paused && section === 'team')
+    return (
+      <Auth.Provider value={paused}>
+        <TeamSpending />
+      </Auth.Provider>
+    )
   if (!auth) return <Closed />
   if (!auth.session)
     return demo ? (
@@ -351,7 +379,7 @@ export function AiHub({ section, item }) {
       <Closed />
     )
   if (section === 'team') return <TeamSpending />
-  if (!auth.agreed) return <Consent agree={auth.agree} />
+  if (!auth.agreed) return <Consent {...auth} />
   const room = rooms.find(([id]) => id === section)
   if (!room) return <Hub />
   const Screen = room[5]
@@ -431,12 +459,14 @@ export function Answered({ data }) {
 
 function SentenceHelp({ sentence: raw }) {
   const task = useTask()
+  const { meter } = useAuth()
   const { user } = useStudy()
   const sentence = simple(resolve(raw, user))
   const [parts, setParts] = useState(null)
   const [answer, setAnswer] = useState(null)
   const [question, type] = useState('')
   const reward = useReward('ask')
+  useLayoutEffect(() => meter.clear(), [meter])
   async function explain() {
     const data = await task.ask('explain', { sentence })
     if (data) setParts(data)
@@ -496,7 +526,7 @@ export function AskAi({ sentence }) {
       </button>
       {open && (
         <Modal title="AIに聞く" close={() => set(false)}>
-          {auth.agreed ? <SentenceHelp sentence={sentence} /> : <Consent agree={auth.agree} />}
+          {auth.agreed ? <SentenceHelp sentence={sentence} /> : <Consent {...auth} />}
         </Modal>
       )}
     </>
@@ -547,7 +577,7 @@ function Checked({ target, hidden, onScore }) {
   const task = useTask()
   const [heard, set] = useState('')
   async function check(blob) {
-    const text = await task.run('listen', (options) => task.ai.listen(blob, options))
+    const text = await task.run('check', (options) => task.ai.listen(blob, options))
     if (!text) return
     set(text)
     onScore?.(compareSpeech(target, text).score)
@@ -566,7 +596,7 @@ function Checked({ target, hidden, onScore }) {
       {task.busy && <Working task={task} ja="聞き取っています…" zh="聽緊你講咩" />}
       <Problem code={task.error} />
       {heard && <SpeechResult target={target} heard={heard} hidden={hidden} />}
-      {heard && <Cost place="inline" />}
+      {(heard || task.error) && !task.busy && <Cost round={task.round.current} place="inline" />}
     </>
   )
 }

@@ -1251,6 +1251,8 @@ def test_the_menu_can_change_or_withdraw_who_sees_the_costs(cloud, monkeypatch, 
     cloud.command("viewer")
     assert cloud.admin == [("viewer", "--name", "Mei"), ("viewer", "--nobody")]
     assert "已設定「Mei」" in (out := capsys.readouterr().out) and "已取消" in out
+    # The menu may be newer than the service, which then has no such page yet.
+    assert "後端更新到最新版" in out
     with pytest.raises(installer.Stop, match="核對登入名"):
         cloud.command("viewer")
     # Numbers that guides already mention keep their meaning.

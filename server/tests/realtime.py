@@ -1,5 +1,6 @@
 """A local stand-in for OpenAI's Realtime API. It accepts only what the SDK's own types describe."""
 
+import asyncio
 import base64
 import json
 import struct
@@ -35,7 +36,8 @@ def sound(seconds: float, level=1000) -> bytes:
 
 class Realtime:
     """Each recording takes the next answer: None reads the text, a string says something else,
-    a dict changes the closing status, and an int refuses the connection or the request."""
+    a dict changes the closing status, and an int refuses the connection or the request.
+    "after" in a dict is how many seconds the answer takes."""
 
     def __init__(self, *answers):
         self.answers = list(answers)
@@ -66,6 +68,7 @@ class Realtime:
                 await send("error", error={"type": "server_error", "message": "synthetic"})
                 continue
             closing = dict(answer) if isinstance(answer, dict) else {}
+            await asyncio.sleep(closing.pop("after", 0))
             said = answer if isinstance(answer, str) else asked["text"]
             audio = sound(closing.pop("seconds", len(said) / 6 + 0.3))
             where = {"response_id": "resp_1", "item_id": "item_1", "output_index": 0, "content_index": 0}

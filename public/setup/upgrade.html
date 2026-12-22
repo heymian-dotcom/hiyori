@@ -13,7 +13,7 @@
     <title>日本語日和 · 更新後端</title>
     <link rel="icon" href="../art/shiba.webp" />
     <link rel="stylesheet" href="guide.css?v=7" />
-    <script defer src="upgrade.js?v=3"></script>
+    <script defer src="upgrade.js?v=4"></script>
   </head>
   <body>
     <main>
@@ -22,11 +22,11 @@
         <b lang="ja">日本語日和</b><span>管理員指引</span>
       </header>
       <h1>更新後端：每人 AI 使費</h1>
-      <p>只需管理員操作一次。沿用原有帳戶、遊戲網址同 AI 設定。請先提醒同事同步進度。</p>
+      <p>只需管理員操作一次。沿用原有帳戶、遊戲網址同 AI 設定。請先提醒同事同步進度，同埋話佢哋知：更新後，資料庫會記低每人嘅登入名同 AI 使費。</p>
       <div class="project">Google Cloud 項目<strong id="project">未選擇</strong></div>
       <div class="project">Cloud Run 地區<strong id="region">未選擇</strong></div>
       <div class="project" id="viewerRow" hidden>可以睇全隊使費嘅遊戲帳戶<strong id="viewer"></strong></div>
-      <p id="invalid" class="warning">請用包含項目同地區嘅管理員連結開啟。</p>
+      <p id="invalid" class="warning">請用包含項目同地區嘅管理員連結開啟。最尾如果加咗登入名，只可以有文字、數字、底線、點同連字號。</p>
       <section id="update" hidden>
         <button type="button" id="copy" disabled>1　複製更新指令</button>
         <p id="status" role="status"></p>
@@ -38,8 +38,9 @@
         <h2><span>3</span>貼上指令，撳 Enter</h2>
         <p>用原有 Google 管理帳戶登入。如有提示，核對項目再按「授權」。見到終端嘅 <kbd>$</kbd> 就貼上。仲喺舊選單就先輸入 <kbd>0</kbd> 離開。</p>
         <div class="note">
-          <b>見到「新版學習服務已上線」就完成</b>
+          <b>見到「<span id="done">新版學習服務已上線</span>」就完成</b>
           <p>保留畫面等幾分鐘。中途會用真 AI 將每種練習試一次，全部 ✓ 先會切換。斷線可以重貼同一條指令，會接續建置。成功後關閉舊遊戲分頁，再用原連結登入。</p>
+          <p id="viewerHelp" hidden>如果最後話「未搵到」呢個帳戶，後端其實已經更新好。改返呢個網址最尾嘅登入名，再複製指令貼多次就得，唔會重新建置。</p>
         </div>
         <a class="action" href="../?v=22#play">返回遊戲</a>
         <details>
