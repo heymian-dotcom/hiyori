@@ -67,8 +67,6 @@ class Upstream:
 
     async def __call__(self, request):
         self.requests.append(request)
-        if request.url.path == "/v1/audio/speech":
-            return httpx.Response(200, content=b"ID3" + b"\0" * 400, headers={"Content-Type": "audio/mpeg"})
         if request.url.path == "/v1/audio/transcriptions":
             return httpx.Response(200, json={"text": self.text})
         return httpx.Response(200, json=output(self.text))
@@ -118,7 +116,7 @@ async def test_wire_format_keeps_learner_text_out_of_instructions(kind, caplog):
     assert r.status_code == 200, r.text
     assert set(r.json()) == {"request_id", "remaining_today", "result"}
     sent = json.loads(upstream.requests[0].content)
-    assert len(upstream.requests) == 1
+    assert len(upstream.requests) == (2 if kind in ("lesson", "story", "drill") else 1)
     assert probe not in sent["instructions"] and probe in json.dumps(sent["input"], ensure_ascii=False)
     assert sent["store"] is False and sent["tools"] == [] and sent["text"]["format"]["strict"] is True
     assert "timeout" not in sent
@@ -313,23 +311,12 @@ def test_a_repeat_by_the_partner_is_not_held_against_the_learner():
         studio.verified(task, data, json.dumps(reply))
 
 
-async def test_speech_and_transcription_use_the_sdk_once_and_store_nothing():
+async def test_audio_requests_are_checked_and_a_recording_is_not_stored():
     s, upstream = live("コーヒーをください。")
     async with web(s.app) as c:
         token = await sign_in(c, s.code)
         h = auth(token)
-        body = {
-            "text": "会社(かいしゃ)で食(た)べます。",
-            "voice": "aoki",
-            "slow": True,
-            "request_id": request_id(),
-        }
-        r = await c.post("/v1/speech", headers=h, json=body)
-        assert r.status_code == 200 and r.headers["content-type"] == "audio/mpeg" and r.content[:3] == b"ID3"
-        assert r.headers["cache-control"] == "no-store"
-        sent = json.loads(upstream.requests[-1].content)
-        assert sent["input"] == "会社で食べます。" and sent["model"] == "gpt-4o-mini-tts"
-        assert sent["voice"] == voices.VOICES["aoki"][0]
+        body = {"text": "はい。", "voice": "aoki", "request_id": request_id()}
         for bad in ({"voice": "root"}, {"text": "字" * 421}, {"text": ""}, {"model": "x"}):
             r = await c.post("/v1/speech", headers=h, json={**body, "request_id": request_id(), **bad})
             assert r.status_code == 422
@@ -337,11 +324,13 @@ async def test_speech_and_transcription_use_the_sdk_once_and_store_nothing():
         r = await c.post("/v1/transcribe", headers=h, json=clip)
         assert r.status_code == 200 and r.json()["text"] == "コーヒーをください。"
         form = upstream.requests[-1].content
-        assert b'filename="speech.webm"' in form and b"gpt-4o-mini-transcribe" in form
+        assert b'filename="speech.webm"' in form and b"gpt-transcribe" in form
+        # This model takes a list. Sending the older single field as well is an error.
+        assert b'name="languages[]"\r\n\r\nja' in form and b'name="language"' not in form
         for bad in ({"type": "exe"}, {"audio": "%%%"}, {"audio": "A" * 65}):
             r = await c.post("/v1/transcribe", headers=h, json={**clip, "request_id": request_id(), **bad})
             assert r.status_code == 422
-    assert len(upstream.requests) == 2
+    assert len(upstream.requests) == 1
     assert "コーヒー" not in str(s.store.docs) and CLIP[:30] not in str(s.store.docs)
 
 
@@ -354,7 +343,7 @@ async def test_long_replies_can_continue_a_conversation():
         with pytest.raises(Problem):
             read("talk", {"scene": "cafe-order", "turns": bad})
     spoken = studio.Speech(text=long, voice="f1", request_id=request_id())
-    assert spoken.text == studio.plain(long)
+    assert studio.plain(spoken.text) == studio.plain(long)
 
 
 def test_an_empty_remark_does_not_discard_a_paid_reply():
@@ -448,7 +437,7 @@ def test_cost_estimates_follow_the_published_prices():
     # A model without a known price is counted high, never as free.
     assert voices.text_cost("gpt-9", usage) > 5_000_000
     assert voices.text_cost("gpt-9", usage, (1.0, 0.1, 2.0)) == 600_000 + 40_000 + 200_000 + 1
-    assert 0 < voices.speech_cost("はい", False) < voices.speech_cost("はい", True)
+    assert voices.listen_cost("gpt-transcribe", 60) == 4501 < voices.listen_cost("another", 60)
     from datetime import date
 
     rows = [
@@ -474,7 +463,11 @@ def test_settings_for_audio_models_price_and_budget(monkeypatch):
         monkeypatch.setenv(key, value)
     # A service deployed before the studio existed keeps its environment.
     config = Settings.from_env()
-    assert (config.speech_model, config.listen_model) == ("gpt-4o-mini-tts", "gpt-4o-mini-transcribe")
+    assert (config.speech_model, config.listen_model) == ("gpt-realtime-2.1-mini", "gpt-transcribe")
+    # The speech endpoint closes in January 2027. An old setting must not bring it back.
+    monkeypatch.setenv("OPENAI_SPEECH_MODEL", "gpt-4o-mini-tts")
+    assert Settings.from_env().speech_model == "gpt-realtime-2.1-mini"
+    monkeypatch.delenv("OPENAI_SPEECH_MODEL")
     assert config.limits.budget_usd == 200 and config.price is None
     monkeypatch.setenv("COACH_PRICE", "1/0.1/6")
     monkeypatch.setenv("COACH_BUDGET_USD", "50")

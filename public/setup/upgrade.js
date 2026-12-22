@@ -18,8 +18,10 @@ function update() {
   const region = city === 'tokyo' ? 'asia-northeast1' : 'asia-east2'
   byId('region').textContent = (city === 'tokyo' ? '東京 ' : '香港 ') + region
   byId('shell').href = 'https://shell.cloud.google.com/?show=terminal&project=' + project
+  // Only the service and its tools. The recordings are large and look like a hang.
   command.textContent =
-    'd=$(mktemp -d) && git clone -q --depth 1 https://github.com/heymian-dotcom/hiyori.git "$d" && python3 "$d/scripts/hiyori_cloud.py" ' +
+    'cd ~ && d=$(mktemp -d) && git clone --depth 1 --filter=blob:none --sparse https://github.com/heymian-dotcom/hiyori.git "$d" && ' +
+    'git -C "$d" sparse-checkout set server scripts && python3 "$d/scripts/hiyori_cloud.py" ' +
     project + ' --region ' + region + ' --upgrade-progress'
 }
 copy.addEventListener('click', async () => {

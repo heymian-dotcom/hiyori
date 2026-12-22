@@ -162,8 +162,10 @@ def guide(browser):
             p.locator("#copy").click()
             expect(p.locator("#status")).to_contain_text("已複製" if enabled else "長按")
             assert p.evaluate("window.line" if enabled else "getSelection().toString()") == (
-                'd=$(mktemp -d) && git clone -q --depth 1 https://github.com/heymian-dotcom/hiyori.git "$d" '
-                '&& python3 "$d/scripts/hiyori_cloud.py" demo-hiyori --region asia-northeast1 --upgrade-progress'
+                "cd ~ && d=$(mktemp -d) && git clone --depth 1 --filter=blob:none --sparse "
+                'https://github.com/heymian-dotcom/hiyori.git "$d" && '
+                'git -C "$d" sparse-checkout set server scripts && '
+                'python3 "$d/scripts/hiyori_cloud.py" demo-hiyori --region asia-northeast1 --upgrade-progress'
             )
             fits(p)
             p.evaluate("location.hash='demo-hiyori/tokyo;unsafe'")

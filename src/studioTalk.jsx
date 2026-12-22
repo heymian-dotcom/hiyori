@@ -186,7 +186,7 @@ const fresh = (s) => ({
 })
 
 function Conversation({ scene, leave }) {
-  const { p } = useStudy()
+  const { p, notify } = useStudy()
   const task = useTask()
   const reward = useReward('talk')
   const [chat, setChat] = useKept('talk:' + scene.id, fresh(scene))
@@ -210,7 +210,7 @@ function Conversation({ scene, leave }) {
     line = line.trim()
     if (!line || task.busy || full) return
     clip.stop()
-    const play = aloud ? reserveSound(p.speed) : stopSound
+    const play = aloud ? reserveSound(p.speed, notify) : stopSound
     const turns = [...chat.turns, { who: 'me', text: line }]
     showHints(false)
     const reply = await task.ask('talk', history(turns), scene.level)
@@ -227,7 +227,7 @@ function Conversation({ scene, leave }) {
       ending: reply.ending,
       review: null,
     })
-    if (aloud) task.ai.speak(reply.reply.ja, voice).then(play).catch(() => {})
+    if (aloud) task.ai.speak(reply.reply.ja, voice).then(play).catch(play.instead)
   }
   async function talk() {
     if (clip.recording) {

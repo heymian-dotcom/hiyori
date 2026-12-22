@@ -6,8 +6,9 @@ from pathlib import Path
 
 import httpx
 from openai import APIError, APIStatusError, APITimeoutError, AsyncOpenAI
+from websockets.exceptions import WebSocketException
 
-from . import studio, voices
+from . import aloud, studio, voices
 from .contracts import Feedback, Problem, Submission
 from .settings import Settings
 
@@ -42,7 +43,7 @@ class OpenAIProvider:
         if config.mode != "live" or not config.api_key or not config.model:
             raise RuntimeError("Live provider is not configured")
         # The SDK logs request options at DEBUG level. Keep request and response bodies out of logs.
-        for name in ("openai", "httpx", "httpcore"):
+        for name in ("openai", "httpx", "httpcore", "websockets"):
             logging.getLogger(name).setLevel(logging.WARNING)
         self.model = config.model
         self.speech_model = config.speech_model
@@ -93,34 +94,46 @@ class OpenAIProvider:
             raise Problem(422, "invalid_request")
         return params
 
-    def prepare_studio(self, task: studio.StudioRequest, data) -> dict:
-        kind = task.spec
+    def _structured(self, name, instructions, content, schema, tokens, seconds, effort) -> dict:
         params = {
             "model": self.model,
             "store": False,
             "stream": False,
-            "instructions": studio.instructions(task, data),
-            "input": [{"role": "user", "content": studio.content(data)}],
+            "instructions": instructions,
+            "input": [{"role": "user", "content": content}],
             "text": {
-                "format": {
-                    "type": "json_schema",
-                    "name": "hiyori_" + task.kind,
-                    "strict": True,
-                    "schema": studio.schema(kind),
-                }
+                "format": {"type": "json_schema", "name": "hiyori_" + name, "strict": True, "schema": schema}
             },
             "tools": [],
             "tool_choice": "none",
             "truncation": "disabled",
-            "max_output_tokens": kind.tokens,
-            "timeout": kind.seconds,
+            "max_output_tokens": tokens,
+            "timeout": seconds,
         }
         if self.model.startswith("gpt-5"):
-            params["reasoning"] = {"effort": kind.effort}
+            params["reasoning"] = {"effort": effort}
+        return params
+
+    def prepare_studio(self, task: studio.StudioRequest, data) -> dict:
+        kind = task.spec
+        params = self._structured(
+            task.kind,
+            studio.instructions(task, data),
+            studio.content(data),
+            studio.schema(kind),
+            kind.tokens,
+            kind.seconds,
+            kind.effort,
+        )
         size = len(compact(params).encode()) - (len(data.image) if task.kind == "photo" else 0)
         if size > MAX_STUDIO_BYTES:
             raise Problem(422, "invalid_request")
         return params
+
+    def prepare_check(self, paper: dict, seconds: float) -> dict:
+        """The questions of a finished reply, for a second request that does not know the answers."""
+        schema = studio.Verdicts.model_json_schema()
+        return self._structured("check", studio.EXAMINER, compact(paper), schema, 2000, seconds, "low")
 
     @staticmethod
     def _failed(exc, usage) -> Problem:
@@ -131,23 +144,28 @@ class OpenAIProvider:
             usage.pop("cost", None)
         return Problem(502, "provider_error")
 
+    def _line(self):
+        """One Realtime connection. It carries only what a single recording needs."""
+        return self.client.realtime.connect(
+            model=self.speech_model,
+            websocket_connection_options={
+                "open_timeout": 8,
+                "close_timeout": 1,
+                "max_size": 4_000_000,
+                # Like the HTTP client: never through a proxy from the environment.
+                "proxy": None,
+            },
+        )
+
     async def speak(self, request: studio.Speech, usage: dict) -> bytes:
-        voice, manner = voices.VOICES[request.voice]
-        text = request.text
-        # The speech endpoint returns audio only, without token counts.
-        usage["cost"] = voices.speech_cost(text, request.slow)
         try:
-            result = await self.client.audio.speech.create(
-                model=self.speech_model,
-                voice=voice,
-                input=text,
-                instructions=voices.STYLE + manner + (voices.SLOW if request.slow else ""),
-                response_format="mp3",
-                timeout=25,
+            data = await aloud.read(
+                self._line, self.speech_model, request.text, request.voice, request.slow, usage
             )
-            data = result.content
-        except APIError as exc:
-            raise self._failed(exc, usage) from None
+        except aloud.Misread:
+            raise Problem(502, "misread") from None
+        except (aloud.Refused, WebSocketException, OSError):
+            raise Problem(502, "provider_error") from None
         if not 200 < len(data) < 4_000_000:
             raise Problem(502, "provider_error")
         return data
@@ -155,14 +173,18 @@ class OpenAIProvider:
     async def listen(self, audio: bytes, kind: str, usage: dict) -> str:
         # The transcript may not report a length. Judge it from the size, at a
         # modest bit rate, and never record less than the game's half minute.
-        usage["cost"] = voices.listen_cost(max(30, len(audio) * 8 / 48_000))
+        usage["cost"] = voices.listen_cost(self.listen_model, max(30, len(audio) * 8 / 48_000))
+        # Newer models take a list of languages instead of a single one.
+        newer = self.listen_model.startswith("gpt-transcribe")
+        options = (
+            {"extra_body": {"languages": ["ja"]}} if newer else {"language": "ja", "response_format": "json"}
+        )
         try:
             result = await self.client.audio.transcriptions.create(
                 model=self.listen_model,
                 file=("speech." + kind, audio, "audio/" + kind),
-                language="ja",
-                response_format="json",
                 timeout=22,
+                **options,
             )
         except APIError as exc:
             raise self._failed(exc, usage) from None

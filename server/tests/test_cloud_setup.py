@@ -3,6 +3,7 @@
 import importlib.util
 import json
 import os
+import sys
 from pathlib import Path
 from types import SimpleNamespace
 
@@ -21,6 +22,7 @@ class Fake(installer.Cloud):
         super().__init__(PROJECT, region)
         self.calls = []
         self.admin = []
+        self.trial = 0
         self.created = None
         self.linked = True
         self.versions = []
@@ -30,8 +32,11 @@ class Fake(installer.Cloud):
     def build(self):
         return self.tag
 
-    def operator(self, *args):
+    def operator(self, *args, answers=(0,)):
         self.admin.append(args)
+        outcome = self.trial if args[0] == "try-ai" else 0
+        assert outcome in answers
+        return outcome
 
     def g(self, *args, optional=False):
         self.calls.append(args)
@@ -993,6 +998,7 @@ def test_group_check_requires_verified_state_only(monkeypatch, state):
 
 
 def update_fixture(cloud, monkeypatch, tmp_path, *, changed=False, broken=False):
+    """A small Cloud Run: revisions, tags and one share of traffic."""
     import copy
 
     monkeypatch.setattr(installer, "public_revision", lambda: REVISION)
@@ -1001,50 +1007,69 @@ def update_fixture(cloud, monkeypatch, tmp_path, *, changed=False, broken=False)
     cloud.home = tmp_path / "private"
     cloud.admin.clear()
     cloud.calls.clear()
-    original = cloud.created
-    base = original["status"]["latestReadyRevisionName"]
-    candidate = "hiyori-coach-00002-abc"
-    tag = "skills-" + REVISION[:12]
-    staged_url = URL.replace("https://", "https://" + tag + "---")
-    cloud.extra[("builds", "list")] = [remote_job(cloud)]
-    cloud.extra[("builds", "describe")] = remote_job(cloud)
+    base = cloud.created["status"]["latestReadyRevisionName"]
+    before = cloud.created["spec"]["template"]["spec"]["containers"][0]["image"]
+    images = {base: before}
     g = cloud.g
-    staged = False
-    activated = False
+
+    def address(tag):
+        return URL.replace("https://", "https://" + tag + "---")
+
+    def serving():
+        return next(t["revisionName"] for t in cloud.created["status"]["traffic"] if t.get("percent"))
+
+    # The first deployment sends traffic to whatever is newest.
+    cloud.created["status"]["traffic"] = [dict(revisionName=base, percent=100, latestRevision=True)]
 
     def intercept(*args, **kwargs):
-        nonlocal activated, staged
+        options = dict(a.split("=", 1) for a in args if a.startswith("--") and "=" in a)
+        if args[:2] == ("builds", "list"):
+            return [remote_job(cloud)]
+        if args[:2] == ("builds", "describe"):
+            return remote_job(cloud)
+        if args[:3] == ("run", "revisions", "describe"):
+            return {"metadata": {"name": args[3]}, "spec": {"containers": [{"image": images[args[3]]}]}}
         if args[:3] == ("run", "services", "update"):
-            assert not staged and "--no-traffic" in args and "--tag=" + tag in args
+            assert "--no-traffic" in args
             assert all("env-vars" not in a and "secret" not in a for a in args)
-            cloud.created = copy.deepcopy(original)
-            image = next(a.split("=", 1)[1] for a in args if a.startswith("--image="))
+            name = f"hiyori-coach-0000{len(images) + 1}-abc"
+            images[name] = options["--image"]
+            old = cloud.created["status"]["traffic"]
+            rows = [dict(revisionName=serving(), percent=100), *(t for t in old if t.get("tag"))]
+            if "--tag" in options:
+                tag = options["--tag"]
+                rows.append(dict(revisionName=name, tag=tag, url=address(tag)))
+            cloud.created = copy.deepcopy(cloud.created)
             container = cloud.created["spec"]["template"]["spec"]["containers"][0]
-            container["image"] = image
+            container["image"] = images[name]
             if changed:
                 container["env"].append({"name": "OPENAI_MODEL", "value": "changed"})
             cloud.created["status"].update(
-                latestReadyRevisionName=candidate,
-                latestCreatedRevisionName=candidate,
-                traffic=[
-                    dict(revisionName=base, percent=100),
-                    dict(revisionName=candidate, tag=tag, url=staged_url),
-                ],
+                latestReadyRevisionName=name, latestCreatedRevisionName=name, traffic=rows
             )
-            staged = True
         if args[:3] == ("run", "services", "update-traffic"):
-            assert staged and not broken and not changed
-            assert "--to-latest" in args and "--remove-tags=" + tag in args
-            assert cloud.admin[-1][0] == "snapshot-progress"
+            assert "--to-latest" in args
+            name = cloud.created["status"]["latestReadyRevisionName"]
+            if images[name] != before:
+                # Never before a backup and a real trial of exactly this version.
+                assert not broken and not changed
+                staged = next(t["url"] for t in cloud.created["status"]["traffic"] if t.get("tag"))
+                assert [a[0] for a in cloud.admin[-2:]] == ["snapshot-progress", "try-ai"]
+                assert cloud.admin[-1][1:] == ("--url", staged, "--previous", URL)
             cloud.created["status"]["traffic"] = [
-                dict(revisionName=candidate, percent=100, latestRevision=True)
+                dict(revisionName=name, percent=100, latestRevision=True),
+                *(
+                    t
+                    for t in cloud.created["status"]["traffic"]
+                    if t.get("tag") and t["tag"] != options.get("--remove-tags")
+                ),
             ]
-            activated = True
         return g(*args, **kwargs)
 
     def probe(url):
-        assert url in [URL, staged_url]
-        return "unlimited", activated or (url == staged_url and not broken)
+        rows = cloud.created["status"]["traffic"]
+        name = serving() if url == URL else next(t["revisionName"] for t in rows if t.get("url") == url)
+        return "unlimited", images[name] != before and not broken
 
     monkeypatch.setattr(cloud, "g", intercept)
     monkeypatch.setattr(installer, "progress_policy", probe, raising=False)
@@ -1058,8 +1083,63 @@ def test_safe_progress_rollout_has_no_invite_secret_or_iam_mutations(cloud, monk
     assert commands.count(("run", "services", "update")) == 1
     assert commands.count(("run", "services", "update-traffic")) == 1
     assert not any("add-iam-policy-binding" in a or a[0] == "secrets" for a in cloud.calls)
-    assert [a[0] for a in cloud.admin] == ["snapshot-progress"]
+    assert [a[0] for a in cloud.admin] == ["snapshot-progress", "try-ai"]
     assert cloud.service()["version"] == "3"
+
+
+def moves(cloud, command):
+    return sum(a[:3] == ("run", "services", command) for a in cloud.calls)
+
+
+def test_a_feature_that_fails_in_both_versions_does_not_stop_the_update(cloud, monkeypatch, tmp_path, capsys):
+    update_fixture(cloud, monkeypatch, tmp_path)
+    cloud.trial = 3
+    cloud.upgrade_progress()
+    assert "舊版一樣用唔到" in capsys.readouterr().out
+    assert moves(cloud, "update") == moves(cloud, "update-traffic") == 1
+
+
+@pytest.mark.parametrize("fixed_by_a_new_commit", [True, False])
+def test_a_feature_that_got_worse_puts_everything_back(cloud, monkeypatch, tmp_path, fixed_by_a_new_commit):
+    update_fixture(cloud, monkeypatch, tmp_path)
+    before = cloud.service()
+    cloud.trial = 4
+    with pytest.raises(installer.Stop, match="冇切換"):
+        cloud.upgrade_progress()
+    # Same image, settings and traffic as before: the menu works and nothing is left over.
+    after = cloud.service()
+    assert {**after, "revision": None} == {**before, "revision": None}
+    assert [t.get("tag") for t in cloud.created["status"]["traffic"]] == [None]
+    if fixed_by_a_new_commit:
+        monkeypatch.setattr(installer, "public_revision", lambda: "c" * 40)
+        monkeypatch.setattr(sys.modules[__name__], "REVISION", "c" * 40)
+    cloud.trial = 0
+    cloud.upgrade_progress()
+    assert cloud.service()["image"] != before["image"]
+    cloud.upgrade_progress()
+    assert moves(cloud, "update") == 3
+
+
+def test_an_update_interrupted_by_a_newer_commit_starts_again_cleanly(cloud, monkeypatch, tmp_path, capsys):
+    update_fixture(cloud, monkeypatch, tmp_path)
+    original = cloud.operator
+
+    def interrupted(*_, **__):
+        raise installer.Stop("line dropped")
+
+    monkeypatch.setattr(cloud, "operator", interrupted)
+    with pytest.raises(installer.Stop, match="line dropped"):
+        cloud.upgrade_progress()
+    # The menu says what to do instead of blaming the service.
+    with pytest.raises(installer.Stop, match="重貼更新指令"):
+        cloud.service()
+    monkeypatch.setattr(cloud, "operator", original)
+    monkeypatch.setattr(installer, "public_revision", lambda: "c" * 40)
+    monkeypatch.setattr(sys.modules[__name__], "REVISION", "c" * 40)
+    cloud.upgrade_progress()
+    assert "先還原" in capsys.readouterr().out
+    assert [t.get("tag") for t in cloud.created["status"]["traffic"]] == [None]
+    assert cloud.service()["image"].endswith("c" * 40) or cloud.service()["image"] != cloud.tag
 
 
 @pytest.mark.parametrize("error", ["changed", "broken", "snapshot"])
@@ -1067,7 +1147,7 @@ def test_safe_progress_rollout_refuses_invalid_service_or_failed_backup(cloud, m
     update_fixture(cloud, monkeypatch, tmp_path, changed=error == "changed", broken=error == "broken")
     if error == "snapshot":
 
-        def fail(*_):
+        def fail(*_, **__):
             raise installer.Stop("no safe backup")
 
         monkeypatch.setattr(cloud, "operator", fail)
@@ -1090,7 +1170,7 @@ def test_cold_start_or_reconnect_reuses_staged_revision(cloud, monkeypatch, tmp_
     update_fixture(cloud, monkeypatch, tmp_path)
     original = cloud.operator
 
-    def interrupted(*_):
+    def interrupted(*_, **__):
         raise installer.Stop("interrupted")
 
     monkeypatch.setattr(cloud, "operator", interrupted)
@@ -1100,6 +1180,47 @@ def test_cold_start_or_reconnect_reuses_staged_revision(cloud, monkeypatch, tmp_
     cloud.upgrade_progress()
     assert sum(a[:3] == ("run", "services", "update") for a in cloud.calls) == 1
     assert sum(a[:3] == ("run", "services", "update-traffic") for a in cloud.calls) == 1
+
+
+def test_admin_tool_answers_are_checked_and_ctrl_c_lets_it_clean_up(monkeypatch, tmp_path):
+    import hashlib
+
+    app = installer.Cloud(PROJECT)
+    app.home = tmp_path / "private"
+    files = sorted(installer.SERVER.glob("requirements*.txt"))
+    stamp = hashlib.sha256(b"".join(f.read_bytes() for f in files)).hexdigest()[:16]
+    tools = app.home / ("tools-" + stamp)
+    (tools / "bin").mkdir(parents=True)
+    app.home.chmod(0o700)
+    (tools / "ready").touch()
+    python = tools / "bin" / "python"
+    python.write_text("#!/bin/sh\nexit 3\n")
+    python.chmod(0o700)
+    assert app.operator("try-ai", answers=(0, 3, 4)) == 3
+    with pytest.raises(installer.Stop):
+        app.operator("usage")
+    waits = []
+
+    class Child:
+        def __init__(self, *args, **kwargs):
+            pass
+
+        def __enter__(self):
+            return self
+
+        def __exit__(self, *args):
+            pass
+
+        def wait(self, timeout=None):
+            waits.append(timeout)
+            if len(waits) == 1:
+                raise KeyboardInterrupt
+            return 1
+
+    monkeypatch.setattr(installer.subprocess, "Popen", Child)
+    with pytest.raises(KeyboardInterrupt):
+        app.operator("try-ai")
+    assert waits == [None, 10]
 
 
 def test_upgrade_cli_preserves_service_and_does_not_launch_setup(monkeypatch):

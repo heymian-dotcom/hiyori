@@ -51,7 +51,8 @@ MODEL = "gpt-5.4-mini-2026-03-17"
 # The newest record format in server/coach/progress.py. An upgrade is complete
 # only when the live address reports it.
 RECORD = "3"
-STUDIO = "2"  # VERSION in server/coach/studio.py
+STUDIO = "3"  # VERSION in server/coach/studio.py
+STAGED = r"skills-[0-9a-f]{12}"  # Tag of a version that has no traffic yet.
 # Settings an owner may add in Cloud Run. Reconnecting OpenAI must not drop them.
 OPTIONAL = ("COACH_BUDGET_USD", "COACH_PRICE", "OPENAI_SPEECH_MODEL", "OPENAI_LISTEN_MODEL")
 API = ("iam", "cloudresourcemanager", "run", "artifactregistry", "firestore", "secretmanager")
@@ -593,18 +594,24 @@ class Cloud:
         revision = status.get("latestReadyRevisionName")
         traffic = [t for t in status.get("traffic", []) if t.get("percent") not in (None, 0, "0")]
         candidate = {}
-        if stage and len(traffic) == 1 and traffic[0].get("revisionName") not in (None, revision):
-            tagged = next((t for t in status.get("traffic", []) if t.get("tag") == stage), {})
+        # An update that was interrupted, or tried and not accepted.
+        waiting = [t for t in status.get("traffic", []) if re.fullmatch(STAGED, t.get("tag") or "")]
+        pinned = len(traffic) == 1 and traffic[0].get("revisionName") not in (None, revision)
+        if pinned and (stage or waiting):
+            tagged = waiting[0] if len(waiting) == 1 else {}
             url = tagged.get("url", "")
             check(
                 re.fullmatch(SERVICE_URL, url)
-                and url.startswith("https://" + stage + "---")
+                and url.startswith("https://" + tagged["tag"] + "---")
                 and tagged.get("revisionName") == revision
                 and tagged.get("percent") in (None, 0, "0")
                 and re.fullmatch(r"hiyori-coach-[a-z0-9-]+", traffic[0].get("revisionName", "")),
                 "另一個版本仲未完成部署，原有流量保持不變。請核對 Cloud Run。",
             )
-            candidate = {"preview": url, "serving": traffic[0]["revisionName"]}
+            check(stage, "上次更新未完成，同事照用緊舊版。請重貼更新指令，會接住做或者還原。")
+            candidate = {"serving": traffic[0]["revisionName"]}
+            # One staged by another commit cannot be continued. It has to go first.
+            candidate |= {"preview": url} if tagged["tag"] == stage else {"stale": tagged["tag"]}
         check(
             ready.get("status") == "True"
             and revision
@@ -988,6 +995,10 @@ class Cloud:
         tag = "skills-" + revision[:12]
         state = self.service(stage=tag)
         check(state, "未搵到原有帳戶服務。請確認項目同地區。")
+        if "stale" in state:
+            print("上次有個更新未完成，先還原到而家用緊嘅版本。", flush=True)
+            self.put_back(state["serving"], state["stale"])
+            state = self.service(stage=tag)
         url, mode = state["url"], state["mode"]
         health(url, mode)
         previous_policy, ready = progress_policy(url)
@@ -1034,6 +1045,8 @@ class Cloud:
         filename = "progress-" + staged["serving"] + "-" + secrets.token_hex(5) + ".secret"
         self.operator("snapshot-progress", "--out", str(folder / filename))
         print("已備份。請私人保管，唔好分享。", folder / filename, flush=True)
+        if mode == "live" and previous_policy != "disabled":
+            self.try_ai(staged, tag)
         check(
             progress_policy(url) == (previous_policy, False) and self.service(stage=tag) == staged,
             "驗證期間原有設定有變更，未切換流量。",
@@ -1059,6 +1072,48 @@ class Cloud:
             "未能核對正式網址，請重跑同一指令。保留已更新嘅存檔。",
         )
         print("新版學習服務已上線。請重新開啟遊戲。", url)
+
+    def put_back(self, serving, tag):
+        """Make the version that serves everyone the newest one again. Nobody notices."""
+        row = self.g("run", "revisions", "describe", serving, self.location)
+        containers = (row.get("spec") or {}).get("containers") or [{}]
+        image = containers[0].get("image", "")
+        check(
+            row.get("metadata", {}).get("name") == serving
+            and len(containers) == 1
+            and re.fullmatch(
+                re.escape(self.repository) + r"(?::[a-zA-Z0-9._-]+|@sha256:[0-9a-f]{64})", image
+            ),
+            "核對唔到而家用緊嘅映像，未作任何改動。同事照用舊版。",
+        )
+        self.g("run", "services", "update", NAME, self.location, "--image=" + image, "--no-traffic")
+        self.g(
+            "run", "services", "update-traffic", NAME, self.location, "--to-latest", "--remove-tags=" + tag
+        )
+        state = self.service()
+        check(state and state["image"] == image, "還原未能確認，請重貼同一條指令。")
+        health(state["url"], state["mode"])
+
+    def try_ai(self, staged, tag):
+        """Every AI feature once, for real, while colleagues still use the previous version."""
+        preview, url = staged["preview"], staged["url"]
+        print("用真 AI 逐樣試一次新版，大約一分鐘，成本約 0.1 美元。同事仲用緊舊版，唔受影響。", flush=True)
+        outcome = self.operator("try-ai", "--url", preview, "--previous", url, answers=(0, 3, 4))
+        if outcome == 4:
+            self.put_back(staged["serving"], tag)
+        check(
+            outcome != 4,
+            "上面有 ✕ 嘅功能喺舊版仲用得，所以冇切換，已經還原，同事照用舊版。\n"
+            "如果係「朗讀同聽寫」，請喺 OpenAI 項目嘅 Limits 頁確認容許 gpt-realtime-2.1-mini 同 "
+            "gpt-transcribe，再貼多次同一條指令。其他情況請影相俾開發者睇。\n"
+            "https://platform.openai.com/settings/organization/projects",
+        )
+        if outcome:
+            print(
+                "有 ✕ 嘅功能喺舊版一樣用唔到，唔關今次更新事。繼續更新，完成後請影相俾開發者睇。", flush=True
+            )
+        else:
+            print("AI 功能全部正常。", flush=True)
 
     def deploy(self, image, version=None, model=MODEL):
         values = {
@@ -1135,7 +1190,7 @@ class Cloud:
         print("只喺 Google 嘅 Secret 值欄輸入學習專用 OpenAI API Key，唔好貼入終端或對話。")
         print("加好之後用選項 2 接駁。未有密鑰亦可以先建立獨立帳戶。")
 
-    def operator(self, *args):
+    def operator(self, *args, answers=(0,)):
         # Use the person's existing Google Application Default Credentials.
         # Never download a service-account key, clone credentials or print tokens.
         package_files = sorted(SERVER.glob("requirements*.txt"))
@@ -1184,8 +1239,18 @@ class Cloud:
         for key in list(env):
             if key.startswith(("OPENAI_", "FIRESTORE_EMULATOR", "GOOGLE_SDK_PYTHON_LOGGING")):
                 del env[key]
-        result = subprocess.run([str(python), "-m", "coach.admin", *args], env=env, cwd=SERVER)
-        check(result.returncode == 0, "操作未確認。請核對 Google Cloud Shell 授權、帳戶名稱同資料庫權限。")
+        with subprocess.Popen([str(python), "-m", "coach.admin", *args], env=env, cwd=SERVER) as child:
+            try:
+                code = child.wait()
+            except KeyboardInterrupt:
+                # It received the same signal. Let it withdraw a temporary code first.
+                try:
+                    child.wait(10)
+                except subprocess.TimeoutExpired:
+                    child.kill()
+                raise
+        check(code in answers, "操作未確認。請核對 Google Cloud Shell 授權、帳戶名稱同資料庫權限。")
+        return code
 
     def secret_version(self):
         meta = self.g("secrets", "describe", SECRET)

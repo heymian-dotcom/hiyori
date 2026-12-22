@@ -320,6 +320,23 @@ def create_app(config: Settings | None = None, *, ledger=None, provider=None, le
             return token, raw, StudioDemo(request.headers.get("x-hiyori-demo", "normal"))
         return token, raw, provider
 
+    async def second_look(service, kind, made, usage, seconds):
+        """Someone without the key solves every question that was just written."""
+        paper, key = studio.exam(kind, made)
+        prepare = getattr(service, "prepare_check", None)
+        if not key or not prepare or seconds < 4:
+            return made
+        extra = {}
+        try:
+            async with asyncio.timeout(seconds):
+                text = await service.generate(prepare(paper, seconds), extra)
+        except (Problem, TimeoutError):
+            return made  # The learner should not lose a finished lesson over this.
+        finally:
+            for name, value in extra.items():
+                usage[name] = usage.get(name, 0) + value
+        return studio.without_doubt(kind, made, key, text)
+
     def validated(model, raw):
         try:
             return model.model_validate(raw)
@@ -345,8 +362,11 @@ def create_app(config: Settings | None = None, *, ledger=None, provider=None, le
         prepared = service.prepare_studio(task, data)
 
         async def work(usage, remaining):
+            start = time.monotonic()
             text = await service.generate(prepared, usage)
             result = studio.verified(task, data, text)
+            left = task.spec.seconds - (time.monotonic() - start)
+            result = await second_look(service, task.kind, result, usage, min(left, 12))
             return reply({"request_id": task.request_id, "remaining_today": remaining, "result": result})
 
         return await metered(token, task.request_id, task.kind, task.spec.seconds + 1, work)

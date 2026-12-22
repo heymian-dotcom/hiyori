@@ -15,9 +15,14 @@ export const studioMessages = {
   invalid_feedback: ['うまく作れませんでした。もう一度お試しください。', '今次整得唔好，再試一次。'],
   unavailable: ['現在、利用できません。', '暫時用唔到，遲啲再試。'],
   microphone: ['声を聞き取れませんでした。', '聽唔到聲，行近啲再講一次。'],
+  misread: ['読み上げがうまくいきませんでした。', 'AI 讀得唔準，再試一次。'],
   image: ['写真を読み込めませんでした。', '讀唔到呢張相，試吓另一張。'],
 }
 const known = (code) => (Object.hasOwn(studioMessages, code) ? code : 'unavailable')
+// After this long the phone reads the sentence instead. The recording is still
+// on its way and already paid for, so it is kept for the next tap.
+const speechWait = 15000
+const speechLimit = 28000
 const waits = { lesson: 46000, story: 46000, write: 46000, photo: 42000, drill: 42000 }
 
 export class StudioError extends Error {}
@@ -53,8 +58,18 @@ async function post(config, token, path, body, { signal, wait = 34000, method = 
   }
 }
 
+function missing(error) {
+  const promise = Promise.reject(error)
+  promise.catch(() => {})
+  return Object.assign(promise, { text: error.text })
+}
+
 export function studioClient(config, token) {
   const clips = new Map()
+  // Sentences the service could not read, and until when not to ask it at all.
+  const unread = new Map()
+  let quiet = 0
+  let open = true
   return {
     status: (options) => post(config, token, 'ai/status', null, { ...options, method: 'GET', wait: 9000 }),
     async ask(kind, level, data, options) {
@@ -68,14 +83,43 @@ export function studioClient(config, token) {
       if (!reply || typeof reply.result !== 'object' || !reply.result) throw new StudioError('invalid_feedback')
       return reply.result
     },
-    // One charge per sentence and voice while the page is open.
+    // One charge per sentence and voice while the page is open. A failure carries
+    // the text, so that the phone can read it. When a failure is already known,
+    // the promise has the text too, and nobody waits for the same answer twice.
     speak(text, voice, slow = false) {
       const key = voice + (slow ? '~' : ':') + text
+      const known = unread.get(key)
+      if (known && Date.now() < Math.max(known.until, quiet)) return missing(known.error)
+      if (!clips.has(key) && Date.now() < quiet) return missing(Object.assign(new StudioError('unavailable'), { text }))
       if (!clips.has(key)) {
-        const made = post(config, token, 'speech', { text, voice, slow, request_id: requestId() }).then((blob) =>
+        const body = { text, voice, slow, request_id: requestId() }
+        const clip = post(config, token, 'speech', body, { wait: speechLimit }).then((blob) =>
           URL.createObjectURL(blob),
         )
-        made.catch(() => clips.delete(key))
+        let timer
+        const late = new Promise((_, reject) => {
+          timer = setTimeout(() => reject(new StudioError('timeout')), speechWait)
+        })
+        clip.then(
+          (url) => {
+            clearTimeout(timer)
+            unread.delete(key)
+            if (open) clips.set(key, clip)
+            else URL.revokeObjectURL(url)
+          },
+          () => clearTimeout(timer),
+        )
+        const made = Promise.race([clip, late]).catch((error) => {
+          clips.delete(key)
+          if (!['session_expired', 'cancelled'].includes(error.message)) {
+            error.text = text
+            unread.set(key, { error, until: Date.now() + 120000 })
+            if (['unavailable', 'upgrade', 'disabled', 'budget_spent'].includes(error.message))
+              quiet = Date.now() + 120000
+          }
+          throw error
+        })
+        made.catch(() => {})
         clips.set(key, made)
       }
       return clips.get(key)
@@ -102,6 +146,7 @@ export function studioClient(config, token) {
       return reply.text.trim()
     },
     close() {
+      open = false
       for (const clip of clips.values()) clip.then(URL.revokeObjectURL).catch(() => {})
       clips.clear()
     },

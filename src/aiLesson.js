@@ -52,9 +52,13 @@ export function lessonFromAi(data, level, speak, failed) {
       return {
         prompt: t.prompt.ja,
         meaning: t.prompt.zh,
-        wrong: [],
         listening,
-        skip: [!listening && 'listen', !japaneseOptions(replies) && 'reply', !blank && 'blank'].filter(Boolean),
+        // The service names questions that a second look found doubtful.
+        skip: [
+          !listening && 'listen',
+          (t.skip?.includes('reply') || !japaneseOptions(replies)) && 'reply',
+          !blank && 'blank',
+        ].filter(Boolean),
         reply: t.reply.ja,
         zh: t.reply.zh,
         alternatives: replies.slice(1),

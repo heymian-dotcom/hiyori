@@ -1,6 +1,7 @@
 """Beginner courses, live speed control and the AI studio, as a first-time learner sees them."""
 
 import json
+import re
 
 from playwright.sync_api import expect
 from support import LIVE, OFFLINE, OUT, STATIC, btn, fits, go, page_for, serve, state
@@ -262,4 +263,75 @@ def studio(browser, name):
         p.locator(".sentenceHelp .secondary").click()
         p.locator(".explainedParts").wait_for()
         fits(p)
+        phone_voice(p)
     print(name, "AI studio consent, nine rooms, privacy and rewards OK", flush=True)
+
+
+VOICE = """() => {
+  window.spoken = []
+  window.SpeechSynthesisUtterance = class { constructor(text) { this.text = text } }
+  const synth = {
+    getVoices: () => [{ lang: 'en-US' }, { lang: 'ja-JP', name: 'test' }],
+    // Like Safari, which reports the end of a sentence while it is being cancelled.
+    cancel() { window.stopped = (window.stopped || 0) + 1; const last = window.line; window.line = null; last?.onerror() },
+    speak(line) { window.line = line; spoken.push([line.text, line.lang, line.voice.name, line.rate]); if (!window.blocked) line.onstart() },
+  }
+  Object.defineProperty(window, 'speechSynthesis', { configurable: true, value: synth })
+}"""
+
+
+def phone_voice(p):
+    """When the service has no recording, the phone reads the same words at the same speed."""
+    asked = []
+
+    def refuse(route):
+        asked.append(route.request.post_data_json["text"])
+        headers = {"Access-Control-Allow-Origin": "*"}
+        route.fulfill(status=502, headers=headers, json={"code": "misread"})
+
+    p.evaluate(VOICE)
+    p.route("**/v1/speech", refuse)
+    go(p, "ai/ask")
+    sounds = p.locator(".answered .pairLine .sound")
+    sounds.first.wait_for()
+    sounds.nth(0).click()
+    p.wait_for_function("spoken.length === 1")
+    text, lang, voice, rate = p.evaluate("spoken[0]")
+    assert asked and "(" not in text and (lang, voice) == ("ja-JP", "test")
+    assert rate == p.evaluate("JSON.parse(localStorage['hiyori-prefs-1'] || '{}').speed ?? 1")
+    expect(p.locator(".toast, [role=status]").filter(has_text="手機把聲").first).to_be_visible()
+    expect(sounds.nth(0)).to_have_class(re.compile("playing"))
+    p.evaluate("line.onend()")
+    expect(sounds.nth(0)).not_to_have_class(re.compile("playing"))
+    # The next tap speaks inside the tap itself, without asking again.
+    sounds.nth(0).click()
+    assert p.evaluate("spoken.length") == 2 and len(asked) == 1
+    before = p.evaluate("stopped")
+    sounds.nth(0).click()
+    assert p.evaluate("stopped") > before
+    expect(sounds.nth(0)).not_to_have_class(re.compile("playing"))
+    # An iPhone may refuse speech that starts too long after a tap. Then a second tap works.
+    go(p, "ai/story")
+    line = p.locator(".storyText .sound").first
+    line.wait_for()
+    p.evaluate("window.blocked = true")
+    line.click()
+    expect(p.get_by_text("もう一度タップすると").first).to_be_visible()
+    p.evaluate("window.blocked = false")
+    line.click()
+    assert p.evaluate("spoken.length") == 4 and len(asked) == 2
+    # Leaving the screen while the phone speaks.
+    go(p, "ai/ask")
+    sounds.first.wait_for()
+    assert p.evaluate("line") is None
+    # An automatic reply falls back too, and the next message can still be sent.
+    go(p, "ai/talk")
+    p.locator(".returnBar .link").click()
+    p.locator(".sceneCard").nth(1).click()
+    for i in range(2):
+        p.locator(".talkInput textarea").fill("コーヒーをください。")
+        p.locator(".talkInput .primary").click()
+        expect(p.locator(".bubble.mine")).to_have_count(i + 1)
+        p.wait_for_function("line !== null")
+    p.evaluate("line.onend()")
+    p.unroute("**/v1/speech")

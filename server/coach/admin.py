@@ -18,6 +18,7 @@ from .ledger import HK, SHARDS, Ledger, digest, new_secret
 from .members import Members, group_key, group_marker, invite_key, member_key
 from .progress import Progress
 from .settings import Limits, Settings, database_settings
+from .trial import try_ai
 
 
 def private_path(path: Path) -> Path:
@@ -296,12 +297,19 @@ def main():
     commands.add_parser("enable")
     commands.add_parser("disable")
     commands.add_parser("snapshot-progress").add_argument("--out", type=Path, required=True)
+    trial = commands.add_parser("try-ai")
+    trial.add_argument("--url", required=True)
+    trial.add_argument("--previous")
     args = parser.parse_args()
+    outcome = 0
     try:
         project, database = database_settings()
         store = Firestore.from_config(Settings(project=project, database=database))
         ledger = Ledger(store, Limits())
-        if args.command == "snapshot-progress":
+        if args.command == "try-ai":
+            failed, lost = try_ai(ledger, args.url, args.previous)
+            outcome = 4 if lost else 3 if failed else 0
+        elif args.command == "snapshot-progress":
             snapshot_progress(store.client, args.out, project, database)
         elif args.command in ("invite", "reset-member"):
             issue(ledger, args.out, invitation=True, reset_for=getattr(args, "name", None))
@@ -328,6 +336,8 @@ def main():
             store.run(lambda tx: tx.set("config/coach", {"enabled": args.command == "enable"}))
     except Exception:
         parser.exit(1, "Operation not confirmed. Check the database, access and private file settings.\n")
+    if outcome:
+        parser.exit(outcome)
     print("Confirmed:", args.command)
 
 

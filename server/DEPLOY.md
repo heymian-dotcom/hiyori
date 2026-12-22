@@ -96,15 +96,15 @@ V3 加入 N5 課程、五十音進度同九種 AI 練習。網頁同後端可以
 
 - **如果網頁先更新**　語速、課程同中文輔助即刻用得。新課進度會加密留喺學員部機，舊有嘅部分照常同步，畫面會有提示。後端更新後，用同一部機登入，揀「この端末の続きから」就會補返。AI 練習會顯示等待更新。
 - **總預算**　`COACH_BUDGET_USD` 預設 200。每次請求按公開價目估算費用，全隊合計到頂就停用全部 AI。管理選單 **13** 可以改金額，或者由零重新計算，毋須重新部署。估算同實際帳單會有出入，請同時喺 OpenAI 項目設定用量上限。
-- **模型**　文字沿用 `OPENAI_MODEL`。語音預設 `gpt-4o-mini-tts` 同 `gpt-4o-mini-transcribe`，可以用 `OPENAI_SPEECH_MODEL`、`OPENAI_LISTEN_MODEL` 更改。你嘅 OpenAI 項目要有呢兩個模型嘅權限。換用未列價嘅文字模型，用 `COACH_PRICE=輸入/快取輸入/輸出`（每百萬 token 美元）填返價錢，否則會用偏高嘅估算，提早停用。
-- **費用參考**　按 2026 年 12 月查到嘅價目，`gpt-5.4-mini` 每百萬 token 輸入 0.75 美元、輸出 4.50 美元，轉寫約每分鐘 0.003 美元，朗讀約每分鐘 0.015 美元（後者係社群估算）。
-- **升級後驗收**　用虛構內容逐種試一次。未有用真實金鑰測試過，以下結果要由管理員確認：模型權限、回覆速度、日文同廣東話質素、實際收費。
+- **模型**　文字沿用 `OPENAI_MODEL`。朗讀用 `gpt-realtime-2.1-mini`，聽寫用 `gpt-transcribe`，可以用 `OPENAI_SPEECH_MODEL`、`OPENAI_LISTEN_MODEL` 更改。你嘅 OpenAI 項目要有呢兩個模型嘅權限。OpenAI [公佈](https://developers.openai.com/api/docs/deprecations) `gpt-4o-mini-tts` 喺 2027 年 1 月 6 日停用、`gpt-4o-mini-transcribe` 喺 2 月 26 日停用，所以 2026 年 12 月 22 日或之前部署嘅後端，要喺嗰日之前更新一次。冇更新嘅話，網頁會改用手機內置嘅日文聲。換用未列價嘅文字模型，用 `COACH_PRICE=輸入/快取輸入/輸出`（每百萬 token 美元）填返價錢，否則會用偏高嘅估算，提早停用。
+- **費用參考**　按 2026 年 12 月 OpenAI [價目](https://developers.openai.com/api/docs/pricing)，`gpt-5.4-mini` 每百萬 token 輸入 0.75 美元、輸出 4.50 美元。朗讀按聲音 token 計，每分鐘約 0.025 美元。聽寫每分鐘 0.0045 美元。
+- **升級時驗收**　更新指令會喺切換之前，用虛構內容將每種 AI 練習真正試一次，逐項顯示 ✓ 或者 ✕，成本約 0.1 美元。舊版仲用得而新版用唔到嘅功能會令更新停低，同事照用舊版。日文同廣東話嘅質素、實際收費仍然要由管理員睇過。
 
 ## 分項進度升級
 
 如已經用日語管理工具建立服務同 Cloud Build 身份，用[東京更新頁](https://heymian-dotcom.github.io/hiyori/setup/upgrade.html#YOUR_PROJECT_ID/tokyo)或者[香港更新頁](https://heymian-dotcom.github.io/hiyori/setup/upgrade.html#YOUR_PROJECT_ID/hk)，將 `YOUR_PROJECT_ID` 換成原有項目。撳「複製更新指令」，再打開自己嘅 Cloud Shell 貼上執行。呢個指令唔使入密鑰，亦唔會更改 AI 開關、邀請、IAM 綁定或現有服務環境變數。
 
-終端亦可以喺剛從公開 main 下載嘅乾淨版本執行 `python3 scripts/hiyori_cloud.py YOUR_PROJECT_ID --region asia-northeast1 --upgrade-progress`。按實際地區修改。Cloud Build 喺冇網絡嘅測試容器用合成帳戶確認新舊讀寫同拒絕舊客戶端漏傳分項。新映像先部署至唔接收正式流量嘅標籤網址，核對來源、登入保護、Firestore 連接、批改設定同 `X-Hiyori-Progress: 3` 後，先會準備切換。中途斷線可以重貼同一條指令。
+終端亦可以喺剛從公開 main 下載嘅乾淨版本執行 `python3 scripts/hiyori_cloud.py YOUR_PROJECT_ID --region asia-northeast1 --upgrade-progress`。按實際地區修改。Cloud Build 喺冇網絡嘅測試容器用合成帳戶確認新舊讀寫同拒絕舊客戶端漏傳分項。新映像先部署至唔接收正式流量嘅標籤網址，核對來源、登入保護、Firestore 連接、批改設定同 `X-Hiyori-Progress: 3` 後，先會準備切換。如果 AI 已經開通，跟住會喺呢個未開放嘅版本逐樣試一次真 AI。試用嘅登入碼隨機產生，完成即刻撤回，唔會顯示或者儲存。中途斷線可以重貼同一條指令。
 
 切換前管理員工具只讀取專用資料庫嘅 `progress` 集合，逐份核對新舊格式並備份喺 Cloud Shell 嘅 `~/.hiyori/PROJECT_ID/private/progress-*.secret`。呢份明文副本只限管理員讀寫，包含隨機帳戶識別碼、版本、時間同進度，冇密碼、邀請碼、錄音或 API 金鑰。請用組織認可嘅安全位置保管，唔好上載 GitHub 或轉發。備份唔代表整個資料庫，亦唔會自動覆蓋學員嘅後續修改。若核對或備份失敗，舊版本繼續接收流量。建置、日誌同資料讀取可能收費。
 

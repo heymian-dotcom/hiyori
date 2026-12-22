@@ -59,19 +59,53 @@ test('AI requests carry only the activity, level and typed data', async (t) => {
   assert.equal(call.redirect, 'error')
 })
 
-test('one sentence is spoken and charged once per voice, and a failure can be retried', async (t) => {
-  let fail = true
-  const calls = upstream(t, () => {
-    if (fail) return json({ code: 'budget_spent' }, 503)
-    return new Response(new Blob(['sound'], { type: 'audio/mpeg' }))
-  })
+test('one sentence is spoken and charged once per voice, and a failure leaves its text for the phone', async (t) => {
+  let answer = () => json({ code: 'misread' }, 502)
+  const calls = upstream(t, () => answer())
+  let now = 1e12
+  t.mock.method(Date, 'now', () => now)
   const ai = studioClient(config, token)
-  await assert.rejects(ai.speak('はい', 'f1'), /budget_spent/)
-  fail = false
+  const line = '会議(かいぎ)です。'
+  await assert.rejects(ai.speak(line, 'f1'), { message: 'misread', text: line })
+  // The next tap must not wait: the promise already says what the phone should read.
+  const again = ai.speak(line, 'f1')
+  assert.equal(again.text, line)
+  await assert.rejects(again, /misread/)
+  assert.equal(calls.length, 1)
+  // One sentence that came out wrong says nothing about the others.
+  answer = () => new Response(new Blob(['sound'], { type: 'audio/mpeg' }))
   const [a, b] = await Promise.all([ai.speak('はい', 'f1'), ai.speak('はい', 'f1')])
   assert.equal(a, b)
+  assert.equal(ai.speak('はい', 'f1').text, undefined)
   await ai.speak('はい', 'm1')
   assert.equal(calls.length, 3)
+  // When the service is down, no sentence asks it again for two minutes.
+  answer = () => json({ code: 'provider_error' }, 502)
+  await assert.rejects(ai.speak('朝(あさ)', 'f1'), /unavailable/)
+  assert.equal(ai.speak('夜(よる)', 'f1').text, '夜(よる)')
+  assert.equal(calls.length, 4)
+  answer = () => new Response(new Blob(['sound'], { type: 'audio/mpeg' }))
+  now += 121000
+  assert.match(await ai.speak('夜(よる)', 'f1'), /^blob:/)
+  assert.match(await ai.speak(line, 'f1'), /^blob:/)
+  // A slow recording: the phone speaks after fifteen seconds, the clip is kept for the next tap.
+  let arrive
+  answer = () => new Promise((resolve) => (arrive = resolve))
+  t.mock.timers.enable({ apis: ['setTimeout'] })
+  const slow = assert.rejects(ai.speak('駅(えき)', 'f1'), { message: 'timeout', text: '駅(えき)' })
+  t.mock.timers.tick(15000)
+  await slow
+  assert.equal(ai.speak('駅(えき)', 'f1').text, '駅(えき)')
+  const before = calls.length
+  arrive(new Response(new Blob(['sound'], { type: 'audio/mpeg' })))
+  await new Promise((resolve) => setImmediate(resolve))
+  assert.equal(ai.speak('駅(えき)', 'f1').text, undefined)
+  assert.match(await ai.speak('駅(えき)', 'f1'), /^blob:/)
+  assert.equal(calls.length, before)
+  t.mock.timers.reset()
+  // An expired login is not something the phone should read out.
+  answer = () => json({ code: 'session_expired' }, 401)
+  await assert.rejects(ai.speak('昼(ひる)', 'f1'), (err) => err.message === 'session_expired' && !err.text)
   ai.close()
 })
 

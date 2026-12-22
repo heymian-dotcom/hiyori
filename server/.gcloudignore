@@ -19,6 +19,7 @@ coach/**
 !coach/catalog.json
 !coach/studio.py
 !coach/voices.py
+!coach/aloud.py
 !coach/scenes.json
 !coach/words.json
 !.dockerignore

@@ -10,10 +10,10 @@
       content="default-src 'none'; img-src 'self'; style-src 'self'; script-src 'self'; base-uri 'none'; form-action 'none'"
     />
     <meta name="theme-color" content="#fffbf5" />
-    <title>日本語日和 · 更新到 V3</title>
+    <title>日本語日和 · 更新後端</title>
     <link rel="icon" href="../art/shiba.webp" />
     <link rel="stylesheet" href="guide.css?v=7" />
-    <script defer src="upgrade.js?v=1"></script>
+    <script defer src="upgrade.js?v=2"></script>
   </head>
   <body>
     <main>
@@ -21,7 +21,7 @@
         <img src="../art/shiba.webp" alt="" width="50" height="50" />
         <b lang="ja">日本語日和</b><span>管理員指引</span>
       </header>
-      <h1>更新到 V3：N5 課程同 AI 練習</h1>
+      <h1>更新後端：AI 練習同新語音</h1>
       <p>只需管理員操作一次。沿用原有帳戶、遊戲網址同 AI 設定。請先提醒同事同步進度。</p>
       <div class="project">Google Cloud 項目<strong id="project">未選擇</strong></div>
       <div class="project">Cloud Run 地區<strong id="region">未選擇</strong></div>
@@ -38,13 +38,13 @@
         <p>用原有 Google 管理帳戶登入。如有提示，核對項目再按「授權」。見到終端嘅 <kbd>$</kbd> 就貼上。仲喺舊選單就先輸入 <kbd>0</kbd> 離開。</p>
         <div class="note">
           <b>見到「新版學習服務已上線」就完成</b>
-          <p>保留畫面等幾分鐘。斷線可以重貼同一條指令，會接續建置。成功後關閉舊遊戲分頁，再用原連結登入。</p>
+          <p>保留畫面等幾分鐘。中途會用真 AI 將每種練習試一次，全部 ✓ 先會切換。斷線可以重貼同一條指令，會接續建置。成功後關閉舊遊戲分頁，再用原連結登入。</p>
         </div>
         <a class="action" href="../?v=21#play">返回遊戲</a>
         <details>
           <summary>更新內容、私隱同費用</summary>
           <p>由公開程式碼建置新映像，先喺零正式流量嘅版本檢查，再切換。會喺你嘅 Cloud Shell 私人目錄備份學習進度。副本只限你讀寫，請妥善保管。</p>
-          <p>Google Cloud 建置、讀取同日誌可能收費。更新期間唔會呼叫付費模型，唔使改密鑰、派新邀請或交出登入資料。</p>
+          <p>Google Cloud 建置、讀取同日誌可能收費。試用 AI 約 0.1 美元，由你嘅 OpenAI 項目支付。唔使改密鑰、派新邀請或交出登入資料。</p>
           <p>如果原本已開通 AI，更新後同事即時可以用會話、編課、作文、語音同相片練習，按實際用量收費。全隊總預算預設 200 美元（估算），喺管理選單揀 13 可以更改。請同時喺 OpenAI 項目設定用量上限。</p>
         </details>
       </section>

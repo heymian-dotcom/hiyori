@@ -46,8 +46,8 @@ class Settings:
     project: str = ""
     database: str = ""
     timeout: float = 18.0
-    speech_model: str = "gpt-4o-mini-tts"
-    listen_model: str = "gpt-4o-mini-transcribe"
+    speech_model: str = "gpt-realtime-2.1-mini"
+    listen_model: str = "gpt-transcribe"
     price: tuple | None = None
 
     @classmethod
@@ -121,6 +121,9 @@ class Settings:
             }
             if not all(re.fullmatch(r"[a-zA-Z0-9._:-]{1,128}", name) for name in audio.values()):
                 raise ValueError
+            # A setting left over from the speech endpoint, which is closing.
+            if "tts" in audio["speech_model"]:
+                audio["speech_model"] = cls.speech_model
             # Dollars per million tokens as "input/cached/output" for a model
             # that is newer than the built-in price list.
             price = tuple(float(v) for v in env["COACH_PRICE"].split("/")) if env.get("COACH_PRICE") else None

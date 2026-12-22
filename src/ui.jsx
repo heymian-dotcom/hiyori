@@ -135,22 +135,68 @@ const pace = (audio, rate) => {
 watchPrefs(() => {
   if (player?.rate) pace(player.audio, player.rate())
 })
-export function stopSound() {
-  if (player) {
-    player.audio.pause()
-    player.done()
-    player = null
+let told = false
+// The phone's own Japanese voice, for when a made-to-order recording is missing.
+// Returns false where there is none.
+function sayOnDevice(text, rate, done, notify) {
+  const synth = window.speechSynthesis
+  if (!synth || !window.SpeechSynthesisUtterance) return false
+  const voices = synth.getVoices()
+  const voice = voices.find((v) => /^ja/i.test(v.lang))
+  if (voices.length && !voice) return false
+  const line = new SpeechSynthesisUtterance(simple(text))
+  line.lang = 'ja-JP'
+  if (voice) line.voice = voice
+  line.rate = rate
+  // An iPhone stays silent when speech starts too long after the tap.
+  const timer = setTimeout(() => {
+    if (player !== own) return
+    stopSound()
+    notify?.('もう一度タップすると、端末の音声で読みます。 再撳一次，就會用手機把聲讀。')
+  }, 1500)
+  const own = {
+    done,
+    audio: {
+      pause() {
+        clearTimeout(timer)
+        synth.cancel()
+      },
+    },
   }
+  line.onstart = () => {
+    clearTimeout(timer)
+    if (player === own && !told && notify) {
+      told = true
+      notify('端末の音声で読んでいます。 AI 把聲暫時用唔到，而家係手機把聲。')
+    }
+  }
+  line.onend = line.onerror = () => {
+    clearTimeout(timer)
+    if (player !== own) return
+    player = null
+    done()
+  }
+  player = own
+  synth.cancel()
+  synth.speak(line)
+  return true
+}
+export function stopSound() {
+  // Let go first. An iPhone reports the end of speech while it is being cancelled.
+  const now = player
+  player = null
+  now?.audio.pause()
+  now?.done()
 }
 // Call inside a tap, then hand over the clip once it is ready.
-export function reserveSound(fallback = 1) {
+export function reserveSound(fallback = 1, notify) {
   stopSound()
   const audio = new Audio(silence)
   const rate = () => getPrefs().speed ?? fallback
   const own = { audio, rate, done() {} }
   player = own
   audio.play().catch(() => {})
-  return (url) => {
+  const play = (url) => {
     if (player !== own) return
     audio.src = url
     pace(audio, rate())
@@ -159,6 +205,12 @@ export function reserveSound(fallback = 1) {
     }
     audio.play().catch(() => {})
   }
+  play.instead = (err) => {
+    if (player !== own) return
+    stopSound()
+    if (err?.text) sayOnDevice(err.text, rate(), own.done, notify)
+  }
+  return play
 }
 export function Play({
   t,
@@ -219,6 +271,9 @@ export function Play({
           const base = getPrefs().speed ?? p.speed ?? 1
           return slow ? slowSpeed(base) : base
         }
+    const spoken = lazy?.()
+    // Known to be unavailable: speak right away, while the tap still counts.
+    if (spoken?.text && sayOnDevice(spoken.text, rate(), setOff, notify)) return set(true)
     if (rate) pace(audio, rate())
     const finish = () => {
       if (player?.audio === audio) {
@@ -243,7 +298,7 @@ export function Play({
     if (!lazy) return audio.play().catch(failed)
     // Starting with silence inside the tap keeps the element unlocked on iPhone.
     audio.play().catch(() => {})
-    lazy()
+    spoken
       .then((url) => {
         if (player?.audio !== audio) return
         audio.src = url
@@ -252,6 +307,10 @@ export function Play({
       })
       .catch((err) => {
         if (player?.audio !== audio) return
+        if (err?.text) {
+          audio.pause()
+          if (sayOnDevice(err.text, rate(), setOff, notify)) return
+        }
         if (!t.failed) return failed()
         // The service knows why there is no sound: say that instead.
         finish()
