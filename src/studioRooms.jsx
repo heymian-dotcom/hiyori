@@ -25,7 +25,7 @@ import {
 import { Bilingual, JP, Play, SpeedButton, simple, stopSound, useStudy, useSupport } from './ui'
 import { Answered, PairLine, Problem, Room, Speak, SpeakCheck, Working, useAi, useKept, useReward, useSoundProblem, useTask } from './studio'
 import { questions, themes, topics, writing } from './aiTasks'
-import { asLesson } from './core/index.js'
+import { japaneseOptions, lessonFromAi } from './aiLesson'
 import { CoreStage } from './coreplay'
 import { LessonIntro } from './learn'
 import { advance, caseAction, shuffle } from './field'
@@ -121,62 +121,11 @@ function readShelf(name) {
     return []
   }
 }
-export function fromAi(data, level, ai, failed) {
-  const voice = data.voice || 'f1'
-  const mine = voice.startsWith('m') ? 'f4' : 'm2'
-  const say = (text, who = 'f4') => ai.speak(text, who)
-  const lesson = asLesson({
-    number: 'ai',
-    level,
-    topic: 'life',
-    icon: data.words[0].emoji || '✨',
-    title: data.title,
-    titleZh: data.title_zh,
-    scene: data.scene.ja,
-    sceneZh: data.scene.zh,
-    goalZh: data.goal,
-    role: data.role,
-    words: data.words.map((w) => [w.ja, w.zh, w.emoji]),
-    point: { ...data.point, examples: data.point.examples.map((e) => [e.ja, e.zh]) },
-    turns: data.turns.map((t) => ({
-      prompt: t.prompt.ja,
-      meaning: t.prompt.zh,
-      wrong: t.wrong,
-      choices: [t.prompt.zh, ...t.wrong],
-      reply: t.reply.ja,
-      zh: t.reply.zh,
-      alternatives: t.others.map((o) => o.ja),
-      alternativesZh: t.others.map((o) => o.zh),
-      why: t.others.map((o) => o.why),
-      intent: t.intent,
-      intentZh: '',
-      tip: '',
-      note: t.note,
-      chunks: t.chunks,
-      blank: t.blank,
-    })),
-  })
-  for (const t of lesson.turns) {
-    t.choicesZh = null
-    t.failed = failed
-    t.sound = (part) =>
-      part === 'q'
-        ? say(t.prompt, voice)
-        : say(part === 'b' ? t.blank.text.replace('＿', t.blank.options[0]) : t.reply, mine)
-  }
-  lesson.failed = failed
-  lesson.sound = (part) => {
-    const i = Number(part.slice(1))
-    return say(part[0] === 'w' ? lesson.words[i][0] : lesson.point.examples[i][0])
-  }
-  return lesson
-}
-
 function MadeLesson({ item, leave }) {
   const ai = useAi()
   const reward = useReward('lesson')
   const failed = useSoundProblem()
-  const lesson = useMemo(() => fromAi(item.data, item.level, ai, failed), [item, ai, failed])
+  const lesson = useMemo(() => lessonFromAi(item.data, item.level, ai.speak, failed), [item, ai, failed])
   const [round, setRound] = useState(null)
   const [score, finish] = useState(null)
   if (score)
@@ -400,7 +349,8 @@ export function Stories() {
     const data = await task.ask('story', { topic: topic.trim() }, level)
     if (!data) return
     answered.current = 0
-    show({ ...data, level, id: Date.now() })
+    const quiz = data.quiz.filter((q) => japaneseOptions(q.options.map((o) => o.ja)))
+    show({ ...data, quiz, level, id: Date.now() })
     window.scrollTo(0, 0)
   }
   if (story)
@@ -438,7 +388,12 @@ export function Stories() {
             <PairLine key={x.ja} pair={x} />
           ))}
         </section>
-        <section className="panel">
+        {!story.quiz.length && (
+          <button className="secondary" onClick={() => reward()}>
+            <Check size={17} /> <Bilingual ja="読みました" zh="讀完喇" />
+          </button>
+        )}
+        <section className="panel" hidden={!story.quiz.length}>
           <h3>
             <Bilingual ja="読めましたか？" zh="考吓你" />
           </h3>
@@ -1088,7 +1043,9 @@ export function Drills() {
   async function make() {
     const data = await task.ask('drill', { items: weak.map((t) => ({ ja: t.reply, zh: t.zh })) })
     if (!data) return
-    deal(data.questions.map((q) => ({ ...q, order: shuffle(3) })))
+    const fair = data.questions.filter((q) => japaneseOptions(q.options))
+    if (!fair.length) return task.warn('invalid_feedback')
+    deal(fair.map((q) => ({ ...q, order: shuffle(3) })))
     move(0)
     pick(null)
     count(0)

@@ -8,6 +8,7 @@ from datetime import timedelta
 import pytest
 from conftest import Clock, Counter, auth, configured, task, web
 
+from coach import studio
 from coach.admin import issue_team, revoke
 from coach.api import create_app
 from coach.demo import fixture
@@ -51,6 +52,7 @@ async def test_all_six_accounts_cross_previous_limits(stores, tmp_path, capsys):
         flag = await page.get("/v1/capabilities")
         assert flag.json() == {"corrections": "unlimited"} and provider.calls == 0
         assert flag.headers["x-hiyori-progress"] == "3"
+        assert flag.headers["x-hiyori-studio"] == studio.VERSION
         assert "x-hiyori-progress" in flag.headers["access-control-expose-headers"].lower()
         assert flag.headers["cache-control"] == "no-store"
         assert (

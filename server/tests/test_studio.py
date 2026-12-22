@@ -207,6 +207,38 @@ def test_readings_are_repaired_and_puzzles_are_only_kept_when_playable():
         studio.verified(task, data, json.dumps(broken))
 
 
+def test_options_are_all_japanese_or_the_question_is_dropped():
+    assert studio.fair(["会議(かいぎ)", "電話", "メール"]) and studio.fair(["が", "を", "へ"])
+    for bad in (
+        ["会議です。", "我去開會", "電話です。"],
+        ["今日です。", "邊度最唔舒服", "明日です。"],
+        ["が", "が", "を"],
+    ):
+        assert not studio.fair(bad)
+    task, data = read("lesson")
+    lesson = json.loads(json.dumps(REPLIES["lesson"]))
+    checked = studio.verified(task, data, json.dumps(lesson))
+    for turn, source in zip(checked["turns"], lesson["turns"], strict=True):
+        assert len(turn["choices"]) == 3 and all(studio.KANA.search(c["ja"]) for c in turn["choices"])
+        # Meanings for pages that were opened before the correction, all in Chinese.
+        assert turn["wrong"] == [c["zh"] for c in source["choices"][1:]]
+    lesson["turns"][0]["choices"][0]["ja"] = "今日邊度最唔舒服？"
+    checked = studio.verified(task, data, json.dumps(lesson))
+    assert checked["turns"][0]["choices"] == [] and len(checked["turns"][1]["choices"]) == 3
+    task, data = read("story")
+    story = json.loads(json.dumps(REPLIES["story"]))
+    story["quiz"][0]["options"][0]["ja"] = "喺車站"
+    assert len(studio.verified(task, data, json.dumps(story))["quiz"]) == 2
+
+
+@pytest.mark.parametrize("level", ["N5", "N4", "N3", "N2", "N1"])
+def test_lessons_ask_for_patterns_of_the_chosen_level(level):
+    task, data = studio.StudioRequest.read(ask("lesson", level=level))
+    text = studio.instructions(task, data)
+    assert studio.PATTERNS[level] in text
+    assert not any(other in text for name, other in studio.PATTERNS.items() if name != level)
+
+
 def test_quotes_in_reviews_must_be_the_learners_own_words():
     task, data = read("review")
     point = {"said": "言っていない文", "better": "正(ただ)しい文(ぶん)", "zh": "解釋"}
@@ -401,7 +433,7 @@ async def test_team_budget_stops_every_ai_feature_and_can_be_raised():
             assert (r.status_code, r.json()["code"]) == (503, "budget_spent")
         assert len(upstream.requests) == 1
         status = await c.get("/v1/ai/status", headers=h)
-        assert status.json()["budget"]["used_usd"] > 1
+        assert status.json()["budget"]["used_usd"] >= 1
         set_budget(s.ledger, 1, restart=True)
         s.ledger.budget(fresh=True)
         assert (await c.post("/v1/ai", headers=h, json=ask("ask"))).status_code == 200

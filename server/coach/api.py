@@ -142,7 +142,8 @@ def create_app(config: Settings | None = None, *, ledger=None, provider=None, le
         # Preserve the public response body used by older team setup tools.
         result = reply({"corrections": policy})
         result.headers["X-Hiyori-Progress"] = PROGRESS_VERSION
-        result.headers["Access-Control-Expose-Headers"] = "X-Hiyori-Progress"
+        result.headers["X-Hiyori-Studio"] = studio.VERSION
+        result.headers["Access-Control-Expose-Headers"] = "X-Hiyori-Progress, X-Hiyori-Studio"
         return result
 
     @app.get("/healthz")

@@ -203,6 +203,22 @@ def studio(browser, name):
         # A lesson written by AI never enters the saved course record.
         assert state(p)["record"] is None and state(p)["done"] == before["done"]
         fits(p)
+        # A Chinese option among Japanese ones once gave the answer away.
+        words = p.locator(".matchGrid > div").first.locator("button")
+        meanings = p.locator(".matchGrid > div").last.locator("button")
+        for i in range(6):
+            words.nth(i).click()
+            for j in range(6):
+                if not meanings.nth(j).is_disabled():
+                    meanings.nth(j).click()
+                    if words.nth(i).is_disabled():
+                        break
+                    words.nth(i).click()
+        p.locator(".coreVerdict > .primary").click()
+        assert p.locator(".coreExercise").get_attribute("data-mode") == "listen"
+        for line in p.locator(".coreOptions button span > span[lang=ja]").all_inner_texts():
+            assert any("ぁ" <= c <= "ヺ" for c in line), line
+        expect(p.locator(".coreOptions button span > span[lang=ja]")).to_have_count(3)
         p.locator(".practiceTop .iconBtn").click()
         btn(p, "← 一覧に戻る 返回").click()
         expect(p.locator(".madeList > div")).to_have_count(1)

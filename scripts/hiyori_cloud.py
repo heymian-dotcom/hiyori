@@ -51,6 +51,7 @@ MODEL = "gpt-5.4-mini-2026-03-17"
 # The newest record format in server/coach/progress.py. An upgrade is complete
 # only when the live address reports it.
 RECORD = "3"
+STUDIO = "2"  # VERSION in server/coach/studio.py
 # Settings an owner may add in Cloud Run. Reconnecting OpenAI must not drop them.
 OPTIONAL = ("COACH_BUDGET_USD", "COACH_PRICE", "OPENAI_SPEECH_MODEL", "OPENAI_LISTEN_MODEL")
 API = ("iam", "cloudresourcemanager", "run", "artifactregistry", "firestore", "secretmanager")
@@ -404,8 +405,11 @@ def progress_policy(url):
                 ):
                     return value, (
                         response.headers.get("X-Hiyori-Progress") == RECORD
+                        and response.headers.get("X-Hiyori-Studio") == STUDIO
                         and "x-hiyori-progress"
-                        in response.headers.get("Access-Control-Expose-Headers", "").lower().split(",")
+                        in re.split(
+                            r"[,\s]+", response.headers.get("Access-Control-Expose-Headers", "").lower()
+                        )
                     )
         except HTTPError as err:
             # The first account services had no such route. They are simply old.

@@ -169,7 +169,7 @@ export function coreRound(l) {
   const steps = coreSteps
     .map(([i, mode]) => [l.turns[i], mode, stepSize(l.turns[i], mode)])
     // A lesson written by AI may leave out a puzzle that could not be checked.
-    .filter(([t, mode, size]) => size && (mode !== 'blank' || t.blank))
+    .filter(([t, mode, size]) => size && (mode !== 'blank' || t.blank) && !t.skip?.includes(mode))
     .map(([t, mode, size]) => ({ id: t.id, mode, order: shuffle(size, mode === 'order') }))
   return { kind: 'lesson', lesson: l.number, hard: false, steps, at: 0, answers: [], selected: null }
 }

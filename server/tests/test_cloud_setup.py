@@ -409,6 +409,36 @@ def test_reconnecting_keeps_optional_settings_from_the_owner(cloud, monkeypatch)
     assert "COACH_BUDGET_USD=50" in settings and "COACH_PRICE=1/0.1/6" in settings
 
 
+@pytest.mark.parametrize(
+    "record,release,ready",
+    [("3", installer.STUDIO, True), ("3", None, False), ("3", "1", False), ("2", installer.STUDIO, False)],
+)
+def test_an_activity_update_is_installed_without_a_new_record_format(monkeypatch, record, release, ready):
+    import io
+
+    from coach import studio
+    from coach.progress import VERSION
+
+    assert (installer.RECORD, installer.STUDIO) == (VERSION, studio.VERSION)
+    headers = {
+        "Access-Control-Allow-Origin": installer.UI,
+        "Access-Control-Expose-Headers": "X-Hiyori-Progress, X-Hiyori-Studio",
+        "X-Hiyori-Progress": record,
+        **({"X-Hiyori-Studio": release} if release else {}),
+    }
+
+    class Reply(io.BytesIO):
+        status = 200
+
+    def opener(*_):
+        reply = Reply(b'{"corrections":"unlimited"}')
+        reply.headers = headers
+        return SimpleNamespace(open=lambda request, timeout: reply)
+
+    monkeypatch.setattr(installer, "build_opener", opener)
+    assert installer.progress_policy(URL) == ("unlimited", ready)
+
+
 @pytest.mark.parametrize("code,expected", [(404, ("unknown", False)), (503, None)])
 def test_a_service_without_the_capability_route_is_old_not_broken(monkeypatch, code, expected):
     def opener(*_):

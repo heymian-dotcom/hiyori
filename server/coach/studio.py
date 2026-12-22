@@ -18,6 +18,9 @@ from .contracts import Problem, Strict, decode, visible
 
 CONTROL = re.compile(r"[\x00-\x08\x0b\x0c\x0e-\x1f\x7f-\x9f\u202a-\u202e\u2066-\u2069\ud800-\udfff]")
 
+# Raised when activities change without a new record format, so that the
+# upgrade command knows there is something to install.
+VERSION = "2"
 HERE = Path(__file__).parent
 SCENES = json.loads((HERE / "scenes.json").read_text(encoding="utf-8"))
 WORDS = json.loads((HERE / "words.json").read_text(encoding="utf-8"))
@@ -250,12 +253,12 @@ class Gap(Strict):
     why: Line
 
     def usable(self):
-        return self.text.count("＿") == 1 and len(set(self.options)) == 3
+        return self.text.count("＿") == 1 and fair(self.options)
 
 
 class LessonTurn(Strict):
     prompt: Pair
-    wrong: list[Line] = Field(min_length=2, max_length=2)
+    choices: list[Pair] = Field(min_length=3, max_length=3)
     reply: Pair
     others: list[Other] = Field(min_length=2, max_length=2)
     intent: Line
@@ -359,6 +362,15 @@ LEVELS = {
     "N2": "程度 N2。成熟嘅職場日文同恰當敬語，最多三句。",
     "N1": "程度 N1。自然、有層次，可以有含蓄同言外之意，最多四句。",
 }
+# Without examples a model drifts to easy patterns, such as ～から at N1.
+PATTERNS = {
+    "N5": "句型要係 N5，例如 ～は～です、～をください、～に行きます、～ませんか、～たいです。",
+    "N4": "句型要係 N4，例如 ～たことがある、～てもらう、～たら、～ので、～なければならない。唔好揀 N5 句型。",
+    "N3": "句型要係 N3，例如 ～ようにする、～わけではない、～たばかり、～によって、～につれて。唔好揀 N5、N4 句型。",
+    "N2": "句型要係 N2，例如 ～ざるを得ない、～に関して、～一方で、～次第、～おそれがある。唔好揀 N3 或以下句型。",
+    "N1": "句型要係 N1，例如 ～を余儀なくされる、～に越したことはない、～かねる、～ともなると、～を踏まえて。"
+    "唔好揀 N2 或以下句型。對白要有成熟大人嘅用詞同分寸。",
+}
 TALK = """任務：即興會話。你扮演指定角色同學員傾偈，學員扮演自己。資料入面 turns 嘅 you 係你講過嘅，me 係學員講嘅。
 reply 用角色嘅口吻自然回應最後一句，一定要推進對話，通常以一條容易答嘅問題收尾。唔好重複之前嘅句子，唔好一次過完成晒所有目標。
 fix 評學員最後一句。自然就 state=good，ja 用空字串，zh 用一句短讚。可以更好就 state=better，ja 寫最自然嘅講法，zh 用一句講點解。睇唔明就 state=unclear，zh 請佢換個講法。唔好為改而改。
@@ -375,7 +387,8 @@ tip 係一個易記方法或者香港人常見錯誤。sentence 有內容就圍�
 grammar 只揀真正重要嘅文法。similar 俾兩句用同一文法嘅新句。""",
     "lesson": """任務：按 topic 編一課度身訂造嘅日語課。三個回合係連續、有少少故事嘅對話，role 係對方。
 words 六個真係喺課文出現嘅詞。point 揀一個最有用嘅句型。每個回合：prompt 對方講，reply 學員最好嘅答法，others 兩個文法正確但喺呢個情況明顯唔啱嘅答法，why 講唔啱喺邊。
-wrong 係對 prompt 意思嘅兩個錯誤理解。chunks 將 reply 按意思切成 3 至 6 段，連埋要同 reply.ja 一模一樣。
+choices 係聽力題三個選項，全部用簡單日文寫 ja，再配 zh。第一個用另一種講法準確概括 prompt 嘅意思，另外兩個係合理但明顯錯誤嘅理解。三個長短同語氣要相近，唔可以一眼睇出邊個啱。
+title 同 role 用日文，例如 医師、店員さん。intent 用廣東話講學員要做咩。chunks 將 reply 按意思切成 3 至 6 段，連埋要同 reply.ja 一模一樣。
 blank.text 係一句練文法嘅日文，用一個 ＿ 代表空格，options 第一個係正確答案，另外兩個放入去一定係錯。""",
     "story": """任務：寫一篇原創短篇日文讀物，主題係 topic。有開頭、轉折同一個窩心或者好笑嘅結尾，四至六段，每段一至三句。
 quiz 三條題目考理解，options 第一個係正確答案，why 引用故事講點解。words 五個生字。""",
@@ -508,6 +521,8 @@ def settled(level: str, data) -> dict | None:
 
 def instructions(task: StudioRequest, data) -> str:
     parts = [COMMON, LEVELS[task.level], KINDS_TEXT[task.kind]]
+    if task.kind in ("lesson", "drill"):
+        parts.append(PATTERNS[task.level])
     if isinstance(data, TalkData) and data.scene:
         context = data.context()
         parts.append("場景資料 " + json.dumps(context, ensure_ascii=False))
@@ -536,6 +551,19 @@ def schema(kind: Kind) -> dict:
     return kind.reply.model_json_schema()
 
 
+# Characters that written Japanese does not use. The fields say which language
+# they hold, but a model can still slip, and one Chinese option among Japanese
+# ones gives the answer away.
+CANTONESE = re.compile(r"[嘅咗唔喺啲冇佢哋嚟咩嗰咁畀俾嘢乜嗎睇攞搵]")
+KANA = re.compile(r"[ぁ-ゖァ-ヺ]")
+
+
+def fair(options: list[str]) -> bool:
+    """Three different options, all of them Japanese."""
+    foreign = any(CANTONESE.search(o) or (not KANA.search(o) and len(o) > 3) for o in options)
+    return not foreign and len({plain(o).strip() for o in options}) == len(options)
+
+
 def _repair(result):
     """Fix what can be fixed exactly. Remove a puzzle that can't be played."""
     if isinstance(result, Lesson):
@@ -545,12 +573,20 @@ def _repair(result):
                 row["chunks"] = []
             if not turn.blank.usable():
                 row["blank"] = None
+            if not fair([c.ja for c in turn.choices]):
+                row["choices"] = []
+            # Pages opened before this version read the wrong meanings from here.
+            row["wrong"] = [c.zh for c in turn.choices[1:]]
         return out
     if isinstance(result, Drill):
         good = [q.model_dump() for q in result.questions if q.usable()]
         if len(good) < 3:
             raise ValueError("Too few usable questions")
         return {"questions": good}
+    if isinstance(result, Story):
+        out = result.model_dump()
+        out["quiz"] = [q.model_dump() for q in result.quiz if fair([o.ja for o in q.options])]
+        return out
     return result.model_dump()
 
 
