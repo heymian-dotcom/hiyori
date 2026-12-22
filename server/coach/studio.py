@@ -19,8 +19,8 @@ from .contracts import Problem, Strict, decode, visible
 
 CONTROL = re.compile(r"[\x00-\x08\x0b\x0c\x0e-\x1f\x7f-\x9f\u202a-\u202e\u2066-\u2069\ud800-\udfff]")
 
-# Raised when activities change without a new record format, so that the
-# upgrade command knows there is something to install.
+# Read by copies of the operator tool from before the build fingerprint. They take
+# this service for current and leave it alone.
 VERSION = "4"
 HERE = Path(__file__).parent
 SCENES = json.loads((HERE / "scenes.json").read_text(encoding="utf-8"))

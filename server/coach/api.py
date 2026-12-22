@@ -20,7 +20,7 @@ from .ledger import Ledger, MemoryStore, new_secret
 from .members import Credentials, GroupStatus, Join, Members
 from .progress import VERSION as PROGRESS_VERSION
 from .progress import Save
-from .settings import Settings
+from .settings import Settings, build
 
 NO_STORE = {"Cache-Control": "no-store", "X-Content-Type-Options": "nosniff"}
 MAX_BYTES = 8192
@@ -144,7 +144,8 @@ def create_app(config: Settings | None = None, *, ledger=None, provider=None, le
         result = reply({"corrections": policy})
         result.headers["X-Hiyori-Progress"] = PROGRESS_VERSION
         result.headers["X-Hiyori-Studio"] = studio.VERSION
-        result.headers["Access-Control-Expose-Headers"] = "X-Hiyori-Progress, X-Hiyori-Studio"
+        result.headers["X-Hiyori-Build"] = build()
+        result.headers["Access-Control-Expose-Headers"] = "X-Hiyori-Progress, X-Hiyori-Studio, X-Hiyori-Build"
         return result
 
     @app.get("/healthz")

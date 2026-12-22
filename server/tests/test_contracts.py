@@ -125,3 +125,18 @@ def test_later_is_only_a_partial_final_delivery_condition():
     f = feedback("bridge-49", "本日中に概要をお送りします。最終版は後日お送りします。")
     assert [c.state for c in f.checks] == ["met", "partial"]
     assert "後日" in f.checks[1].quote and "数字" in f.focus_ja
+
+
+def test_the_service_reports_only_a_real_fingerprint(monkeypatch):
+    from coach.settings import build
+
+    for value, expected in (
+        ("0123456789ab", "0123456789ab"),
+        ("", ""),
+        ("latest", ""),
+        ("0123456789ab\n", ""),
+    ):
+        monkeypatch.setenv("HIYORI_BUILD", value)
+        assert build() == expected
+    monkeypatch.delenv("HIYORI_BUILD")
+    assert build() == ""

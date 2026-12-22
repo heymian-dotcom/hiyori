@@ -1,0 +1,91 @@
+# Tests the learning service, and upgrades it when main has a newer one.
+#
+# The upgrade is the owner's own command from Cloud Shell: the new version is built, tried with
+# real AI while everybody still uses the old one, and takes over only if everything works.
+# Google Cloud lets this run in because of what it is, this file on main, and not because of a
+# key. There is none. The conditions are CLAIMS in scripts/hiyori_cloud.py, so this file, the
+# environment and the repository must keep their names.
+#
+# These logs are public. No action from elsewhere is used, and nothing that somebody typed,
+# such as a branch name or a commit message, becomes part of a command.
+name: backend
+on:
+  workflow_dispatch:
+  push:
+    branches: ["claude/**"]
+    paths:
+      - server/**
+      - "!server/*.md"
+      - scripts/hiyori_cloud.py
+      - .github/workflows/backend.yml
+permissions: {}
+concurrency:
+  group: backend-${{ github.ref }}
+  cancel-in-progress: false
+env:
+  SOURCE: https://github.com/heymian-dotcom/hiyori.git
+  PROJECT: "hiyori-learning"
+  PROJECT_NUMBER: "280226917634"
+  REGION: "asia-northeast1"
+
+jobs:
+  test:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - name: Fetch this commit
+        run: |
+          git init -q .
+          git fetch -q --depth 1 "$SOURCE" "$GITHUB_SHA"
+          git checkout -q FETCH_HEAD
+      - name: Test the service and the operator tool
+        working-directory: server
+        run: |
+          python3.12 -m venv "$RUNNER_TEMP/tools"
+          "$RUNNER_TEMP/tools/bin/pip" install -q --disable-pip-version-check -r requirements-dev.txt
+          "$RUNNER_TEMP/tools/bin/ruff" check coach tests ../scripts/hiyori_cloud.py
+          "$RUNNER_TEMP/tools/bin/python" -m pytest -q
+      - name: Build the container in the same steps as Cloud Build
+        run: |
+          python3 - <<'PY'
+          import subprocess, sys
+
+          sys.path.insert(0, "scripts")
+          import hiyori_cloud as tool
+
+          made_of = tool.fingerprint()
+          for step in tool.build_plan("hiyori-check", "check", made_of)["steps"]:
+              print(step["id"], flush=True)
+              subprocess.run([step.get("entrypoint", "docker"), *step["args"]], cwd="server", check=True)
+          ask = "from coach.settings import build; print(build())"
+          run = ["docker", "run", "--rm", "--network=none", "--entrypoint=python", "hiyori-check", "-c", ask]
+          said = subprocess.run(run, capture_output=True, text=True, check=True).stdout.strip()
+          sys.exit(0 if said == made_of else f"The container says {said!r} instead of {made_of!r}")
+          PY
+
+  release:
+    if: github.ref == 'refs/heads/main'
+    needs: test
+    runs-on: ubuntu-24.04
+    timeout-minutes: 50
+    environment: backend
+    permissions:
+      id-token: write
+    steps:
+      - name: Fetch main, unless a newer service is already waiting there
+        id: fetch
+        run: |
+          git clone -q --depth 1 "$SOURCE" .
+          git fetch -q --depth 1 origin "$GITHUB_SHA"
+          # The same files as under "paths" above: only those start a run of their own.
+          if git diff --quiet "$GITHUB_SHA" HEAD -- server ':(exclude,glob)server/*.md' \
+            scripts/hiyori_cloud.py .github/workflows/backend.yml; then
+            echo "tested=yes" >> "$GITHUB_OUTPUT"
+          else
+            echo "::notice::main has a newer service by now. Its own run upgrades it."
+          fi
+      - name: Upgrade the learning service
+        if: steps.fetch.outputs.tested == 'yes'
+        run: |
+          python3 scripts/hiyori_cloud.py "$PROJECT" --region "$REGION" \
+            --upgrade-progress --unattended "$PROJECT_NUMBER"

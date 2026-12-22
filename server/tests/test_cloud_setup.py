@@ -99,6 +99,7 @@ def cloud(monkeypatch):
     monkeypatch.setattr(installer.shutil, "which", lambda n: n)
     monkeypatch.setattr(installer.subprocess, "run", lambda *args, **kwargs: SimpleNamespace(returncode=0))
     monkeypatch.setattr(installer, "health", lambda url, mode: None)
+    monkeypatch.setattr(installer, "fingerprint", lambda: "0123456789ab")
     monkeypatch.setattr("builtins.input", lambda message: "y")
     instance = Fake()
 
@@ -415,21 +416,22 @@ def test_reconnecting_keeps_optional_settings_from_the_owner(cloud, monkeypatch)
 
 
 @pytest.mark.parametrize(
-    "record,release,ready",
-    [("3", installer.STUDIO, True), ("3", None, False), ("3", "1", False), ("2", installer.STUDIO, False)],
+    "record,made_of,ready",
+    [("3", "same", True), ("3", None, False), ("3", "0123456789ab", False), ("2", "same", False)],
 )
-def test_an_activity_update_is_installed_without_a_new_record_format(monkeypatch, record, release, ready):
+def test_any_change_to_the_service_is_installed_and_nothing_twice(monkeypatch, record, made_of, ready):
     import io
 
-    from coach import studio
     from coach.progress import VERSION
 
-    assert (installer.RECORD, installer.STUDIO) == (VERSION, studio.VERSION)
+    assert installer.RECORD == VERSION
+    made_of = installer.fingerprint() if made_of == "same" else made_of
     headers = {
         "Access-Control-Allow-Origin": installer.UI,
-        "Access-Control-Expose-Headers": "X-Hiyori-Progress, X-Hiyori-Studio",
+        "Access-Control-Expose-Headers": "X-Hiyori-Progress, X-Hiyori-Studio, X-Hiyori-Build",
         "X-Hiyori-Progress": record,
-        **({"X-Hiyori-Studio": release} if release else {}),
+        "X-Hiyori-Studio": "4",
+        **({"X-Hiyori-Build": made_of} if made_of else {}),
     }
 
     class Reply(io.BytesIO):
@@ -442,6 +444,39 @@ def test_an_activity_update_is_installed_without_a_new_record_format(monkeypatch
 
     monkeypatch.setattr(installer, "build_opener", opener)
     assert installer.progress_policy(URL) == ("unlimited", ready)
+
+
+def test_the_fingerprint_covers_exactly_what_goes_into_the_container(tmp_path, monkeypatch):
+    import shutil
+    import subprocess
+
+    server = tmp_path / "server"
+    shutil.copytree(
+        root / "server", server, ignore=shutil.ignore_patterns(".venv", "__pycache__", ".*_cache")
+    )
+    monkeypatch.setattr(installer, "ROOT", tmp_path)
+    monkeypatch.setattr(installer, "SERVER", server)
+
+    def commit():
+        who = ["-c", "user.name=t", "-c", "user.email=t@example.invalid", "-c", "commit.gpgsign=false"]
+        for command in (["add", "-A"], [*who, "commit", "-qm", "x"]):
+            subprocess.run(["git", "-C", str(tmp_path), *command], check=True)
+        return installer.fingerprint()
+
+    subprocess.run(["git", "init", "-q", str(tmp_path)], check=True)
+    seen = {commit()}
+    # Operator tools, tests and guides are not part of the running service.
+    for name in ("coach/admin.py", "tests/test_api.py", "DEPLOY.md"):
+        (server / name).write_text((server / name).read_text() + "\n")
+    assert commit() in seen
+    for name in ("coach/voices.py", "coach/words.json", "requirements.txt", "Dockerfile"):
+        (server / name).write_text((server / name).read_text() + "\n")
+        made_of = commit()
+        assert made_of not in seen and installer.re.fullmatch("[0-9a-f]{12}", made_of)
+        seen.add(made_of)
+    (server / "coach/voices.py").unlink()
+    with pytest.raises(installer.Stop, match="唔齊"):
+        commit()
 
 
 @pytest.mark.parametrize("code,expected", [(404, ("unknown", False)), (503, None)])
@@ -1158,7 +1193,8 @@ def test_safe_progress_rollout_refuses_invalid_service_or_failed_backup(cloud, m
 
 def test_built_image_runs_real_save_contract_offline():
     env = {"COACH_MODE": "off", "COACH_CONTAINER": "1"}
-    plan = installer.build_plan("sample", "check")
+    plan = installer.build_plan("sample", "check", "0123456789ab")
+    assert "BUILD=0123456789ab" in plan["steps"][2]["args"]
     step = plan["steps"][-1]["args"]
     assert "--network=none" in step and step[-2] == "-c"
     installer.subprocess.run(
@@ -1256,7 +1292,7 @@ def test_the_menu_can_change_or_withdraw_who_sees_the_costs(cloud, monkeypatch, 
     with pytest.raises(installer.Stop, match="核對登入名"):
         cloud.command("viewer")
     # Numbers that guides already mention keep their meaning.
-    assert list(installer.OPTIONS).index("budget") == 12 and list(installer.OPTIONS)[-1] == "viewer"
+    assert list(installer.OPTIONS)[12:] == ["budget", "viewer", "unlink"]
 
 
 def test_viewer_option_belongs_to_the_upgrade_and_takes_a_game_name(monkeypatch):

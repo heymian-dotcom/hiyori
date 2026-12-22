@@ -6,6 +6,7 @@ Google token or learner password is accepted as input or printed by the installe
 """
 
 import argparse
+import contextlib
 import hashlib
 import json
 import os
@@ -20,6 +21,7 @@ import unicodedata
 from datetime import datetime, timezone
 from pathlib import Path
 from urllib.error import HTTPError, URLError
+from urllib.parse import quote
 from urllib.request import HTTPRedirectHandler, Request, build_opener
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -48,15 +50,33 @@ LABEL = "hiyori=learning"
 REGION = "asia-east2"
 REGION_NAMES = {"asia-east2": "香港", "asia-northeast1": "東京"}
 MODEL = "gpt-5.4-mini-2026-03-17"
-# The newest record format in server/coach/progress.py. An upgrade is complete
-# only when the live address reports it.
-RECORD = "3"
-STUDIO = "4"  # VERSION in server/coach/studio.py
+RECORD = "3"  # The newest record format, VERSION in server/coach/progress.py.
 STAGED = r"skills-[0-9a-f]{12}"  # Tag of a version that has no traffic yet.
 LOGIN = r"(?!-)[\w.-]{2,24}"  # A name in the game, as members.handle accepts it.
 # Settings an owner may add in Cloud Run. Reconnecting OpenAI must not drop them.
 OPTIONAL = ("COACH_BUDGET_USD", "COACH_PRICE", "OPENAI_SPEECH_MODEL", "OPENAI_LISTEN_MODEL")
 API = ("iam", "cloudresourcemanager", "run", "artifactregistry", "firestore", "secretmanager")
+# Upgrades that GitHub starts. A service account is measured by the APIs of its own project,
+# so everything it calls has to be switched on there.
+LINK_API = (*API, "cloudbuild", "logging", "cloudbilling", "serviceusage", "iamcredentials", "sts")
+POOL = "hiyori-github"
+PROVIDER = "github-main"
+DEPLOYER = "hiyori-deploy"
+LINK_TITLE = "Hiyori upgrades from GitHub"
+WORKFLOW = ".github/workflows/backend.yml"
+# Only this workflow file, on the main branch of this repository, and not for a pull request.
+# The numbers belong to the repository and its owner for good, even if a name changes hands.
+CLAIMS = {
+    "repository_id": "1501979630",
+    "repository_owner_id": "366602154",
+    "ref": "refs/heads/main",
+    "runner_environment": "github-hosted",
+    "environment": "backend",
+    "workflow_ref": f"heymian-dotcom/hiyori/{WORKFLOW}@refs/heads/main",
+}
+CALLER = "(assertion.event_name=='push' || assertion.event_name=='workflow_dispatch') && " + " && ".join(
+    f"assertion.{name}=='{value}'" for name, value in CLAIMS.items()
+)
 PERMISSIONS = {
     "datastore.databases.get",
     "datastore.entities.get",
@@ -72,6 +92,16 @@ class Stop(Exception):
 
 class IdentityPending(Stop):
     """IAM hasn't propagated a newly created service identity yet."""
+
+
+class NotThere(Stop):
+    """Google does not know the resource, or not yet."""
+
+
+def cleaned(text):
+    """An error message without addresses of people or anything that could be a token."""
+    text = re.sub(r"[\w.+-]+@(?!(?:[\w-]+\.)?(?:iam\.)?gserviceaccount\.com)[\w.-]+", "…", text)
+    return " ".join(re.sub(r"[\w+=-]{40,}", "…", text).split())[:300]
 
 
 def push_image(command):
@@ -99,14 +129,24 @@ def push_image(command):
     raise Stop("容器倉庫連線仍然失敗。請揀 11，改由 Google Cloud Build 接續。唔使刪除任何資料。")
 
 
+def git(*args):
+    result = subprocess.run(["git", "-C", str(ROOT), *args], capture_output=True, text=True)
+    check(result.returncode == 0, "請用安裝指引重新下載公開版本，再揀 11。")
+    return result.stdout.strip()
+
+
+def fingerprint():
+    """Fingerprint of everything that goes into the container. The service reports the one it
+    was built with, so an upgrade is needed when they differ and complete when they agree."""
+    kept = [line[1:] for line in (SERVER / ".dockerignore").read_text(encoding="utf-8").split()]
+    files = ["server/" + name for name in kept if name and not name.endswith(("*", "/"))]
+    listed = git("ls-tree", "-r", "HEAD", "--", *files)
+    check(len(listed.splitlines()) == len(files), "服務檔案唔齊。請用安裝指引重新下載公開版本。")
+    return hashlib.sha256(listed.encode()).hexdigest()[:12]
+
+
 def public_revision():
     """The alternate path only builds an exact commit from the game's public main branch."""
-
-    def git(*args):
-        result = subprocess.run(["git", "-C", str(ROOT), *args], capture_output=True, text=True)
-        check(result.returncode == 0, "請用安裝指引重新下載公開版本，再揀 11。")
-        return result.stdout.strip()
-
     revision = git("rev-parse", "--verify", "HEAD^{commit}")
     check(
         re.fullmatch(r"[0-9a-f]{40}", revision)
@@ -114,6 +154,11 @@ def public_revision():
         and git("config", "--get", "remote.origin.url").removesuffix(".git") == SOURCE.removesuffix(".git")
         and not git("status", "--porcelain", "--", "server", "scripts/hiyori_cloud.py"),
         "只可以用未改動過嘅日語遊戲 GitHub 版本。請跟手機指引重新下載，再揀 11。",
+    )
+    # An old copy that was left lying around must not replace a newer service.
+    check(
+        git("ls-remote", "origin", "refs/heads/main").split("\t")[0] == revision,
+        "GitHub 已經有更新嘅版本。請重貼成條指令，佢會自動下載最新版。",
     )
     return revision
 
@@ -158,7 +203,7 @@ assert members.read(token) == dict(revision=3, progress=latest)
 """
 
 
-def build_plan(image, marker):
+def build_plan(image, marker, made_of):
     """The Cloud Build identity can publish one repository and write build logs only."""
     return {
         "steps": [
@@ -172,7 +217,7 @@ def build_plan(image, marker):
             {
                 "id": "build-service",
                 "name": DOCKER_BUILDER,
-                "args": ["build", "--tag", image, "."],
+                "args": ["build", "--build-arg", "BUILD=" + made_of, "--tag", image, "."],
             },
             {
                 "id": "test-service",
@@ -407,7 +452,7 @@ def progress_policy(url):
                 ):
                     return value, (
                         response.headers.get("X-Hiyori-Progress") == RECORD
-                        and response.headers.get("X-Hiyori-Studio") == STUDIO
+                        and response.headers.get("X-Hiyori-Build") == fingerprint()
                         and "x-hiyori-progress"
                         in re.split(
                             r"[,\s]+", response.headers.get("Access-Control-Expose-Headers", "").lower()
@@ -457,6 +502,9 @@ class Cloud:
         self.region = region
         self.actor = f"{ACTOR}@{project}.iam.gserviceaccount.com"
         self.builder = f"{BUILDER}@{project}.iam.gserviceaccount.com"
+        self.deployer = f"{DEPLOYER}@{project}.iam.gserviceaccount.com"
+        self.unattended = False  # Started by GitHub: nobody can answer a question.
+        self.explain = False  # Show the cleaned error of Google as well.
         self.build_page = "https://console.cloud.google.com/cloud-build/builds?project=" + project
         self.principal = "--member=serviceAccount:" + self.actor
         self.location = "--region=" + region
@@ -512,16 +560,17 @@ class Cloud:
                         f"{job} 需要先啟用 {name[1]}。核對項目同費用後撳「有効にする」，再重試。\n{link}"
                     )
                 raise Stop(f"{job} 需要啟用相關服務。請核對 Google Cloud 項目嘅 API 設定後重試。")
-            if (
-                "add-iam-policy-binding" in args
-                and "--member=serviceAccount:" + self.builder in args
-                and re.search(r"service account.*?(?:does not exist|not found)", err, re.I)
+            if "add-iam-policy-binding" in args and re.search(
+                r"(?:service account|identity pool).*?(?:does not exist|not found)|unknown service account",
+                err,
+                re.I | re.S,
             ):
-                raise IdentityPending("建置帳戶授權仍未生效，請稍後再揀 11。")
+                raise IdentityPending("新身份嘅授權仍未生效，請等幾分鐘，再行一次同一個步驟。")
             if "BILLING" in err or "billing account" in err.lower():
                 raise Stop("請檢查項目嘅帳單連結，完成後再試。\n" + self.billing_url)
             if "PERMISSION_DENIED" in err or "permission" in err.lower():
-                raise Stop(f"Google 拒絕 {job}。請核對專案同登入身份，或搵項目管理員協助。")
+                note = "\n" + cleaned(err) if self.explain else ""
+                raise Stop(f"Google 拒絕 {job}。請核對專案同登入身份，或搵項目管理員協助。" + note)
             if "already exists" in err.lower() or "ALREADY_EXISTS" in err:
                 raise Stop(f"{job} 遇到同名資源，請用選項 4 核對再試。")
             hint = next(
@@ -539,7 +588,10 @@ class Cloud:
                 ),
                 "",
             )
-            raise Stop(f"{job} 未完成 {hint}。請核對項目 ID、地區、服務配額同權限。")
+            note = "\n" + cleaned(err) if self.explain else ""
+            raise (NotThere if hint == "NOT_FOUND" else Stop)(
+                f"{job} 未完成 {hint}。請核對項目 ID、地區、服務配額同權限。" + note
+            )
         return json.loads(result.stdout) if result.stdout.strip() else {}
 
     def verify(self, billing=False):
@@ -556,6 +608,7 @@ class Cloud:
                 "請先喺 Google Cloud 連結帳單帳戶。\n" + self.billing_url,
             )
             print("帳單已連結。")
+        return data
 
     def service(self, *, stage=None):
         row = self.g("run", "services", "describe", NAME, self.location, optional=True)
@@ -786,7 +839,10 @@ class Cloud:
         print("3 / 4　只上傳學習服務嘅容器。準備過程可能需要幾分鐘。")
         tag = secrets.token_hex(8)
         image = self.repository + ":" + tag
-        subprocess.run(["docker", "build", "--platform=linux/amd64", "--tag", image, str(SERVER)], check=True)
+        made_of = ["--build-arg", "BUILD=" + fingerprint()]
+        subprocess.run(
+            ["docker", "build", "--platform=linux/amd64", *made_of, "--tag", image, str(SERVER)], check=True
+        )
         with tempfile.TemporaryDirectory() as config:
             # Credential helper only. No login file or OAuth token in Git or the Docker context.
             check(
@@ -932,10 +988,11 @@ class Cloud:
             )
             if previous:
                 print(self.build_report(previous))
-                confirm("同一版本上次未成功。再建置可能收費，確定已處理問題並重試一次？")
+                if not self.unattended:  # Somebody asked GitHub to run it again.
+                    confirm("同一版本上次未成功。再建置可能收費，確定已處理問題並重試一次？")
             if not existing_access:
                 self.prepare_builder()
-            plan = build_plan(image, marker)
+            plan = build_plan(image, marker, fingerprint())
             with tempfile.TemporaryDirectory() as folder:
                 config = Path(folder, "build.json")
                 config.write_text(json.dumps(plan), encoding="utf-8")
@@ -1004,10 +1061,10 @@ class Cloud:
         )
         print(f"已設定「{name}」可以睇全隊 AI 使費。重新登入遊戲，撳自己個頭像就見到入口。")
 
-    def upgrade_progress(self):
+    def upgrade_progress(self, revision=None):
         """Image-only upgrade. No user registration, secret rotation, billing switch or IAM edits."""
-        self.verify(billing=True)
-        revision = public_revision()
+        self.verify(billing=not self.unattended)
+        revision = revision or public_revision()
         tag = "skills-" + revision[:12]
         state = self.service(stage=tag)
         check(state, "未搵到原有帳戶服務。請確認項目同地區。")
@@ -1056,11 +1113,18 @@ class Cloud:
             progress_policy(staged["preview"]) == (previous_policy, True),
             "新版本嘅存檔支援或批改設定未通過檢查，原有流量保持不變。",
         )
-        print("3 / 4　只讀核對學習進度，備份去 Cloud Shell 私人目錄。", flush=True)
-        folder = private_directory(private_directory(self.home) / "private")
         filename = "progress-" + staged["serving"] + "-" + secrets.token_hex(5) + ".secret"
-        self.operator("snapshot-progress", "--out", str(folder / filename))
-        print("已備份。請私人保管，唔好分享。", folder / filename, flush=True)
+        if self.unattended:
+            # The copy proves that the new version can read every record. It disappears with
+            # this machine and is never uploaded. link_github() has switched on real backups.
+            print("3 / 4　核對新版讀得返全部學習進度。資料庫有每日備份同 7 日內嘅還原點。", flush=True)
+            with tempfile.TemporaryDirectory() as folder:
+                self.operator("snapshot-progress", "--out", str(Path(folder, filename)))
+        else:
+            print("3 / 4　只讀核對學習進度，備份去 Cloud Shell 私人目錄。", flush=True)
+            folder = private_directory(private_directory(self.home) / "private")
+            self.operator("snapshot-progress", "--out", str(folder / filename))
+            print("已備份。請私人保管，唔好分享。", folder / filename, flush=True)
         if mode == "live" and previous_policy != "disabled":
             self.try_ai(staged, tag)
         check(
@@ -1088,6 +1152,292 @@ class Cloud:
             "未能核對正式網址，請重跑同一指令。保留已更新嘅存檔。",
         )
         print("新版學習服務已上線。請重新開啟遊戲。", url)
+
+    def soon(self, *args):
+        """Something that was created a moment ago is not known everywhere at once."""
+        for attempt in range(8):
+            try:
+                return self.g(*args)
+            except (IdentityPending, NotThere):
+                if attempt == 7:
+                    raise
+                time.sleep(15)
+
+    def link_github(self):
+        """Let one workflow on the public main branch run the upgrade. No key is created. The
+        new identity can neither change permissions nor touch the backups."""
+        self.explain = True
+        number = str(self.verify(billing=True).get("projectNumber", ""))
+        plan = ROOT / WORKFLOW
+        text = plan.read_text(encoding="utf-8") if plan.is_file() else ""
+        check(
+            re.fullmatch(r"[0-9]{6,20}", number)
+            and all(f'"{value}"' in text for value in (self.project, self.region, number)),
+            f"GitHub 嘅更新流程同呢個項目唔夾（編號 {number}，地區 {self.region}），未作任何改動。"
+            "請影相俾開發者睇。",
+        )
+        check(self.service(), "未搵到日語服務。請確認項目同地區。")
+        print("駁通之後")
+        print("· GitHub 嘅 main 分支一有新版後端，就會自動試用同更新，唔使再貼指令。每次試用約 0.1 美元。")
+        print("· 即係話，可以改到呢個 GitHub 倉庫嘅人同程式（你本人，同你授權嘅 Claude）就可以更新後端，")
+        print("  亦即係接觸到學習資料同 OpenAI 密鑰。請為 GitHub 同 Google 帳戶開啟兩步驗證。")
+        print("· 唔會產生任何密鑰檔。隨時可以喺管理選單揀 15 停用。")
+        print("· 同時開啟資料庫每日備份（保留 30 日）同 7 日內任何一分鐘嘅還原點，收費極少。")
+        confirm("確認駁通？")
+        print("1 / 4　啟用需要嘅 Google 服務。", flush=True)
+        self.g("services", "enable", *(name + ".googleapis.com" for name in LINK_API))
+        print("2 / 4　開啟資料庫備份。", flush=True)
+        self.protect_data()
+        print("3 / 4　設定只認得呢個 GitHub 流程嘅入口。", flush=True)
+        self.open_door()
+        print("4 / 4　建立只可以更新日語服務嘅身份，逐項授權。可能要等一兩分鐘。", flush=True)
+        self.prepare_deployer(number)
+        print("已駁通 GitHub。以後後端有新版會自動試用同更新，唔使再貼指令。項目編號", number)
+
+    def protect_data(self):
+        """Backups that no upgrade can change or delete."""
+        database = "--database=" + NAME
+        state = self.g("firestore", "databases", "describe", database)
+        if (
+            state.get("pointInTimeRecoveryEnablement") != "POINT_IN_TIME_RECOVERY_ENABLED"
+            or state.get("deleteProtectionState") != "DELETE_PROTECTION_ENABLED"
+        ):
+            self.g("firestore", "databases", "update", database, "--enable-pitr", "--delete-protection")
+        schedules = self.g("firestore", "backups", "schedules", "list", database)
+        if not any("dailyRecurrence" in row for row in schedules):
+            self.g(
+                "firestore",
+                "backups",
+                "schedules",
+                "create",
+                database,
+                "--recurrence=daily",
+                "--retention=30d",
+            )
+
+    def entrance(self):
+        """The pool, also a deleted one, or None. Asking for one that never existed could be
+        answered with a refusal instead of "not found". A list is clear in every case."""
+        rows = self.g("iam", "workload-identity-pools", "list", "--location=global", "--show-deleted")
+        return next((row for row in rows if row.get("name", "").endswith("/" + POOL)), None)
+
+    def open_door(self):
+        """Which statement of GitHub is accepted. A deleted pool keeps its name for 30 days."""
+        pools, where = ("iam", "workload-identity-pools"), "--location=global"
+        inside = "--workload-identity-pool=" + POOL
+        pool = self.entrance()
+        if pool is None:
+            self.g(*pools, "create", POOL, where, "--display-name=" + LINK_TITLE)
+        else:
+            check(pool.get("displayName") == LINK_TITLE, "發現同名嘅入口設定，未改動。請影相俾開發者睇。")
+            if pool.get("state") == "DELETED":
+                self.g(*pools, "undelete", POOL, where)
+            if pool.get("disabled"):
+                self.g(*pools, "update", POOL, where, "--no-disabled")
+        providers = self.soon(*pools, "providers", "list", where, inside, "--show-deleted")
+        known = {row.get("name", "").rsplit("/", 1)[-1]: row.get("state") for row in providers}
+        check(set(known) <= {PROVIDER}, "入口有其他設定，未授權。請影相俾開發者睇。")
+        if known.get(PROVIDER) == "DELETED":
+            self.g(*pools, "providers", "undelete", PROVIDER, where, inside)
+        names = ("event_name", *CLAIMS)
+        rule = [
+            "--issuer-uri=https://token.actions.githubusercontent.com",
+            "--attribute-mapping="
+            + ",".join(["google.subject=assertion.sub", *(f"attribute.{n}=assertion.{n}" for n in names)]),
+            "--attribute-condition=" + CALLER,
+            "--display-name=" + LINK_TITLE,
+        ]
+        if known:
+            self.g(*pools, "providers", "update-oidc", PROVIDER, where, inside, *rule, "--no-disabled")
+        else:
+            self.soon(*pools, "providers", "create-oidc", PROVIDER, where, inside, *rule)
+        row = self.soon(*pools, "providers", "describe", PROVIDER, where, inside)
+        check(
+            row.get("attributeCondition") == CALLER
+            and (row.get("oidc") or {}).get("issuerUri") == "https://token.actions.githubusercontent.com"
+            and not (row.get("oidc") or {}).get("allowedAudiences")
+            and not row.get("disabled"),
+            "入口條件未能確認，未授權。請影相俾開發者睇。",
+        )
+
+    def prepare_deployer(self, number):
+        """Enough to build, deploy and check this one service, and nothing about permissions,
+        secrets or backups. Like anyone who deploys, it can act through the service itself."""
+        row = self.g("iam", "service-accounts", "describe", self.deployer, optional=True)
+        if row is None:
+            self.g("iam", "service-accounts", "create", DEPLOYER, "--display-name=" + LINK_TITLE)
+        else:
+            check(
+                row.get("email") == self.deployer and row.get("displayName") == LINK_TITLE,
+                "同名帳戶未能核實，未更改權限。",
+            )
+            if row.get("disabled"):
+                self.g("iam", "service-accounts", "enable", self.deployer)
+        member = "--member=serviceAccount:" + self.deployer
+        github = (
+            f"--member=principalSet://iam.googleapis.com/projects/{number}/locations/global/"
+            f"workloadIdentityPools/{POOL}/attribute.repository_id/{CLAIMS['repository_id']}"
+        )
+        bind, always = "add-iam-policy-binding", "--condition=None"
+        grants = [
+            ("projects", bind, self.project, member, "--role=roles/cloudbuild.builds.editor", always),
+            (
+                "projects",
+                bind,
+                self.project,
+                member,
+                "--role=roles/serviceusage.serviceUsageConsumer",
+                always,
+            ),
+            # Waiting for a deployment and looking at one revision are rights on the project.
+            ("projects", bind, self.project, member, "--role=roles/run.viewer", always),
+            (
+                "projects",
+                bind,
+                self.project,
+                member,
+                "--role=roles/datastore.user",
+                "--condition=" + self.condition,
+            ),
+            ("run", "services", bind, NAME, self.location, member, "--role=roles/run.developer"),
+            *(
+                ("iam", "service-accounts", bind, who, member, "--role=roles/iam.serviceAccountUser", always)
+                for who in (self.actor, self.builder)
+            ),
+            (
+                "artifacts",
+                "repositories",
+                bind,
+                REPO,
+                "--location=" + self.region,
+                member,
+                "--role=roles/artifactregistry.reader",
+                always,
+            ),
+            (
+                "iam",
+                "service-accounts",
+                bind,
+                self.deployer,
+                github,
+                "--role=roles/iam.workloadIdentityUser",
+                always,
+            ),
+        ]
+        for grant in grants:
+            self.soon(*grant)
+
+    def unlink_github(self):
+        """Both ends, so that access which was handed out a moment ago ends as well."""
+        pool = self.entrance()
+        if pool is None or pool.get("state") == "DELETED":
+            print("未駁通過 GitHub，冇嘢要停用。")
+            return
+        self.g("iam", "workload-identity-pools", "update", POOL, "--location=global", "--disabled")
+        if self.g("iam", "service-accounts", "describe", self.deployer, optional=True) is not None:
+            self.g("iam", "service-accounts", "disable", self.deployer)
+        print("已停用 GitHub 自動更新，最遲一小時內完全失效。而家用緊嘅後端照常運作。")
+        print("要恢復就再貼一次接駁指令。")
+        print("如果懷疑有人用過你個 GitHub 帳戶，先唔好貼任何指令。即刻去 OpenAI 撤銷密鑰，再搵開發者核對。")
+
+    @contextlib.contextmanager
+    def signed_in(self, number):
+        """Inside the workflow: GitHub vouches for this run, and Google answers with access that
+        ends within the hour. gcloud and the Python tool fetch it through the same description."""
+        url, token = (os.environ.get("ACTIONS_ID_TOKEN_REQUEST_" + part, "") for part in ("URL", "TOKEN"))
+        check(
+            os.environ.get("GITHUB_ACTIONS") == "true"
+            and url.startswith("https://")
+            and token
+            and re.fullmatch(r"[0-9]{6,20}", number),
+            "呢個模式只可以由 GitHub 嘅更新流程使用。",
+        )
+        provider = f"projects/{number}/locations/global/workloadIdentityPools/{POOL}/providers/{PROVIDER}"
+        audience = quote("https://iam.googleapis.com/" + provider, safe="")
+        how = {
+            "universe_domain": "googleapis.com",
+            "type": "external_account",
+            "audience": "//iam.googleapis.com/" + provider,
+            "subject_token_type": "urn:ietf:params:oauth:token-type:jwt",
+            "token_url": "https://sts.googleapis.com/v1/token",
+            "service_account_impersonation_url": "https://iamcredentials.googleapis.com/v1/projects/-/"
+            f"serviceAccounts/{self.deployer}:generateAccessToken",
+            "credential_source": {
+                "url": url + "&audience=" + audience,
+                "headers": {"Authorization": "Bearer " + token},
+                "format": {"type": "json", "subject_token_field_name": "value"},
+            },
+        }
+        with tempfile.TemporaryDirectory() as folder:
+            path = Path(folder, "google.json")
+            path.touch(mode=0o600)
+            path.write_text(json.dumps(how), encoding="utf-8")
+            os.environ["GOOGLE_APPLICATION_CREDENTIALS"] = str(path)
+            os.environ["CLOUDSDK_AUTH_CREDENTIAL_FILE_OVERRIDE"] = str(path)
+            yield
+
+    def missing_rights(self):
+        """What Google says this identity may not do yet. Nothing is changed by asking."""
+        answer = subprocess.run(["gcloud", "auth", "print-access-token"], capture_output=True, text=True)
+        if answer.returncode:
+            return ["sign-in: " + cleaned(answer.stderr)]
+        region = f"projects/{self.project}/locations/{self.region}"
+        accounts = f"iam.googleapis.com/v1/projects/{self.project}/serviceAccounts/"
+        questions = {
+            "cloudresourcemanager.googleapis.com/v1/projects/" + self.project: (
+                "resourcemanager.projects.get",
+                "cloudbuild.builds.create",
+                "cloudbuild.builds.get",
+                "cloudbuild.builds.list",
+                "serviceusage.services.use",
+                "run.operations.get",
+                "run.revisions.get",
+            ),
+            f"run.googleapis.com/v2/{region}/services/{NAME}": ("run.services.get", "run.services.update"),
+            f"artifactregistry.googleapis.com/v1/{region}/repositories/{REPO}": (
+                "artifactregistry.repositories.downloadArtifacts",
+            ),
+            accounts + self.actor: ("iam.serviceAccounts.actAs",),
+            accounts + self.builder: ("iam.serviceAccounts.actAs",),
+        }
+        missing = []
+        for resource, wanted in questions.items():
+            held = []
+            request = Request(
+                f"https://{resource}:testIamPermissions",
+                data=json.dumps({"permissions": wanted}).encode(),
+                headers={
+                    "Authorization": "Bearer " + answer.stdout.strip(),
+                    "Content-Type": "application/json",
+                },
+            )
+            try:
+                with build_opener(NoRedirect()).open(request, timeout=20) as reply:
+                    held = json.loads(reply.read(4096)).get("permissions", [])
+            except HTTPError as err:
+                missing.append(f"HTTP {err.code} @ {resource.rsplit('/', 1)[-1]}")
+            except (OSError, ValueError, AttributeError):
+                missing.append("no answer @ " + resource.split("/", 1)[0])
+            missing += [f"{right} @ {resource.rsplit('/', 1)[-1]}" for right in wanted if right not in held]
+        return missing
+
+    def upgrade_unattended(self, number):
+        """The same upgrade, started by GitHub. New grants can take some minutes to arrive."""
+        self.unattended = self.explain = True
+        # Settled before the waiting. If a page is published meanwhile, this upgrade goes on.
+        revision = public_revision()
+        with self.signed_in(number):
+            for attempt in range(20):
+                missing = self.missing_rights()
+                if not missing and self.operator("check-access", answers=(0, 1)):
+                    missing = ["datastore.entities.list @ " + NAME]
+                if not missing:
+                    break
+                if attempt == 0:
+                    print("授權未齊，最多等十分鐘。", *missing, sep="\n  ", flush=True)
+                time.sleep(30)
+            check(not missing, "授權仍然未齊，未作任何改動。\n  " + "\n  ".join(missing))
+            self.upgrade_progress(revision)
 
     def put_back(self, serving, tag):
         """Make the version that serves everyone the newest one again. Nobody notices."""
@@ -1456,6 +1806,9 @@ class Cloud:
                 else:
                     self.operator("viewer", "--nobody")
                     print("已取消。而家冇帳戶睇到全隊使費，每人仍然見到自己嗰份。")
+            elif action == "unlink":
+                confirm("停用之後，後端要你再貼指令先會更新。繼續？")
+                self.unlink_github()
             elif action == "pause":
                 self.operator("disable")
                 print("已停止新嘅 AI 批改，登入同進度服務保留。")
@@ -1493,6 +1846,7 @@ OPTIONS = {
     "diagnose": "只查上次建置結果，唔會重送",
     "budget": "設定全隊 AI 總預算",
     "viewer": "揀邊個帳戶可以睇全隊 AI 使費",
+    "unlink": "停用 GitHub 自動更新",
 }
 
 
@@ -1507,6 +1861,10 @@ def main():
         "--upgrade-progress", action="store_true", help="只更新現有服務嘅存檔格式同 AI 功能，保留所有設定"
     )
     parser.add_argument("--viewer", help="配合 --upgrade-progress，指定邊個遊戲帳戶可以睇全隊 AI 使費")
+    parser.add_argument("--link-github", action="store_true", help="一次過駁通 GitHub，以後自動更新")
+    parser.add_argument(
+        "--unattended", metavar="PROJECT_NUMBER", help="只供 GitHub 流程配合 --upgrade-progress 使用"
+    )
     parser.add_argument("--team", help="一次過下載全組邀請碼，可同時接駁 AI。輸入用逗號分隔嘅英文代號")
     parser.add_argument("--group-id", help="群組連結嘅 SHA-256 識別碼，必須配合 --team")
     parser.add_argument("--model", default=MODEL)
@@ -1514,6 +1872,20 @@ def main():
     check(re.fullmatch(r"gpt-[a-z0-9.-]{2,100}", args.model), "請指定支援結構化輸出嘅 OpenAI 模型名稱。")
     os.umask(0o077)
     cloud = Cloud(args.project, args.region)
+    if args.link_github or args.unattended is not None:
+        others = [args.action, args.manage, args.check_build, args.viewer, args.team, args.group_id]
+        check(
+            not any(others)
+            and args.model == MODEL
+            and args.link_github != (args.unattended is not None)
+            and args.upgrade_progress == (args.unattended is not None),
+            "接駁同自動更新唔可以同時做其他操作。",
+        )
+        if args.link_github:
+            cloud.link_github()
+        else:
+            cloud.upgrade_unattended(args.unattended)
+        return
     if args.upgrade_progress:
         check(
             not args.action

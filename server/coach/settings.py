@@ -9,6 +9,12 @@ from urllib.parse import urlsplit
 from .contracts import Problem
 
 
+def build() -> str:
+    """Fingerprint of the source files in this image. Empty outside a released container."""
+    value = os.getenv("HIYORI_BUILD", "")
+    return value if re.fullmatch(r"[0-9a-f]{12}", value) else ""
+
+
 def database_settings() -> tuple[str, str]:
     project = os.getenv("COACH_PROJECT", "")
     database = os.getenv("COACH_DATABASE", "")

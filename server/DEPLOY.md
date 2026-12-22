@@ -88,6 +88,7 @@ d=$(mktemp -d) && git clone --depth 1 https://github.com/heymian-dotcom/hiyori.g
 | 12　查建置 | 只顯示最近一次日語建置嘅結果同 Google 記錄連結。唔會重送。 |
 | 13　預算 | 設定全隊 AI 總預算（美元），可以由零重新計算已用金額。 |
 | 14　全隊使費 | 揀邊個遊戲帳戶可以睇每人用咗幾多錢。再設定會取代之前嗰個，唔輸入就取消。 |
+| 15　GitHub | 停用[由 GitHub 自動更新](#由-github-自動更新)。再貼一次接駁指令就恢復。 |
 
 原始私密檔案喺 `~/.hiyori/PROJECT_ID/private/`，權限 0600。Cloud Shell 關閉後可能清除舊檔，請用合適嘅密碼管理工具。碼遺失或外洩就撤回，已登記嘅帳戶可以停用同重設。管理指令需要 Google ADC，Cloud Shell 預設提供。除咗[全隊使費](#每人使費)可以由你指定嘅遊戲帳戶讀取，管理員功能唔會部署為公開 API。程式使用本機 Python 3.11 以上嘅虛擬環境，不需長效 Google 金鑰。
 
@@ -127,6 +128,27 @@ V3 加入 N5 課程、五十音進度同九種 AI 練習。網頁同後端可以
 3. 用獨立測試帳戶核對舊檔讀寫、新檔寫入同登出重入。模擬舊客戶端用最新版本號提交漏咗分項嘅資料，應收到 `409 progress_changed`。再讀取，確認版本同資料冇變。唔需要批量搬遷或刪除舊欄位。
 4. 再照下節建置同更新 GitHub Pages。請學員完成原分頁同步，關閉舊分頁後重新載入。檢查手機實機語音、舊備份還原、跨裝置續玩同斷線重試。
 5. 已經寫入新資料後，回退只可用兼容兩種格式嘅版本。保留新格式讀寫同防覆寫檢查。遇到舊版快取或相容問題，先暫停發佈，保留用戶資料同未同步副本，再修正前端或後端。唔好清空瀏覽器或刪除分項去繞過驗證。
+
+## 由 GitHub 自動更新
+
+駁通一次之後，`main` 一有新版後端，GitHub 就會執行 [backend.yml](../.github/workflows/backend.yml)，做返同更新指令一樣嘅步驟：先測試，再建置，喺冇人用緊嘅新版用真 AI 逐樣試一次，全部通過先切換。有任何問題都唔會切換，同事照用舊版。每次試用約 0.1 美元。
+
+喺 Cloud Shell 貼一次，核對畫面講嘅內容，再輸入 `y`。貼多次亦唔會重複建立：
+
+```sh
+cd ~ && d=$(mktemp -d) && git clone --depth 1 --filter=blob:none --sparse https://github.com/heymian-dotcom/hiyori.git "$d" && git -C "$d" sparse-checkout set server scripts .github && python3 "$d/scripts/hiyori_cloud.py" YOUR_PROJECT_ID --region asia-northeast1 --link-github
+```
+
+流程檔寫咗維護者自己嘅項目 ID、項目編號同地區，唔夾就唔會做任何改動。用另一個項目或者倉庫，要先改流程檔同 `scripts/hiyori_cloud.py` 嘅 `CLAIMS`。
+
+- **冇密鑰**　Google 用 [Workload Identity Federation](https://docs.cloud.google.com/iam/docs/workload-identity-federation) 核對嗰次執行本身：倉庫同擁有者嘅編號、`main` 分支、呢個流程檔、`backend` 環境，同埋係咪 GitHub 自己嘅機器。PR、fork、其他分支同其他流程檔一律拒絕。存取憑證一小時內過期。
+- **權限**　專用身份 `hiyori-deploy` 只可以建置、部署 `hiyori-coach`、讀寫呢個資料庫（核對存檔同建立試用碼）。佢改唔到權限、密鑰、備份，亦刪唔到資料庫。不過可以部署，就等於可以經服務接觸到學習資料同 OpenAI 密鑰。可以推送呢個倉庫任何一個分支嘅帳戶或者程式，都有辦法改到 `main`，所以要好似 Google 帳戶噉保護。請為兩邊開啟兩步驗證。
+- **備份**　接駁時會開啟 Firestore 每日備份（保留 30 日）同 7 日內任何一分鐘嘅還原點，更新用嘅身份掂唔到。還原會建立一個新資料庫，唔會覆蓋現有嘅，再將需要嘅記錄搬返。用 `gcloud firestore backups list --location=asia-northeast1` 睇有咩備份，用 `gcloud firestore databases restore --source-backup=備份名稱 --destination-database=hiyori-restore` 還原。
+- **想每次先批准**　喺 GitHub 倉庫 Settings → Environments → `backend` 將自己設為 Required reviewer。之後每次更新都會等你批准。
+- **停用**　管理選單揀 **15**，最遲一小時內完全失效。之後 `main` 再有新版後端，流程會等十分鐘再顯示失敗，後端唔受影響。如果懷疑有人用過你個 GitHub 帳戶，先唔好貼任何指令，因為指令會執行倉庫入面嘅程式。即刻去 OpenAI 撤銷密鑰，再搵開發者核對 `main` 同[還原後端](#安全費用同還原)。
+- **記錄**　喺倉庫嘅 Actions 頁。倉庫公開，所以記錄亦公開，入面冇登入名、密碼或者學習內容。
+
+服務會喺 `/v1/capabilities` 用 `X-Hiyori-Build` 回報自己由邊啲檔案建置。同 `main` 一樣就唔會再建置，唔同就會更新，所以唔使人手改版本號。
 
 ## 維護者接駁 GitHub Pages
 

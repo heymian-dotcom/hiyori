@@ -52,7 +52,7 @@ async def test_all_six_accounts_cross_previous_limits(stores, tmp_path, capsys):
         flag = await page.get("/v1/capabilities")
         assert flag.json() == {"corrections": "unlimited"} and provider.calls == 0
         assert flag.headers["x-hiyori-progress"] == "3"
-        assert flag.headers["x-hiyori-studio"] == studio.VERSION
+        assert flag.headers["x-hiyori-studio"] == studio.VERSION and flag.headers["x-hiyori-build"] == ""
         assert "x-hiyori-progress" in flag.headers["access-control-expose-headers"].lower()
         assert flag.headers["cache-control"] == "no-store"
         assert (

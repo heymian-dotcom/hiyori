@@ -303,6 +303,7 @@ def main():
     commands.add_parser("enable")
     commands.add_parser("disable")
     commands.add_parser("snapshot-progress").add_argument("--out", type=Path, required=True)
+    commands.add_parser("check-access")
     trial = commands.add_parser("try-ai")
     trial.add_argument("--url", required=True)
     trial.add_argument("--previous")
@@ -325,6 +326,10 @@ def main():
                 outcome = 5  # Nothing has changed.
         elif args.command == "snapshot-progress":
             snapshot_progress(store.client, args.out, project, database)
+        elif args.command == "check-access":
+            # Listing and transactions are separate rights. Nothing is shown, kept or changed.
+            list(store.client.collection("progress").limit(1).stream())
+            store.run(lambda tx: tx.get("config/coach"))
         elif args.command in ("invite", "reset-member"):
             issue(ledger, args.out, invitation=True, reset_for=getattr(args, "name", None))
         elif args.command == "invite-team":
