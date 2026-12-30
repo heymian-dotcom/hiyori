@@ -10,7 +10,7 @@
 | --- | --- | --- |
 | N5　講一兩句 | [羽田機場問路](https://heymian-dotcom.github.io/hiyori/travel/#visit/t01)、東京站、淺草、上野、新宿 | [關西機場搭車](https://heymian-dotcom.github.io/hiyori/travel/#visit/o01)、道頓堀、大阪城、心齋橋、梅田 |
 | N4　講出偏好 | [澀谷約人](https://heymian-dotcom.github.io/hiyori/travel/#visit/t06)、原宿、押上、築地、秋葉原 | [黑門市場揀食法](https://heymian-dotcom.github.io/hiyori/travel/#visit/o06)、天王寺、新世界、海遊館、難波 |
-| N3　跟進細節 | [明治神宮影相禮儀](https://heymian-dotcom.github.io/hiyori/travel/#visit/t11)、新宿御苑、銀座、台場、吉祥寺 | [新大阪寄放大件行李](https://heymian-dotcom.github.io/hiyori/travel/#visit/o11)、中之島、鶴橋、住吉大社、天保山 |
+| N3　跟進細節 | [明治神宮影相禮儀](https://heymian-dotcom.github.io/hiyori/travel/#visit/t11)、新宿御苑、銀座、台場、吉祥寺 | [新大阪預約行李位](https://heymian-dotcom.github.io/hiyori/travel/#visit/o11)、中之島、鶴橋、住吉大社、天保山 |
 | N2　釐清條件 | [六本木再入場安排](https://heymian-dotcom.github.io/hiyori/travel/#visit/t16)、神田、高尾山、豐洲、品川 | [大阪港停航退款](https://heymian-dotcom.github.io/hiyori/travel/#visit/o16)、日本橋、北新地、大阪站、萬博紀念公園 |
 | N1　聽出言外之意 | [歌舞伎座只睇一幕](https://heymian-dotcom.github.io/hiyori/travel/#visit/t21)、丸之內、兩國、清澄白河、成田機場 | [道頓堀川趕上船](https://heymian-dotcom.github.io/hiyori/travel/#visit/o21)、千日前、北濱、堺、關西機場 |
 
@@ -32,7 +32,7 @@
 
 ## 開發同測試
 
-用 Node.js 22.12 或以上嘅 22.x。喺 Git 儲存庫根目錄執行，毋須會員設定就可以建置公開版。
+訪客版用 Node.js 22.12 或以上嘅 22.x，亦可用 24.12 或以上嘅 24.x。選用會員功能時請用 24.12 或以上嘅 24.x。喺 Git 儲存庫根目錄執行，毋須會員設定就可以建置公開版。
 
 ```sh
 npm ci
@@ -59,9 +59,19 @@ python -m playwright install chromium webkit
 python travel/test/phone.py chromium flow train layout mic conflict offline allstations
 python travel/test/phone.py webkit flow train layout mic conflict offline allstations
 TRAVEL_URL=https://heymian-dotcom.github.io/hiyori/travel/ python travel/test/phone.py chromium launch
+TRAVEL_URL=https://heymian-dotcom.github.io/hiyori/travel/ python travel/test/phone.py chromium travelpack
 ```
 
 `mic` 只用模擬音軌。缺少 MediaRecorder 嘅引擎會驗證免錄音路徑。`offline` 會令本機測試伺服器拒絕連線，用另一個分頁重新載入同播音，再驗證移除教材後進度仍喺度。自動測試唔等於真機實測。
+
+離線更新測試可以用上一個有相同語音嘅 Pages 版本。以下會喺臨時目錄重現大阪 N2 第一題答錯後再升級，檢查直接開關卡網址、重新整理、答錯記錄、選項次序同錄音會唔會受影響。舊版玩家可以先連網重新整理，再喺「設定 → 離線下載 → 檢查更新」更新本機包。
+
+```sh
+prior="$(mktemp -d)"
+git archive ab835b2 travel | tar -x -C "$prior"
+TRAVEL_PREVIOUS_DIST="$prior/travel" python travel/test/phone.py chromium upgrade
+TRAVEL_PREVIOUS_DIST="$prior/travel" python travel/test/phone.py webkit upgrade
+```
 
 ### 改教材
 

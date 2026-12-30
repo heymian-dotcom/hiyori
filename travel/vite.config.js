@@ -1,9 +1,16 @@
 import { defineConfig } from 'vite'
 import { fileURLToPath } from 'node:url'
+import { readFileSync } from 'node:fs'
+import { createHash } from 'node:crypto'
 import react from '@vitejs/plugin-react'
 import { membership } from './member/config.js'
 import { buildPack } from './scripts/offline.js'
 const account = membership(process.env.TRAVEL_MEMBERS === '1')
+const workerVersion = createHash('sha256')
+  .update(readFileSync(new URL('./scripts/worker.js', import.meta.url)))
+  .update(readFileSync(new URL('./src/pack-store.js', import.meta.url)))
+  .digest('hex')
+  .slice(0, 16)
 export default defineConfig({
   root: fileURLToPath(new URL('.', import.meta.url)),
   base: './',
@@ -11,7 +18,10 @@ export default defineConfig({
   envPrefix: [],
   plugins: [react(), buildPack()],
   resolve: { alias: { 'virtual:trip-members': account.target } },
-  define: { __TRAVEL_WEB__: JSON.stringify(account.config) },
+  define: {
+    __TRAVEL_WEB__: JSON.stringify(account.config),
+    __TRAVEL_WORKER_VERSION__: JSON.stringify(workerVersion),
+  },
   server: {
     fs: {
       allow: [fileURLToPath(new URL('..', import.meta.url))],

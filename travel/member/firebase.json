@@ -2,7 +2,7 @@
   "functions": [{
     "source": "functions",
     "codebase": "travel",
-    "runtime": "nodejs22",
+    "runtime": "nodejs24",
     "ignore": ["node_modules", ".git", "*.log", ".env*", "*.secret", "*.pem", "test/**"]
   }]
 }

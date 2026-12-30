@@ -3,7 +3,9 @@ import { packStore } from './pack-store.js'
 const base = new URL('./', location.href)
 const key = 'tabibiyori:pack:' + base.href
 const storage = packStore(base.href)
-const worker = new URL('travel-worker.js', base).href
+const script = new URL('travel-worker.js', base).href
+const worker = script + '?v=' + __TRAVEL_WORKER_VERSION__
+const owns = (reg) => reg?.scope === base.href && reg.active?.scriptURL.split('?')[0] === script
 export function available() {
   return (
     import.meta.env.PROD &&
@@ -17,29 +19,31 @@ export function available() {
 export async function currentPack() {
   if (!available()) return null
   const reg = await navigator.serviceWorker.getRegistration(base)
-  return reg?.active?.scriptURL === worker && reg.scope === base.href ? storage.status() : null
+  // The first public release used an unversioned URL. Recognise it so the
+  // existing learner can update their pack without downloading the MP3s again.
+  return owns(reg) ? storage.status() : null
 }
 async function register() {
-  const reg = await navigator.serviceWorker.register(worker, { scope: base.href })
+  const reg = await navigator.serviceWorker.register(worker, { scope: base.href, updateViaCache: 'none' })
   if (reg.scope !== base.href) throw Error('scope')
-  const existing = reg.active
-  if (existing?.scriptURL === worker && existing.state === 'activated') return
-  const pending = reg.installing || reg.waiting || existing
-  if (!pending || pending.scriptURL !== worker) throw Error('worker')
+  const pending = [reg.installing, reg.waiting, reg.active].find((item) => item?.scriptURL === worker)
+  if (!pending) throw Error('worker')
   await new Promise((resolve, reject) => {
-    const timer = setTimeout(() => {
+    const timer = setTimeout(() => finish(false), 20000)
+    function finish(ok) {
+      clearTimeout(timer)
       pending.removeEventListener('statechange', watch)
-      reject(Error('activation'))
-    }, 15000)
+      navigator.serviceWorker.removeEventListener('controllerchange', watch)
+      if (ok) resolve()
+      else reject(Error('activation'))
+    }
     function watch() {
-      if (pending.state === 'activated' || pending.state === 'redundant') {
-        clearTimeout(timer)
-        pending.removeEventListener('statechange', watch)
-        if (pending.state === 'activated') resolve()
-        else reject(Error('worker'))
-      }
+      if (pending.state === 'redundant') finish(false)
+      else if (pending.state === 'activated' && navigator.serviceWorker.controller?.scriptURL === worker)
+        finish(true)
     }
     pending.addEventListener('statechange', watch)
+    navigator.serviceWorker.addEventListener('controllerchange', watch)
     watch()
   })
 }
@@ -106,6 +110,6 @@ export const downloadPack = (signal, report) => exclusive(() => install(signal, 
 export const clearPack = () =>
   exclusive(async () => {
     const reg = await navigator.serviceWorker.getRegistration(base)
-    if (reg?.scope === base.href && reg.active?.scriptURL === worker) await reg.unregister()
+    if (owns(reg)) await reg.unregister()
     await storage.clear()
   })

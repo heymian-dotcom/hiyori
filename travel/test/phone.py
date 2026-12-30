@@ -44,7 +44,7 @@ def ok(name):
 
 
 @contextmanager
-def site():
+def site(dist=None):
     live = os.getenv("TRAVEL_URL")
     if live:
         yield live
@@ -53,7 +53,7 @@ def site():
         folder = Path(tmp) / "hiyori"
         folder.mkdir()
         (folder / "travel").symlink_to(
-            Path(os.environ.get("TRAVEL_DIST", TRAVEL / "dist")).resolve(), target_is_directory=True
+            Path(dist or os.environ.get("TRAVEL_DIST", TRAVEL / "dist")).resolve(), target_is_directory=True
         )
 
         class Handler(SimpleHTTPRequestHandler):
@@ -745,6 +745,15 @@ def offline(browser, base, engine):
     p.locator(".briefing .primary").click()
     listen(p, ".audioPrimary", "o110")
     choose(p, game(p, "o11")["order"], 0)
+    submitted = game(p, "o11")
+    p.reload()
+    p.locator(".verdict").wait_for()
+    assert game(p, "o11") == submitted
+    listen(p, ".model .sound", "o111")
+    another = p.context.new_page()
+    another.goto(base + "#visit/t01")
+    expect(another.locator(".destination h1")).to_contain_text("羽田空港")
+    another.close()
     p.locator(".back").click()
     p.locator("nav button").nth(1).click()
     p.locator(".searchBar input").fill("救護車")
@@ -828,6 +837,67 @@ def allstations(browser, base, engine):
     p.context.close()
 
 
+def upgrade(browser, base, engine):
+    """Use a disposable copy of a previous published edition. This test never changes the original."""
+    assert not os.environ.get("TRAVEL_URL")
+    prior = Path(os.environ["TRAVEL_PREVIOUS_DIST"]).resolve()
+    built = Path(os.environ.get("TRAVEL_DIST", TRAVEL / "dist")).resolve()
+    with tempfile.TemporaryDirectory() as tmp, site(tmp) as test_url:
+        shutil.copytree(prior, tmp, dirs_exist_ok=True)
+        p, errors = init(browser, test_url)
+        p.goto(test_url + "#visit/o16")
+        p.locator(".briefing .primary").click()
+        p.locator(".options button").first.wait_for()
+        choose(p, game(p, "o16")["order"], 1)
+        original = data(p)
+        assert original["runs"]["o16"]["misses"] == [1]
+        p.locator(".settings").click()
+        p.locator(".offline summary").click()
+        named(p, "下載教材同語音").click()
+        p.locator(".offline .ready").wait_for(timeout=120000)
+        transfers.clear()
+        shutil.copytree(built, tmp, dirs_exist_ok=True)
+        p.reload()
+        p.locator(".tryAgain").wait_for()
+        assert data(p) == original
+        p.locator(".settings").click()
+        p.locator(".offline summary").click()
+        p.locator(".offline .ready").wait_for()
+        named(p, "檢查更新").click()
+        p.locator(".offline .transfer").wait_for(state="hidden", timeout=35000)
+        assert p.locator(".offline p[role=status]").count() == 0
+        assert "?v=" in p.evaluate("navigator.serviceWorker.controller.scriptURL")
+        # This test covers a worker/UI upgrade with unchanged voices.
+        assert transfers and not any("/packs/" in n or n.endswith(".mp3") for n in transfers)
+        named(p, "閉じる").click()
+        server_unreachable.set()
+        try:
+            if engine == "chromium":
+                p.context.set_offline(True)
+            p.reload()
+            p.locator(".tryAgain").wait_for()
+            assert data(p) == original
+            listen(p, ".audioPrimary", "o160")
+            # Listening intentionally records this one field. All other state,
+            # including the first mistake, must survive every new tab.
+            original["runs"]["o16"]["heard"] = True
+            for ending in ["#map", "#game/o16", "?v=1#game/o16", "index.html#game/o16"]:
+                tab = p.context.new_page()
+                tab.goto(test_url + ending)
+                tab.locator(".hero" if ending == "#map" else ".tryAgain").wait_for()
+                assert data(tab) == original
+                tab.close()
+        finally:
+            server_unreachable.clear()
+            p.context.set_offline(False)
+        assert not errors, errors
+        p.context.close()
+    ok(
+        engine
+        + " previous offline release upgraded with no audio re-download, saved mistake and order restored across direct links"
+    )
+
+
 def travelpack(browser, base, engine):
     """Download the published edition on an empty browser, then enter airplane mode."""
     assert engine == "chromium"  # WebKit is tested with a disconnected local server.
@@ -854,6 +924,9 @@ def travelpack(browser, base, engine):
     p.goto(base + "#book")
     p.locator(".searchBar input").fill("119")
     listen(p, ".bookEntry .sound", "p002v")
+    p.reload()
+    p.locator(".searchBar input").fill("USJ")
+    listen(p, ".bookEntry .sound", "p032v")
     assert not errors, errors
     p.context.set_offline(False)
     p.context.close()

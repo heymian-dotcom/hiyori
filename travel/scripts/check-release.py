@@ -1,7 +1,8 @@
 """Verify the travel deployment against a local production build.
 
 Run with no flags to check the local build. --live compares the public entry
-points with the build. --all additionally fetches every public pack asset once.
+points with the build. --all additionally fetches every public pack asset.
+Only transient errors are retried, with a maximum of two additional attempts.
 """
 
 import argparse

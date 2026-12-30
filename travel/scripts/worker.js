@@ -56,7 +56,9 @@ self.addEventListener('fetch', (e) => {
     req.headers.has('X-Trip-Download')
   )
     return
-  const path = req.url.slice(root.length).split('?')[0]
+  // A navigation Request may contain the client-side route, e.g. #game/o16.
+  // Serve index.html for it without changing the location used to resume play.
+  const path = req.url.slice(root.length).split(/[?#]/, 1)[0]
   if (
     !/^(?:|index\.html|app\.webmanifest|(?:assets|images|audio)\/[\w.-]+|[\w.-]+\.(?:txt|woff2))$/.test(
       path,

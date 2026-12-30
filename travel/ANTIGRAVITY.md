@@ -34,7 +34,7 @@
 
 ## 2　先測試，再接服務
 
-使用 Node 22、npm、Firebase CLI 同 gcloud。以下由儲存庫根目錄開始。
+會員版請用 Node 24.12 或以上嘅 24.x、npm、Firebase CLI 16 同 gcloud。函式執行環境係 nodejs24。以下由儲存庫根目錄開始。
 
 ```sh
 npm ci
