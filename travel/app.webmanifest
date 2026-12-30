@@ -1,0 +1,16 @@
+{
+  "id": "./",
+  "name": "旅びより　東京・大阪",
+  "short_name": "旅びより",
+  "description": "東京と大阪の旅で、ひと駅ずつ日本語を学ぼう。",
+  "lang": "ja",
+  "start_url": "./",
+  "scope": "./",
+  "display": "standalone",
+  "theme_color": "#fffaf0",
+  "background_color": "#fcf9f1",
+  "icons": [
+    {"src":"./images/tabi-192.png","type":"image/png","sizes":"192x192"},
+    {"src":"./images/tabi-512.png","type":"image/png","sizes":"512x512"}
+  ]
+}
