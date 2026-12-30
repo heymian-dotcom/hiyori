@@ -98,7 +98,7 @@ export function useAudio(notify, speed) {
     }
     setActive('')
   }
-  function play(target, { slow = false, onHeard, onEnd } = {}) {
+  function play(target, { slow = false, onHeard, onEnd, onError } = {}) {
     const { key, url } = target
     const name = key + (slow ? '-slow' : '')
     const toggle = ref.current?.soundName === name
@@ -114,6 +114,7 @@ export function useAudio(notify, speed) {
       if (ref.current !== player) return
       ref.current = null
       setActive('')
+      onError?.()
       notify(url ? '録音を再生できません。' : '音声を読み込めません。通信を確認してください。')
     }
     player.onerror = fail
@@ -145,12 +146,20 @@ export function useAudio(notify, speed) {
   }, [])
   return { active, play, stop }
 }
-export function Sound({ line, label, slow = false, primary = false, heard, iconOnly = false }) {
+export function Sound({
+  line,
+  label,
+  slow = false,
+  primary = false,
+  heard,
+  iconOnly = false,
+  stopLabel = '再生を停止',
+}) {
   const { sound, profile } = useApp()
   const playing = sound.active === line.key + (slow ? '-slow' : '')
   const Icon = playing ? Pause : slow ? Turtle : Volume2
   const rate = Math.round(Math.min(0.75, profile.prefs.speed * 0.8) * 100) / 100
-  const title = playing ? '再生を停止' : label || (slow ? rate + '×' : '聞く')
+  const title = playing ? stopLabel : label || (slow ? rate + '×' : '聞く')
   return (
     <button
       type="button"
@@ -223,7 +232,7 @@ export function Phrase({ line, extra, saved = true, translation, full = false })
     </div>
   )
 }
-export function Recorder() {
+export function Recorder({ phase }) {
   const { sound, settings } = useApp()
   const r = useRef(),
     alive = useRef(true),
@@ -262,6 +271,10 @@ export function Recorder() {
   useEffect(() => {
     if ((settings || sound.active) && (status === 'pending' || status === 'recording')) stop()
   }, [settings, sound.active, status])
+  // End a take before showing answer choices or a model. Keep the clip for comparison.
+  useEffect(() => {
+    if (phase) stop()
+  }, [phase])
   async function record() {
     sound.stop()
     const id = ++attempt.current

@@ -2,7 +2,8 @@ import { plain, kana, cities, index } from './content.js'
 import tokyo from './data/tokyo-latin.js'
 import osaka from './data/osaka-latin.js'
 import pocket from './data/pocket-latin.js'
-export const latin = { ...tokyo, ...osaka, ...pocket }
+import school from './school/latin.js'
+export const latin = { ...tokyo, ...osaka, ...pocket, ...school }
 
 // Cantonese and common spellings on railway signs/maps. Printed Japanese and
 // recordings keep their own readings, especially 日本橋 in the two cities.

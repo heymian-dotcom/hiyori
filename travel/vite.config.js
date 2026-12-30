@@ -34,6 +34,9 @@ export default defineConfig({
     rollupOptions: {
       output: {
         manualChunks(id) {
+          if (/\/src\/school\/(dialogues|vocabulary|passages|latin)\.js$/.test(id)) return 'textbook'
+          if (/\/src\/data\/(tokyo|osaka|pocket|keepsakes|feedback)/.test(id)) return 'journeys'
+          if (/\/node_modules\/(react-dom|react|scheduler)\//.test(id)) return 'react'
           if (id.includes('/node_modules/@firebase/') || id.includes('/node_modules/firebase/'))
             return 'identity'
         },

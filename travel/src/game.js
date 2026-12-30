@@ -1,6 +1,7 @@
 import { cities, levels, index, routeList, scenes } from './content.js'
 import pocket from './data/pocket.js'
 import { kanaIds } from '../../src/kana.js'
+import { freshSchool, readSchool } from './school/save.js'
 export const skills = ['reply', 'listen', 'build', 'talk', 'bonus']
 export const labels = {
   reply: '返事',
@@ -24,7 +25,8 @@ export const library = [
 export const cards = Object.fromEntries(library.map((x) => [x.key, x]))
 export const keyPrefix = 'tabibiyori-progress-1:'
 export const fresh = () => ({
-  version: 1,
+  version: 2,
+  school: freshSchool(),
   city: 'tokyo',
   level: 'N5',
   stamps: {},
@@ -268,7 +270,7 @@ function checkRun(r, s, only = null) {
 export function readProgress(data) {
   check(
     dict(data) &&
-      data.version === 1 &&
+      [1, 2].includes(data.version) &&
       typeof data.city === 'string' &&
       Object.hasOwn(cities, data.city) &&
       levels.includes(data.level),
@@ -295,6 +297,10 @@ export function readProgress(data) {
   )
   const p = {
     ...fresh(),
+    school:
+      data.version === 1 && data.school === undefined
+        ? freshSchool(data.level)
+        : readSchool(data.school, validDate, plus),
     city: data.city,
     level: data.level,
     saved,

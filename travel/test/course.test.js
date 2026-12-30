@@ -1,3 +1,4 @@
+import { schoolAudio } from '../src/school/course.js'
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { createHash } from 'node:crypto'
@@ -101,10 +102,18 @@ test('pocket and dialogue bookmarks refer to unique Japanese phrases', () => {
 })
 test('audio files exactly match voice text, readings and media digests', async () => {
   const voices = new Set()
-  for (const city of ['tokyo', 'osaka', 'pocket']) {
-    const rows = city === 'pocket' ? pocket : voiceList(scenes.filter((s) => s.city === city))
+  for (const city of ['tokyo', 'osaka', 'pocket', 'school']) {
+    const rows =
+      city === 'school'
+        ? schoolAudio
+        : city === 'pocket'
+          ? pocket
+          : voiceList(scenes.filter((s) => s.city === city))
     const data = JSON.parse(readFileSync(new URL('../scripts/' + city + '.json', import.meta.url)))
-    const { default: spelling } = await import('../src/data/' + city + '-latin.js')
+    const { default: spelling } =
+      city === 'school'
+        ? await import('../src/school/latin.js')
+        : await import('../src/data/' + city + '-latin.js')
     assert.equal(Object.keys(data).length, rows.length)
     assert.equal(Object.keys(spelling).length, rows.length)
     for (const { key, jp } of rows) {
@@ -127,7 +136,7 @@ test('audio files exactly match voice text, readings and media digests', async (
   )
 })
 test('place names and counters keep reviewed readings', () => {
-  const marks = ['tokyo', 'osaka', 'pocket'].map((c) =>
+  const marks = ['tokyo', 'osaka', 'pocket', 'school'].map((c) =>
     JSON.parse(readFileSync(new URL('../scripts/' + c + '.json', import.meta.url))),
   )
   const lines = Object.assign({}, ...marks)

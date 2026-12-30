@@ -4,15 +4,16 @@ import json
 import os
 import re
 import shutil
+import socket
 import subprocess
 import sys
-import socket
 import tempfile
 from contextlib import contextmanager
-from pathlib import Path
-from threading import Thread, Event
 from http.server import SimpleHTTPRequestHandler, ThreadingHTTPServer
+from pathlib import Path
+from threading import Event, Thread
 from urllib.parse import urlsplit
+
 from playwright.sync_api import expect, sync_playwright
 
 TRAVEL = Path(__file__).resolve().parents[1]
@@ -124,7 +125,7 @@ def fits(p):
         assert c["y"] + c["height"] <= top["y"] + 1, (p.url, c, top)
 
 
-def init(browser, base, w=390):
+def init(browser, base, w=390, route="#map"):
     p = browser.new_context(
         viewport={"width": w, "height": 844},
         is_mobile=w <= 790,
@@ -154,8 +155,8 @@ def init(browser, base, w=390):
         player.addEventListener('playing',()=>voiceEvents.push({key:player.src.split('/').pop(),rate:player.playbackRate}));
         return player
       }""")
-    p.goto(base)
-    p.locator(".hero").wait_for()
+    p.goto(base + route)
+    p.locator(".hero" if route == "#map" else ".townHero").wait_for()
     p.evaluate("document.fonts.ready")
     return p, errors
 
@@ -190,7 +191,7 @@ def flow(browser, base, engine):
     p, errors = init(browser, base)
     p.evaluate("localStorage.setItem('hiyori-guest-v2', 'preserve-existing-work-save')")
     fits(p)
-    assert p.locator("nav button").count() == 3
+    assert p.locator("nav button").count() == 4
     assert not re.search("Amanda|Iris|内.?監査|AI 会話|社長|会社", p.locator("body").inner_text())
     snap(p, engine + "-map")
     p.locator(".locked .stopCard").first.click()
@@ -289,7 +290,7 @@ def flow(browser, base, engine):
     fits(p)
     advance(p, ".result")
     assert data(p)["stamps"]["t01"]["stars"] == 1
-    assert list(data(p)["days"].values())[0]["xp"] == 40
+    assert next(iter(data(p)["days"].values()))["xp"] == 40
     assert p.locator(".grade .good").count() == 0
     snap(p, engine + "-result")
     p.locator(".result .outline").click()
@@ -312,7 +313,7 @@ def flow(browser, base, engine):
     advance(p, ".result")
     assert data(p)["reviews"]["t01.listen"]["rank"] == 1
     assert data(p)["reviews"]["t01.talk"]["rank"] == 0
-    assert list(data(p)["days"].values())[0]["xp"] == 45
+    assert next(iter(data(p)["days"].values()))["xp"] == 45
     p.locator("nav button").first.click()
     expect(p.locator(".active .stopTitle")).to_contain_text("東京駅")
     assert p.locator(".locked").count() == 3
@@ -510,7 +511,7 @@ def account(browser, base, engine):
 
     p.on("pageerror", lambda err: errors.append(str(err)))
     p.route("**/*", guard)
-    p.goto(base)
+    p.goto(base + "#map")
     p.locator(".cities button").last.click()
     assert data(p)["city"] == "osaka"
     p.locator("nav button").last.click()
@@ -652,7 +653,7 @@ def mic(browser, base, engine):
 def conflict(browser, base, engine):
     p, errors = init(browser, base)
     second = p.context.new_page()
-    second.goto(base)
+    second.goto(base + "#map")
     second.locator(".hero").wait_for()
     p.locator(".cities button").last.click()
     second.locator(".levels button").last.click()
@@ -670,11 +671,11 @@ def conflict(browser, base, engine):
     p.evaluate("localStorage.setItem('other-app','preserved')")
     p.locator(".settings").click()
     p.locator("dialog details").filter(has_text="備份與還原").locator("summary").click()
-    named(p, "清除呢份旅遊記錄").click()
+    named(p, "清除呢份學習同旅遊記錄").click()
     named(p, "取消").click()
     assert p.evaluate("k=>localStorage.getItem(k)", KEY) == "bad save"
-    named(p, "清除呢份旅遊記錄").click()
-    named(p, "確定清除旅遊記錄").click()
+    named(p, "清除呢份學習同旅遊記錄").click()
+    named(p, "確定清除學習同旅遊記錄").click()
     p.locator("dialog").wait_for(state="hidden")
     assert data(p) is None and p.evaluate("localStorage.getItem('other-app')") == "preserved"
     p.locator(".levels button").last.click()
@@ -713,7 +714,7 @@ def offline(browser, base, engine):
     assert len(errors) == 1 and errors[0][1] == 503 and "/packs/" in errors[0][0], errors
     assert transfers.count(urlsplit(errors[0][0]).path) == 2, transfers
     errors.clear()
-    assert len(transfers) <= 30 and not any(path.endswith(".mp3") for path in transfers), transfers
+    assert len(transfers) <= 60 and not any(path.endswith(".mp3") for path in transfers), transfers
     p.locator("dialog .round").first.click()
     assert p.evaluate("navigator.serviceWorker.getRegistrations().then(list=>list.map(x=>x.scope))") == [
         base
@@ -733,7 +734,7 @@ def offline(browser, base, engine):
     p.locator(".hero").wait_for()
     expect(p.locator(".hero h1")).to_contain_text("大阪")
     other = p.context.new_page()
-    other.goto(base)
+    other.goto(base + "#map")
     expect(other.locator(".hero h1")).to_contain_text("大阪")
     other.close()
     assert p.evaluate("document.querySelector('.hero img').decode().then(()=>true)")
@@ -776,6 +777,37 @@ def offline(browser, base, engine):
     )
 
 
+def complete_stop(p, id, hard):
+    p.locator(".briefing .primary").wait_for()
+    assert p.url.endswith("#visit/" + id), (id, p.url)
+    fits(p)
+    p.locator(".modes button").nth(hard).click()
+    p.locator(".briefing .primary").click()
+    if hard:
+        p.locator(".freeSpeak .primary").click()
+    p.locator(".options button").first.wait_for()
+    order = game(p, id)["order"]
+    fits(p)
+    for k in ["reply", "listen", "build", "talk", "bonus"]:
+        if k in ("reply", "listen", "bonus"):
+            if k == "listen":
+                listen(p, ".partner .audioPrimary", id + "2")
+            choose(p, order, 0, k)
+            fits(p)
+            advance(p, {"reply": ".listenQuestion", "listen": ".tiles", "bonus": ".result"}[k])
+        elif k == "build":
+            for tileID in range(3):
+                tile(p, order, tileID)
+            named(p, "確認する").click()
+            fits(p)
+            advance(p, ".exchange")
+        elif k == "talk":
+            fits(p)
+            p.locator(".modes button").last.click()
+    state = data(p)
+    assert state["stamps"][id]["stars"] == 3 and state["stamps"][id]["bonus"]
+
+
 def allstations(browser, base, engine):
     # Exercise the rendered five-step flow on each route in order, with zero microphone permission.
     p, errors = init(browser, base, 340)
@@ -784,34 +816,8 @@ def allstations(browser, base, engine):
     p.locator("dialog .round").first.click()
     p.locator(".bigStart").click()
     for i, (id, scene) in enumerate(CATALOG.items()):
-        p.locator(".briefing .primary").wait_for()
-        assert p.url.endswith("#visit/" + id), (id, p.url)
-        fits(p)
-        p.locator(".modes button").nth(i % 2).click()
-        p.locator(".briefing .primary").click()
-        if i % 2:
-            p.locator(".freeSpeak .primary").click()
-        p.locator(".options button").first.wait_for()
-        order = game(p, id)["order"]
-        fits(p)
-        for k in ["reply", "listen", "build", "talk", "bonus"]:
-            if k in ("reply", "listen", "bonus"):
-                if k == "listen":
-                    listen(p, ".partner .audioPrimary", id + "2")
-                choose(p, order, 0, k)
-                fits(p)
-                advance(p, {"reply": ".listenQuestion", "listen": ".tiles", "bonus": ".result"}[k])
-            elif k == "build":
-                for tileID in range(3):
-                    tile(p, order, tileID)
-                named(p, "確認する").click()
-                fits(p)
-                advance(p, ".exchange")
-            elif k == "talk":
-                fits(p)
-                p.locator(".modes button").last.click()
+        complete_stop(p, id, i % 2)
         state = data(p)
-        assert state["stamps"][id]["stars"] == 3 and state["stamps"][id]["bonus"]
         assert sum(d["xp"] for d in state["days"].values()) == (i + 1) * 50 + 10
         assert len(state["stamps"]) == i + 1
         assert len(state["reviews"]) == (i + 1) * 5
@@ -845,12 +851,18 @@ def upgrade(browser, base, engine):
     with tempfile.TemporaryDirectory() as tmp, site(tmp) as test_url:
         shutil.copytree(prior, tmp, dirs_exist_ok=True)
         p, errors = init(browser, test_url)
+        p.goto(test_url + "#visit/t01")
+        complete_stop(p, "t01", 1)
         p.goto(test_url + "#visit/o16")
+        p.locator(".modes button").first.click()
         p.locator(".briefing .primary").click()
         p.locator(".options button").first.wait_for()
         choose(p, game(p, "o16")["order"], 1)
         original = data(p)
         assert original["runs"]["o16"]["misses"] == [1]
+        assert original["stamps"]["t01"]["stars"] == 3
+        assert len(original["reviews"]) == 5
+        assert sum(d["xp"] for d in original["days"].values()) == 60
         p.locator(".settings").click()
         p.locator(".offline summary").click()
         named(p, "下載教材同語音").click()
@@ -864,11 +876,16 @@ def upgrade(browser, base, engine):
         p.locator(".offline summary").click()
         p.locator(".offline .ready").wait_for()
         named(p, "檢查更新").click()
-        p.locator(".offline .transfer").wait_for(state="hidden", timeout=35000)
+        p.locator(".offline .transfer").wait_for(state="hidden", timeout=120000)
         assert p.locator(".offline p[role=status]").count() == 0
         assert "?v=" in p.evaluate("navigator.serviceWorker.controller.scriptURL")
-        # This test covers a worker/UI upgrade with unchanged voices.
-        assert transfers and not any("/packs/" in n or n.endswith(".mp3") for n in transfers)
+        # v1 to v2 fetches just the new school recordings. A smaller patch
+        # against an existing school pack may reuse all its audio.
+        old_pack = json.loads((prior / "pack.json").read_text())
+        next_pack = json.loads((built / "pack.json").read_text())
+        expected = {x[0] for x in next_pack["batches"]} - {x[0] for x in old_pack["batches"]}
+        assert {Path(n).stem for n in transfers if "/packs/" in n} == expected, transfers
+        assert transfers and not any(n.endswith(".mp3") for n in transfers)
         named(p, "閉じる").click()
         server_unreachable.set()
         try:
@@ -881,12 +898,28 @@ def upgrade(browser, base, engine):
             # Listening intentionally records this one field. All other state,
             # including the first mistake, must survive every new tab.
             original["runs"]["o16"]["heard"] = True
+            if original["version"] == 1:
+                original = json.loads(
+                    subprocess.check_output(
+                        [
+                            "node",
+                            "--input-type=module",
+                            "-e",
+                            "import {readProgress} from './src/game.js';import {readFileSync} from 'node:fs';console.log(JSON.stringify(readProgress(JSON.parse(readFileSync(0,'utf8')))))",
+                        ],
+                        cwd=TRAVEL,
+                        input=json.dumps(original).encode(),
+                    )
+                )
             for ending in ["#map", "#game/o16", "?v=1#game/o16", "index.html#game/o16"]:
                 tab = p.context.new_page()
                 tab.goto(test_url + ending)
                 tab.locator(".hero" if ending == "#map" else ".tryAgain").wait_for()
                 assert data(tab) == original
                 tab.close()
+            p.goto(test_url + "#words/s501")
+            listen(p, ".itemLine .sound", "s501w0")
+            assert data(p) == original
         finally:
             server_unreachable.clear()
             p.context.set_offline(False)
@@ -894,7 +927,7 @@ def upgrade(browser, base, engine):
         p.context.close()
     ok(
         engine
-        + " previous offline release upgraded with no audio re-download, saved mistake and order restored across direct links"
+        + " prior offline release, new packs only, stamp, XP, reviews, mistake and order restored across direct links"
     )
 
 
@@ -909,7 +942,7 @@ def travelpack(browser, base, engine):
     named(p, "下載教材同語音").click()
     p.locator(".offline .ready, .offline p[role=status]").wait_for(timeout=120000)
     assert p.locator(".offline .ready").count(), (p.locator(".offline").inner_text(), errors)
-    assert len({n for n in jobs if "/packs/" in n}) == 12, (len(jobs), jobs[:2])
+    assert len({n for n in jobs if "/packs/" in n}) == 31, (len(jobs), jobs[:2])
     assert not any(n.endswith(".mp3") for n in jobs)
     assert not [e for e in errors if type(e) != tuple or e[1] not in (500, 502, 503, 504, 408)], errors
     errors.clear()
@@ -919,6 +952,10 @@ def travelpack(browser, base, engine):
     p.context.set_offline(True)
     p.reload()
     p.locator(".hero").wait_for()
+    p.goto(base + "#words/s501")
+    listen(p, ".itemLine .sound", "s501w0")
+    p.goto(base + "#games")
+    p.locator(".arcadeHero img").evaluate("i=>i.decode()")
     p.goto(base + "#visit/o21")
     listen(p, ".destination .sound", "o21p")
     p.goto(base + "#book")
@@ -941,7 +978,7 @@ def travelpack(browser, base, engine):
 def launch(browser, base, engine):
     """Small read-only release check. Use only the public, guest build in a fresh context."""
     p, errors = init(browser, base, 375)
-    assert p.locator("nav button").count() == 3
+    assert p.locator("nav button").count() == 4
     assert p.locator(".membership").count() == 0
     expect(p.locator(".hero h1")).to_contain_text("東京")
     assert p.evaluate('document.querySelector(".hero img").decode().then(()=>true)')

@@ -6,12 +6,16 @@ import {
   ChevronRight,
   Download,
   Flame,
+  Gamepad2,
+  GraduationCap,
+  House,
   Languages,
   Map,
   MessageCircle,
   Settings as Gear,
   Stamp,
   Star,
+  NotebookPen,
   Upload,
 } from 'lucide-react'
 import { index } from './content'
@@ -21,19 +25,47 @@ import { MapPage, ProgressPage } from './map'
 import { Visit, Mission, Result, Reviews } from './play'
 import { Book, Kana } from './book'
 import { Offline, Share } from './tools'
+import { currentPack } from './offline'
 import { Membership, Chat, memberEnabled, watchMember } from 'virtual:trip-members'
+import { School } from './school/school'
+import { Art } from './school/common'
+import { begin, dueList } from './school/engine'
+import { activities, arcade } from './school/questions'
 import './style.css'
+import './school/school.css'
 
+const trip = ['map', 'book', 'passport', 'review', 'visit', 'game', 'result', 'chat', 'kana']
 function Top({ section, settings }) {
   const { profile: p, go, day } = useApp()
-  const nav = [
-    ['map', Map, '旅のマップ'],
-    ['book', BookOpen, 'フレーズ帳'],
-    ['passport', Stamp, 'パスポート'],
-  ]
-  if (memberEnabled) nav.push(['chat', MessageCircle, 'AI 会話'])
-  const active =
-    section === 'review'
+  const isTrip = trip.includes(section)
+  const nav = isTrip
+    ? [
+        ['map', Map, '旅のマップ'],
+        ['book', BookOpen, 'フレーズ帳'],
+        ['passport', Stamp, 'パスポート'],
+        ['home', House, 'ホーム'],
+      ]
+    : [
+        ['home', House, 'ホーム'],
+        ['learn', BookOpen, '学ぶ'],
+        ['games', Gamepad2, 'ゲーム'],
+        ['jlpt', GraduationCap, 'JLPT'],
+        ['map', Map, '旅する'],
+      ]
+  if (memberEnabled && isTrip) nav.push(['chat', MessageCircle, 'AI 会話'])
+  const active = !isTrip
+    ? ['exam', 'score', 'jlpt'].includes(section) ||
+      (section === 'session' && p.school.work?.kind === 'focus')
+      ? 'jlpt'
+      : ['games', 'match', 'hunt', 'duel', 'cafe', 'sweets', 'dojo', 'detective', 'theater'].includes(
+            section,
+          ) ||
+          (section === 'session' && arcade.includes(p.school.work?.kind))
+        ? 'games'
+        : ['home', 'collection'].includes(section)
+          ? 'home'
+          : 'learn'
+    : section === 'review'
       ? 'passport'
       : section === 'kana'
         ? 'book'
@@ -43,11 +75,11 @@ function Top({ section, settings }) {
   return (
     <header>
       <div className="container header">
-        <button className="brand" aria-label="旅びより ホーム" onClick={() => go('map')}>
-          <Shiba />
+        <button className="brand" aria-label="旅びより ホーム" onClick={() => go('home')}>
+          {!isTrip && p.school.wear ? <Art n={p.school.wear} face className="equipped" /> : <Shiba />}
           旅びより<span className="hanko">日本語</span>
         </button>
-        <nav aria-label="メインメニュー">
+        <nav className={isTrip ? 'tripMenu' : 'schoolMenu'} aria-label="メインメニュー">
           {nav.map(([id, Icon, title]) => (
             <button
               key={id}
@@ -58,11 +90,16 @@ function Top({ section, settings }) {
               <Icon size={20} strokeWidth={2.2} />
               <span>{title}</span>
               {id === 'passport' && due(p, day).length > 0 && <i className="dot" />}
+              {id === 'learn' && dueList(p, day).length > 0 && <i className="dot" />}
             </button>
           ))}
         </nav>
         <div className="row headerControls">
-          <button className="stats" onClick={() => go('passport')} aria-label="連続日数と経験値">
+          <button
+            className="stats"
+            onClick={() => go(isTrip ? 'passport' : 'collection')}
+            aria-label="連続日数と経験値"
+          >
             <span>
               <Flame size={21} className="flame" fill="currentColor" />
               {streak(p.days, day)}
@@ -82,7 +119,7 @@ function Top({ section, settings }) {
     </header>
   )
 }
-function Settings({ close }) {
+function Settings({ close, refresh }) {
   const { profile: p, pref, replace, member, go } = useApp()
   const [pending, set] = useState(null)
   const [trouble, error] = useState('')
@@ -103,16 +140,37 @@ function Settings({ close }) {
     set(null)
     ask(false)
     try {
-      if (f.size > 2000000) throw Error()
+      if (f.size > 5000000) throw Error()
       set(readProgress(JSON.parse(await f.text())))
     } catch {
-      error('呢份檔案唔係有效嘅旅遊篇備份，原有記錄已保留。')
+      error('呢份檔案唔係有效嘅旅びより備份，原有記錄已保留。')
     }
     e.target.value = ''
   }
   return (
-    <Dialog title="設定・旅の準備" close={close}>
+    <Dialog title="設定・学習と旅" close={close}>
       <Membership close={close} />
+      {memberEnabled && (
+        <button
+          className="optionLink row"
+          onClick={() => {
+            close()
+            go('chat')
+          }}
+        >
+          <MessageCircle size={19} />
+          AI 会話
+        </button>
+      )}
+      <button
+        className="optionLink row"
+        onClick={() => {
+          close()
+          go('notes')
+        }}
+      >
+        <NotebookPen size={19} /> 授業のマイカード・自訂溫習卡
+      </button>
       <div className="prefs">
         <div className="row spread">
           <b>音声の速さ</b>
@@ -146,9 +204,23 @@ function Settings({ close }) {
         五十音と小テスト
         <ChevronRight size={18} />
       </button>
-      <Offline />
+      <Offline refresh={refresh} />
       <details className="help">
         <summary>遊び方・玩法</summary>
+        <a href="./guide.pdf" target="_blank" rel="noreferrer">
+          手機圖解玩法 PDF ↗
+        </a>
+        <p lang="zh-HK">
+          先喺首頁揀 N5 至
+          N1。每日冒險會混合新字、口講同到期重溫。「学ぶ」可以自己揀課或加入上堂生字，「ゲーム」有配對、聽音、砌句同打關主。「JLPT」可以限時或自由練習，交卷後先睇答案。
+        </p>
+        <p lang="zh-HK">
+          新題或到期技能首次答啱有 3 XP 同 1 枚金幣。記憶會相隔 1、3、7、14
+          日再考，答錯即日重溫。口講靠自己對照示範評分。金幣可以喺「コレクション」換柴犬造型。
+        </p>
+        <p lang="zh-HK">
+          試吓「しば探偵」聽線索搵房號、「おやつ屋さん」接單，或者撳「みんなの十問」約朋友玩同一組題。分享只會帶挑戰連結同畫面列明嘅分數，唔包括你嘅課堂卡。
+        </p>
         <p lang="zh-HK">
           東京同大阪各有五條路線。自由揀級別，每條由第一站開始。回應、聽力、砌句同口講四項，首次全對三星，兩至三項啱有兩星，完成至少一星。每站首次完成有
           25 XP，每粒最佳星值 5 XP，首次答啱豆知識再加 10 XP。
@@ -170,10 +242,10 @@ function Settings({ close }) {
         </div>
       </details>
       <details className="help">
-        <summary>旅の記録・備份與還原</summary>
+        <summary>学習と旅の記録・備份與還原</summary>
         <p lang="zh-HK">
           進度只存喺呢部機嘅瀏覽器，唔會自動跨機同步。清除網站資料前記得下載。備份係可讀嘅
-          JSON，只包含遊戲進度同設定，唔包括錄音。
+          JSON，包括自訂卡、遊戲進度、測驗答案同設定，唔包括錄音。請自己妥善保存。
         </p>
         <div className="row wrap">
           <button className="outline" onClick={save}>
@@ -190,8 +262,8 @@ function Settings({ close }) {
         {pending && (
           <div className="fact" lang="zh-HK">
             <p>
-              備份有 {Object.keys(pending.stamps).length} 個印章同 {xp(pending)}{' '}
-              XP。還原會取代目前呢份旅遊記錄，工作篇不受影響。
+              備份有 {Object.keys(pending.stamps).length} 個印章同 {xp(pending)} XP、
+              {pending.school.notes.length} 張自訂卡。還原會取代目前嘅學習同旅遊記錄，工作篇不受影響。
             </p>
             <div className="row">
               <button className="outline" onClick={() => set(null)}>
@@ -211,21 +283,21 @@ function Settings({ close }) {
               error('')
             }}
           >
-            清除呢份旅遊記錄
+            清除呢份學習同旅遊記錄
           </button>
         )}
         {erase && (
           <div className="fact" lang="zh-HK">
             <p>
               清除呢個瀏覽器嘅{member ? '目前會員' : '訪客'}
-              旅遊記錄？印章、經驗值、收藏、練習進度同設定會一併刪除，冇備份就無法還原。其他記錄同離線教材會保留。
+              學習同旅遊記錄？自訂卡、印章、經驗值、收藏、練習進度同設定會一併刪除，冇備份就無法還原。其他記錄同離線教材會保留。
             </p>
             <div className="row wrap">
               <button className="outline" onClick={() => ask(false)}>
                 取消
               </button>
               <button className="outline" onClick={() => error(replace(null))}>
-                確定清除旅遊記錄
+                確定清除學習同旅遊記錄
               </button>
             </div>
           </div>
@@ -269,7 +341,7 @@ function load(key) {
   }
 }
 function current() {
-  return location.hash.slice(1) || 'map'
+  return location.hash.slice(1) || 'home'
 }
 function Game({ member }) {
   const key = keyPrefix + (member?.scope || 'guest')
@@ -282,7 +354,15 @@ function Game({ member }) {
   const [day, date] = useState(today)
   const [result, award] = useState(null)
   const [settings, show] = useState(false)
+  const [oldPack, setOldPack] = useState(false)
+  const refresh = (value) => setOldPack(!!value && !value.entries?.['audio/s501w0.mp3'])
+  useEffect(() => {
+    currentPack()
+      .then(refresh)
+      .catch(() => {})
+  }, [])
   const [message, say] = useState('')
+  const [request, ask] = useState(null)
   const timer = useRef(null)
   const [section, id, extra] = path.split('/')
   const s = Object.hasOwn(index, id) ? index[id] : null
@@ -324,17 +404,37 @@ function Game({ member }) {
     set(value || fresh())
     warn('')
     award(null)
-    go('map')
-    notify(value ? '旅の記録を復元しました' : '旅の記録を消去しました')
+    go(trip.includes(section) ? 'map' : 'home')
+    notify(value ? '記録を復元しました' : '記録を消去しました')
     return ''
   }
   const pref = (changes) => update({ ...p, prefs: { ...p.prefs, ...changes } })
   function go(to) {
     sound.stop()
+    ask(null)
     show(false)
     if (current() !== to) location.hash = to
     route(to)
     window.scrollTo(0, 0)
+  }
+  function train(kind, id = p.school.grade, steps, confirmed = false) {
+    const old = p.school.work
+    if (old && !old.result && !confirmed) {
+      if (
+        (!steps ||
+          (kind === 'duel' && old.challenge === steps) ||
+          (kind === 'theater' && old.arc === steps)) &&
+        old.id === id &&
+        old.kind === kind &&
+        !['review', 'wrong', 'favorite', 'notes'].includes(kind)
+      )
+        return go('session')
+      sound.stop()
+      ask({ kind, id, steps })
+      return
+    }
+    update(begin(p, kind, id, day, steps))
+    go('session')
   }
   function open(scene) {
     if (!unlocked(p, scene)) return
@@ -348,6 +448,7 @@ function Game({ member }) {
     }
     function change() {
       sound.stop()
+      ask(null)
       show(false)
       route(current())
       window.scrollTo(0, 0)
@@ -383,12 +484,28 @@ function Game({ member }) {
       <Visit s={s} />
     ) : section === 'game' && unlocked(p, s) ? (
       <Mission s={s} />
-    ) : (
+    ) : trip.includes(section) ? (
       <MapPage />
+    ) : (
+      <School section={section} id={id} extra={extra} />
     )
   return (
     <AppCtx.Provider
-      value={{ profile: p, member, update, day, pref, sound, notify, go, open, award, settings, replace }}
+      value={{
+        profile: p,
+        member,
+        update,
+        day,
+        pref,
+        sound,
+        notify,
+        go,
+        open,
+        award,
+        settings,
+        replace,
+        train,
+      }}
     >
       <Top
         section={section}
@@ -402,6 +519,20 @@ function Game({ member }) {
           {problem}
         </div>
       )}
+      {oldPack && (
+        <div className="warning" lang="zh-HK">
+          舊離線包只包旅遊篇。請連網到「設定 → 離線下載 → 檢查更新」，再離線玩新版。
+          <button
+            className="tiny"
+            onClick={() => {
+              sound.stop()
+              show(true)
+            }}
+          >
+            設定
+          </button>
+        </div>
+      )}
       <main className="container" key={path}>
         {main}
       </main>
@@ -411,7 +542,26 @@ function Game({ member }) {
           VOICEVOX Nemo
         </a>
       </footer>
-      {settings && <Settings close={() => show(false)} />}
+      {settings && <Settings close={() => show(false)} refresh={refresh} />}
+      {request && (
+        <Dialog title="練習の途中です" close={() => ask(null)}>
+          <p lang="zh-HK">
+            「{activities[p.school.work.kind]}
+            」仲有題目未完成。轉練習會保留已答題目嘅學習記錄，未過嘅呢一關要重新開始。
+          </p>
+          <div className="row wrap">
+            <button className="primary" onClick={() => go('session')}>
+              続きから
+            </button>
+            <button
+              className="outline"
+              onClick={() => train(request.kind, request.id, request.steps, true)}
+            >
+              新しく始める
+            </button>
+          </div>
+        </Dialog>
+      )}
       {message && (
         <div className="toast" role="status">
           {message}

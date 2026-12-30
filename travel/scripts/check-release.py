@@ -6,11 +6,11 @@ Only transient errors are retried, with a maximum of two additional attempts.
 """
 
 import argparse
+import json
+import re
 from concurrent.futures import ThreadPoolExecutor
 from hashlib import sha256
-import json
 from pathlib import Path
-import re
 from urllib.error import HTTPError, URLError
 from urllib.request import Request, urlopen
 
@@ -28,7 +28,7 @@ manifest = json.dumps(entries, separators=(",", ":"), ensure_ascii=False).encode
 assert sha256(manifest).hexdigest() == pack["version"], "bad pack hash"
 paths = {entry[0] for entry in entries}
 assert len(paths) == len(entries)
-assert len([f for f in paths if f.endswith(".mp3")]) == 611
+assert len([f for f in paths if f.endswith(".mp3")]) == 2193
 disk = {str(p.relative_to(root)) for p in root.rglob("*") if p.is_file()}
 audio = {f for f in paths if f.endswith(".mp3")}
 bundles = set()
@@ -42,7 +42,7 @@ for digest, names in pack["batches"]:
     data = (root / filename).read_bytes()
     assert data == b"".join((root / n).read_bytes() for n in names)
     assert sha256(data).hexdigest() == digest
-assert not audio and len(bundles) == 12
+assert not audio and len(bundles) == 31
 assert disk == paths | bundles | {"travel-worker.js", "pack.json", "guide.pdf"}, disk ^ paths
 for f, n, expected in entries:
     raw = (root / f).read_bytes()
@@ -55,7 +55,7 @@ for f, n, expected in entries:
         ), f
         if not options.members:
             assert not re.search(
-                r"firebase|cloudfunctions\.net|TB1-|openai|監査|Amanda|Iris", content, re.I
+                r"firebase|cloudfunctions\.net|TB1-|openai|監査|Amanda|Iris", content, re.IGNORECASE
             ), f
 page = (root / "index.html").read_text()
 assert SITE + "images/trip.jpg" in page
@@ -108,6 +108,23 @@ if options.live or options.all:
         "audio/t010.mp3",
         "audio/o17k.mp3",
         "audio/p002v.mp3",
+        "audio/s501w0.mp3",
+        "audio/s401e2.mp3",
+        "audio/s301g0.mp3",
+        "audio/s201l.mp3",
+        "audio/s110r.mp3",
+        "audio/h102l.mp3",
+        "audio/hl00a.mp3",
+        "audio/c501l.mp3",
+        "audio/v311a.mp3",
+        "audio/b400q.mp3",
+        "audio/b1a3f.mp3",
+        "images/stage.webp",
+        "images/town.webp",
+        "images/festival.webp",
+        "images/lessons.webp",
+        "images/outfits.webp",
+        "images/sweets.webp",
         "images/trip.jpg",
         "images/tokyo.webp",
         "images/osaka.webp",

@@ -1,78 +1,209 @@
 <!DOCTYPE html>
 <html lang="zh-HK">
 <head>
-<meta charset="UTF-8"><title>旅びより ｜ 東京・大阪旅遊日語玩法</title>
+<meta charset="UTF-8">
+<title>旅びより｜跟柴犬每日學日文</title>
 <style>
 @font-face{font-family:Zen;src:url(../public/zen.woff2)}
 @font-face{font-family:Tabi;src:url(../public/rounded.woff2);font-weight:100 900}
-@page {size:560px 950px;margin:0}
+@page{size:560px 1012px;margin:0}
 *{box-sizing:border-box}
-body{width:560px;height:950px;margin:0;background:#fdf9ef;color:#243e43;font:17px/1.56 "Noto Sans CJK HK",sans-serif}
-a{color:inherit;text-decoration:none}
-header{height:212px;position:relative;isolation:isolate;overflow:hidden;border-bottom:1px solid #d8c69c}
-header img,.light{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;object-position:right center;z-index:-1}
-.light{background:linear-gradient(90deg,#ffedc6 0%,#fff0ccee 32%,#fff1cd77 53%,transparent 72%)}
-h1{font:900 56px/1.2 Zen;margin:4px 0 1px;letter-spacing:.02em}
-header div.cover{padding:23px 0 0 28px}
-header b{display:block;color:#116b60;font-size:16px;letter-spacing:.08em}
-header span{font-size:17px;font-weight:700}
-header .button{display:block;width:max-content;background:#e9502e;color:white;border-radius:28px;padding:8px 22px;font-weight:bold;margin-top:13px;box-shadow:0 3px #bd4425}
-main{padding:16px 26px 0}
-nav{display:flex;justify-content:space-between;gap:11px}
-nav a{color:#0b6056;border:1px solid #c6dfd1;border-radius:16px;flex:1;display:flex;align-items:center;gap:10px;background:white;padding:10px}
-nav strong,nav small{display:block}
-nav small{color:#4a6262;font-size:14px}
-nav a:nth-child(2){border-color:#efcfa5;color:#954523}
-i{display:block;width:55px;aspect-ratio:1;background:url('../public/images/stickers.webp') 0 0/400% 400%}
-nav a:nth-child(2) i{background-position:0 66.66667%}
-ol{list-style:none;padding:0;margin:19px 0 0}
-li{display:grid;grid-template-columns:34px 1fr;gap:12px;margin-bottom:15px}
-li .num{background:#0e7567;color:white;font:800 18px/34px Tabi;border-radius:50%;width:34px;height:34px;text-align:center}
-h2{font-size:20px;line-height:1.55;margin:0 0 3px;font-weight:bold}
-p{margin:0;color:#42595b;letter-spacing:.005em}
-span[lang=ja]{font-family:Tabi,sans-serif;font-weight:700;color:#137561}
-strong{font-weight:bold}
-.note{padding:15px 18px;border-radius:17px;background:#e1efe6}
-.note a{font-weight:bold;color:#0e6a5b}
-.note p{font-size:16px;margin-top:4px;line-height:1.6}
-footer{position:absolute;left:26px;bottom:18px;width:508px;padding-top:13px;border-top:1.5px dashed #cfc7b3;display:flex;justify-content:space-between;align-items:center}
-footer strong{font-size:17px;display:block}
-footer p{font-family:Tabi;font-size:15.8px;color:#0b695a;font-weight:680;margin:4px 0}
-footer small{font-size:13px;color:#596e70}
-footer svg{display:block;width:90px;height:90px;background:white;border-radius:10px}
+body{margin:0;width:560px;background:#fdf9ef;color:#203b41;font:18px/1.57 'Noto Sans CJK HK',sans-serif}
+article{width:560px;height:1012px;margin:0;padding:28px;position:relative;break-after:page;overflow:hidden;background:linear-gradient(#fffdf7,#fff9eb)}
+article:last-of-type{break-after:auto}
+header{margin:-28px -28px 22px;position:relative;height:241px;isolation:isolate;overflow:hidden;border-bottom:1px solid #dfd3b9;padding:24px 28px}
+header img,.light{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;object-position:90% center;z-index:-1}
+.light{background:linear-gradient(90deg,#ffefcd 0%,#ffefcdeb 30%,#fff1d16b 57%,transparent 72%)}
+header h1{font:900 55px/1.15 Zen;margin:4px 0 7px}
+header b{font-size:16px;color:#116c5d}
+header strong{font-size:21px}
+a{color:#076653;text-decoration:none;font-weight:bold}
+[lang=ja]{font-family:Tabi,sans-serif;font-weight:750}
+a.cta{display:block;width:max-content;background:#e9502e;color:white;border-radius:24px;padding:8px 23px;box-shadow:0 3px #b5351f;margin-top:15px}
+h1{font-size:34px;line-height:1.3;margin:17px 0 10px;letter-spacing:.005em}
+h2{font-size:22px;line-height:1.4;margin:0 0 6px}
+p{margin:0;color:#40565a}
+.eyebrow,footer,nav a,.bubble,.walk{display:flex;align-items:center}
+.eyebrow{justify-content:space-between;font-size:16px;letter-spacing:.04em;color:#116b60;font-weight:bold}
+.eyebrow span{font:900 20px/1.5 Zen;color:#263e44}
+footer{position:absolute;bottom:22px;left:28px;right:28px;border-top:1.5px dashed #c5bfae;padding-top:13px;justify-content:space-between;font-size:15px}
+footer span{color:#5b706e;font-weight:bold}
+.walk{gap:14px;margin:15px 0;align-items:start}
+.walk i{width:33px;height:33px;border-radius:50%;background:#107666;font:800 17px/33px Tabi;color:white;font-style:normal;text-align:center;flex:none}
+.walk b{display:block;font-size:20px;line-height:1.35;margin:1px 0 4px}
+nav{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin:19px 0}
+nav a{align-items:center;border-radius:14px;gap:10px;padding:10px;font-size:18px;background:#fffcf5;border:1px solid #ddd8c7}
+nav small{display:block;font-size:15px;font-weight:500;color:#4e5c61}
+nav i{display:block;width:48px;height:48px;background:url('../public/images/lessons.webp') 0 0/400% 400%;mix-blend-mode:multiply}
+nav i.detective{background-image:url('../public/images/outfits.webp');background-position:0 66.66667%}
+.bubble{gap:15px}
+#code{width:118px;height:118px;border-radius:13px;background:#fff;flex:none}
+#code svg{width:100%;height:100%}
+.bubble h2{font-size:20px;color:#183e45}
+.bubble p{font-size:17px}
+.bubble a{font-size:16px;text-decoration:underline}
+.grid{display:grid;grid-template-columns:207px 1fr;gap:22px;margin:22px 0;align-items:start}
+.grid.flip{grid-template-columns:1fr 207px}
+.shot{border:4px solid #243b43;border-radius:19px;width:207px;display:block;box-shadow:0 4px #d5cfc0;background:white}
+.steps h2,.guidebox h2{font-size:20px}
+.steps p{margin:0 0 15px;font-size:17px}
+.steps p:last-child{margin-bottom:0}
+.steps a{color:#116d60}
+.guidebox{padding:16px 18px;border-radius:16px;background:#e6f3eb;font-size:17px;margin-top:16px}
+.guidebox p{margin:4px 0}
+.guidebox.orange{background:#ffedcf}
+.stroke{color:#ba4322}
+.small{font-size:16px}
+pre{font:740 17px/1.72 Tabi;background:white;margin:8px 0 5px;padding:8px 15px;border-radius:10px;color:#205e54}
+.gamehero{margin:-28px -28px 18px;position:relative;line-height:0}
+.gamehero img{height:141px;width:100%;object-fit:cover;object-position:center 44%}
+.gamehero h1{color:#fff;position:absolute;left:27px;top:31px;text-shadow:0 2px 6px #001439;font-size:34px}
+li{margin-bottom:6px}
+.steps .cta{color:white;font-size:16px}
+.grid.tight{margin-block:14px}
+.fit{font-size:17px}
 </style>
 </head>
 <body>
-<header><img src="../public/images/tokyo.webp" alt=""><div class="light"></div>
-  <div class="cover"><b>東京・大阪　旅遊日語</b>
-    <h1 lang="ja">旅びより</h1>
-    <span>50 關　N5 至 N1　免登入</span>
-    <a class="button" href="https://heymian-dotcom.github.io/hiyori/travel/">撳呢度開始玩　→</a>
-  </div>
-</header>
+<article>
 <main>
-  <nav>
-    <a href="https://heymian-dotcom.github.io/hiyori/travel/#visit/t01"><i></i><div><strong>東京篇　→</strong><small>喺羽田機場問路</small></div></a>
-    <a href="https://heymian-dotcom.github.io/hiyori/travel/#visit/o01"><i></i><div><strong>大阪篇　→</strong><small>由關西機場去難波</small></div></a>
-  </nav>
-  <ol>
-    <li><span class="num">1</span><section><h2>揀城市同難度</h2>
-      <p>初學可以揀 N5，每條路線有五站。開波前，撳<br><span lang="ja">「先にことばを見る」</span>預習兩個詞，或者直接開始。</p></section></li>
-    <li><span class="num">2</span><section><h2>聽對話，試吓自己答</h2>
-      <p><span lang="ja">「練習」</span>有字幕。<span lang="ja">「実戦」</span>先開口，再睇選項。<br>撳 0.75× 慢播。練聽力、砌句同口講都唔使開咪。</p></section></li>
-    <li><span class="num">3</span><section><h2>答埋豆知識，解鎖下一站</h2>
-      <p>過關有印章，每日首站額外有 10 XP。<br>撳<span lang="ja">「パスポート」</span>睇收藏，去<span lang="ja">「復習」</span>專練未熟嗰項。</p></section></li>
-  </ol>
-  <section class="note">
-    <a href="https://heymian-dotcom.github.io/hiyori/travel/#book">即用日語　開啟フレーズ帳　→</a>
-    <p>未過關都可以搵「廁所」、「USJ」或者「行李」。<br>撳喇叭播日文，或者撳放大掣畀對方睇。</p>
-    <p><b>出發前</b>　用 Safari 或 Chrome 開遊戲，撳設定揀「離線下載」。<br>進度只留喺呢個瀏覽器，換機前記得下載備份。</p>
-  </section>
+<header>
+<img src="../public/images/town.webp" alt=""><div class="light"></div>
+<b>N5 至 N1　日文學習遊戲</b>
+<h1 lang="ja">旅びより</h1>
+<strong>跟柴犬每日學日文</strong>
+<a class="cta" href="https://heymian-dotcom.github.io/hiyori/travel/">撳入去即玩 ↗</a>
+</header>
+<h2>第一次玩，試吓咁開始</h2>
+<div class="walk"><i>1</i><div><b>揀程度，再揀每日目標</b><p>撳首頁左上角嘅級別。初學試 N5，識睇但未講得順，可以由 N4 試起。每日揀 5、8 或 15 題。</p></div></div>
+<div class="walk"><i>2</i><div><b>開一局「今日の冒険」</b><p>聽日文、認單詞、自己答一句。唔方便錄音都可以玩。答錯嘅項目會排喺今日重溫。</p></div></div>
+<div class="walk"><i>3</i><div><b>做齊三個任務，返首頁開寶箱</b><p>答啱目標題數、練一次口講、贏一局遊戲。攞到嘅金幣可以幫柴犬換衫。</p></div></div>
+<nav>
+<a data-path="words"><i style="background-position:33.3333% 0"></i><span>背詞同練講 ↗<small>單詞帳・例句</small></span></a>
+<a data-path="detective"><i class="detective"></i><span>做偵探 ↗<small>聽證詞・搵房號</small></span></a>
+<a data-path="jlpt"><i style="background-position:33.3333% 33.3333%"></i><span>操日文試 ↗<small>模試・弱點對策</small></span></a>
+<a data-path="map"><i style="background-position:100% 66.6667%"></i><span>東京大阪 ↗<small>50 站實戰會話</small></span></a>
+</nav>
+<div class="bubble"><div id="code"></div><div><h2>免登入，掃碼或者撳連結</h2><p>建議用 Safari 或 Chrome。每個瀏覽器分開存檔，換機前記得備份。</p><a href="https://heymian-dotcom.github.io/hiyori/travel/">heymian-dotcom.github.io/hiyori/travel/</a></div></div>
 </main>
-<footer>
-  <a href="https://heymian-dotcom.github.io/hiyori/travel/"><strong>手機直接撳連結，或者掃 QR Code</strong>
-    <p>heymian-dotcom.github.io/hiyori/travel/</p><small>模擬場景只供練習，實際安排請向現場職員確認。</small></a>
-  <a id="code" href="https://heymian-dotcom.github.io/hiyori/travel/"></a>
-</footer>
+</article>
+<article>
+<main>
+<div class="eyebrow"><span>旅びより</span>學日文　/　学ぶ</div>
+<h1>由記得一個詞，到講得出一句</h1>
+<p>每級 10 課，每課 10 個生字、兩組文法對話、一篇讀解同一段聽解。可以順住課程玩，亦可以自己揀專項。</p>
+<div class="grid">
+<img class="shot" data-shot="words" alt="單詞帳畫面">
+<div class="steps">
+<h2><a data-path="words">翻卡之前先自己諗 ↗</a></h2>
+<p>試吓搜尋「老師」或「sensei」。撳「先生」揭例句，按書籤收藏。用「カードで覚える」試自己記唔記得。</p>
+<h2><a data-path="patterns">聽完換你講 ↗</a></h2>
+<p>撳「連続再生」聽單詞同例句，開「跟讀停頓」留時間跟讀。文法圖鑑可以聽埋對答。</p>
+<h2><a data-path="learn/drills">唔睇示範，試答一次 ↗</a></h2>
+<p>「なりきり会話」先聽對方講，再開口答。自願錄音重播，自己對照示範評分。錄音唔會上傳。</p>
+</div>
+</div>
+<div class="guidebox">
+<h2><a data-path="notes">聽日默書？用自己嘅課堂卡 ↗</a></h2>
+<p>去「マイカード → まとめて追加」，每行一張。可以貼試算表，亦可以照下面格式輸入。</p>
+<pre>黒板｜こくばん｜黑板
+週末、何をしましたか。｜週末做咗咩？</pre>
+<p>自行分組，翻卡練講，填咗假名嘅詞可以練默書。自訂卡只存喺本機，冇合成讀音。</p>
+</div>
+</main>
+</article>
+<article>
+<main>
+<div class="eyebrow"><span>旅びより</span>練口講　/　しば劇場</div>
+<h1>同一句開場，兩個唔同結局</h1>
+<p>試吓 N4 文化祭，前輩問「お店を手伝ってくれませんか」。你揀幫手定婉拒，之後兩次追問都會跟住變。</p>
+<div class="grid">
+<img class="shot" data-shot="theater" alt="N4 前輩請你幫手睇檔">
+<div class="steps">
+<h2><a data-path="theater">揀一個角色 ↗</a></h2>
+<p>試「店に入る」。你有時間幫手，但只可以留到中午。先撳「声を聞く」，需要時可以睇字幕。</p>
+<h2>輪到你開口</h2>
+<p>跟「あなたの役」提示，用自己嘅講法回應。方便嘅話可以錄低，再撳「話したら返事を選ぶ」。</p>
+<h2>揀啱意思，再聽示範</h2>
+<p>「お昼まで」同「お昼から」只差兩個音，幫手嘅時段就掉轉咗。即使揀啱，想再講一次都可以揀「もう一度」。</p>
+</div>
+</div>
+<div class="guidebox orange">
+<h2><a data-path="theater">集齊十個結局，解鎖完整對白 ↗</a></h2>
+<p>五級各有兩條路線。每條路線三輪對答，揀啱兩輪就解鎖。口講靠自己對照評分，會另外排期重溫。</p>
+<p>想同同學一齊練？開「結末コレクション」揀一幕，一個扮前輩，一個扮自己，講完交換角色。</p>
+</div>
+</main>
+</article>
+<article>
+<main>
+<div class="gamehero"><img src="../public/images/festival.webp" alt=""><h1>今晚玩邊一局？</h1></div>
+<div class="grid tight flip">
+<div class="steps">
+<h2><a data-path="detective">柴犬偵探 ↗</a></h2>
+<p>八間房邊間先係物主嘅？聽三個人講，揀樓層、景觀同飲品，逐步排除。撳眼睛睇字幕都可以破案，嗰句會留低重溫。</p>
+<h2><a data-path="cafe">甜品店 ↗</a></h2>
+<p>聽客人落單，撳甜品放上托盤。兩個就撳兩次，想拎走就撳托盤。留意客人中途有冇改口。</p>
+<h2><a data-path="duel">約朋友鬥十題 ↗</a></h2>
+<p>揀級別再分享挑戰。朋友隔日玩都係同一份題，成績分開記。完成後分享會附上你嘅首次分數。</p>
+</div>
+<img class="shot" data-shot="detective" alt="偵探遊戲實際畫面">
+</div>
+<div class="guidebox orange">
+<h2><a data-path="sweets">逐款收集 16 款甜品 ↗</a></h2>
+<p>甜品店答啱 3/5，或者朋友挑戰答啱 6/10，每日最多解鎖一款。撳入圖鑑聽讀音同日本小知識。</p>
+</div>
+<div class="guidebox">
+<h2><a data-path="games">連線、配對、拼句子，再打關主 ↗</a></h2>
+<p>每課四關，答啱一半就有星。每區兩課過晒就可以挑戰關主。八題有三粒心，答錯三次就要再試。</p>
+</div>
+</main>
+</article>
+<article>
+<main>
+<div class="eyebrow"><span>旅びより</span>準備測驗　/　JLPT</div>
+<h1>做一份短卷，搵出邊度失分</h1>
+<p>可以限時，亦可以關掉倒數。試卷用日文出題，交卷後先揭答案同解說。唔肯定嘅題目可以插旗，最後返去再睇。</p>
+<div class="grid">
+<img class="shot" data-shot="jlpt" alt="JLPT 練習室畫面">
+<div class="steps">
+<h2><a data-path="jlpt">揀一份試卷 ↗</a></h2>
+<p>「ミニ模試」10 題 10 分鐘，「総合模試」25 題 25 分鐘。開咗計時，中途離開亦會繼續倒數。</p>
+<h2>先補最弱嗰科</h2>
+<p>「弱点対策」按最近五份同級卷揀六題。最弱嗰科佔三題，其餘三科各一題。設定測驗日期，首頁就會有倒數。</p>
+<h2><a data-path="dojo">變動詞，贏腰帶 ↗</a></h2>
+<p>「動詞道場」可以撳假名或者自己打。試吓 N3，分清言われた、言わせた同言わされた。每組答啱 4/5 就過關。</p>
+</div>
+</div>
+<div class="guidebox">
+<h2><a data-path="memory">「おさらい」按技能分開重溫 ↗</a></h2>
+<p>今日聽錯嘅詞，即使翻卡記得，都仲要補聽。答啱之後會按 1、3、7、14 日間隔再練。答錯、揭聽力字幕或者口講揀「もう一度」，當日就可以再試。</p>
+</div>
+<p class="small" style="margin-top:15px">原創練習卷，聽力可重播。顯示嘅係答啱比例，唔等於 JLPT 官方換算分，亦唔代表已經覆蓋全部考試範圍。</p>
+</main>
+</article>
+<article>
+<main>
+<div class="eyebrow"><span>旅びより</span>出發前　/　旅する</div>
+<h1>由課室玩到東京、大阪</h1>
+<p>兩個城市各五條路線，由 N5 到 N1。每條路線第一站都開放，過關收集印章，逐站解鎖。</p>
+<div class="grid flip">
+<div class="steps">
+<h2><a data-path="visit/t01">東京篇　羽田機場問路 ↗</a></h2>
+<p>想去品川，點問職員車站喺邊？先預習兩個重點詞，再聽現場對話。</p>
+<h2><a data-path="visit/o01">大阪篇　關西機場出發 ↗</a></h2>
+<p>做聽力、回應、砌句同口講，再挑戰當地小知識。「実戦」要先開口，之後先揀答案。</p>
+<h2><a data-path="book">旅途中要即刻講 ↗</a></h2>
+<p>去「フレーズ帳」搵「洗手間」或「救護車」，可以慢播，亦可以放大句子畀對方睇。實際班次同服務以現場為準。</p>
+</div>
+<img class="shot" data-shot="map" alt="東京旅行路線畫面">
+</div>
+<div class="guidebox orange">
+<h2>離線玩同換機，要分開兩步</h2>
+<p><strong>下載教材</strong>　連 Wi-Fi，打開設定嘅「離線下載」。約 52 MB。舊版玩家先撳「檢查更新」，完成後試播一句。</p>
+<p><strong>備份進度</strong>　去「設定 → 備份與還原」下載 JSON。換機後用「讀取備份」還原，會取代新機現有進度。備份有自訂卡同試卷紀錄，請自己保管。</p>
+</div>
+</main>
+</article>
 </body>
 </html>

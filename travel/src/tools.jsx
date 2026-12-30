@@ -1,7 +1,7 @@
 import { useState, useEffect, useRef } from 'react'
 import { Check, CloudDownload, Share2, Trash2, WifiOff } from 'lucide-react'
 import { available, currentPack, downloadPack, clearPack } from './offline'
-export function Offline() {
+export function Offline({ refresh }) {
   const [installed, set] = useState(null)
   const [busy, status] = useState(null)
   const [error, warn] = useState('')
@@ -31,6 +31,7 @@ export function Offline() {
     try {
       const value = await downloadPack(controller.signal, status)
       set(value)
+      refresh?.(value)
     } catch (e) {
       warn(
         controller.signal.aborted
@@ -50,6 +51,7 @@ export function Offline() {
     try {
       await clearPack()
       set(null)
+      refresh?.(null)
     } catch {
       warn('暫時未能移除，請稍後再試。')
     }
@@ -58,11 +60,15 @@ export function Offline() {
     <details className="help offline">
       <summary>オフライン・離線下載 {installed && <Check color="var(--teal)" size={18} />}</summary>
       <p lang="zh-HK">
-        約 13 MB。先連 Wi-Fi，保持呢個視窗開啟至完成。用同一個瀏覽器開返旅遊連結，冇網絡都可以過關同聽發音。
+        約 52 MB。先連 Wi-Fi，保持呢個視窗開啟至完成。用同一個瀏覽器開返遊戲，冇網絡都可以過關同聽發音。
       </p>
       {installed && (
         <p className="ready" lang="zh-HK">
-          <WifiOff size={16} /> 已可離線使用 · {new Date(installed.when).toLocaleDateString('zh-HK')}
+          <WifiOff size={16} />{' '}
+          {installed.entries?.['audio/s501w0.mp3']
+            ? '已可離線使用'
+            : '淨係下載咗舊旅遊教材，請撳「檢查更新」'}{' '}
+          · {new Date(installed.when).toLocaleDateString('zh-HK')}
         </p>
       )}
       {busy ? (
@@ -119,11 +125,15 @@ export function Share() {
   async function share() {
     try {
       if (navigator.share) {
-        await navigator.share({ title: '旅びより', text: '一齊去東京、大阪玩 50 關旅遊日語！', url: link })
+        await navigator.share({
+          title: '旅びより',
+          text: '一齊跟柴犬背單詞、練口講、玩日文推理，仲有 N5 至 N1 模試！',
+          url: link,
+        })
         return
       }
       await navigator.clipboard.writeText(link)
-      set('已複製旅遊網址')
+      set('已複製遊戲網址')
     } catch (e) {
       if (e.name !== 'AbortError') set(link)
     }
@@ -132,7 +142,7 @@ export function Share() {
     <>
       <button className="optionLink row" onClick={share}>
         <Share2 size={19} />
-        旅のリンクをシェア
+        旅びよりをシェア
       </button>
       {message && (
         <p role="status" className="copyUrl" lang="zh-HK">

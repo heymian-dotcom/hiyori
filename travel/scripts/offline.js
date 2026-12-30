@@ -11,7 +11,12 @@ function voiceBatches(root, files) {
   for (const [name] of files) {
     if (!name.endsWith('.mp3')) continue
     const stop = /^audio\/([to])(\d\d)/.exec(name)
-    const section = stop ? stop[1] + Math.floor((Number(stop[2]) - 1) / 5) : name.split('/')[1][0]
+    const school = /^audio\/s([1-5])(\d\d)/.exec(name)
+    const section = school
+      ? 's' + school[1] + Math.floor((Number(school[2]) - 1) / 4)
+      : stop
+        ? stop[1] + Math.floor((Number(stop[2]) - 1) / 5)
+        : name.split('/')[1][0]
     if (!groups.has(section)) groups.set(section, [])
     groups.get(section).push(name)
   }
@@ -51,7 +56,7 @@ export function buildPack() {
         })
       if (
         !files.some(([name]) => name === 'index.html') ||
-        files.filter(([name]) => name.endsWith('.mp3')).length < 611
+        files.filter(([name]) => name.endsWith('.mp3')).length !== 2193
       )
         throw Error('Missing offline assets')
       writeFileSync(
