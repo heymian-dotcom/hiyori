@@ -1,0 +1,8 @@
+{
+  "name": "tabibiyori-members",
+  "private": true,
+  "type": "module",
+  "dependencies": {
+    "firebase": "13.5.1"
+  }
+}

@@ -1,0 +1,12 @@
+dist/
+.env*
+.firebase/
+*.log
+.cache/
+coverage/
+member/web.json
+member/.firebaserc
+member/.secret*
+*.local
+*.private
+*.bak

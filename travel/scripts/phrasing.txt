@@ -1,0 +1,112 @@
+# Phonetic romaji grouped for reading. Order is place, four lines, question, two words, souvenir.
+# Spelling follows kana (ou/oo, ei/ee). Spaces do not change the audio.
+t01 Haneda kuukou|doko made desu ka?|Shinagawa made desu.|Shinagawa desu ne. densha no maaku wa ano mise no migi desu.|eki mo ano mise no migi desu ka?|maaku wa doko desu ka?|densha|migi|Keikyuu-sen
+t02 Toukyou-eki|dono deguchi desu ka?|Marunouchi wa doko desu ka?|Marunouchi wa koko o massugu desu. kaidan no saki desu.|koko kara aruite nanpun desu ka?|nani no saki desu ka?|deguchi|massugu|Marunouchi ekisha
+t03 Asakusa|shashin desu ka?|hai, futari de onegai shimasu.|hai. sukoshi hidari ni onegai shimasu.|mou ichimai onegai shimasu.|dochira ni ugokimasu ka?|shashin|futari|Kaminarimon
+t04 Ueno|nani ni shimasu ka?|shouyu raamen o kudasai.|hai. kyou wa gohan mo muryou desu.|men wa futsuu de onegai shimasu.|muryou na no wa dore desu ka?|shouyu|muryou|shokken
+t05 Shinjuku|nanpaku desu ka?|nihaku desu.|asagohan wa shichiji kara desu. nikai desu.|kagi o futatsu kudasai.|asagohan wa nanji kara desu ka?|nihaku|asagohan|sudomari
+t06 Shibuya|doko de aimashou ka?|Hachikou no zou no mae ni shimashou.|wakarimashita. ato juppun gurai de tsukimasu.|tsuitara denwa o kudasai.|ato dono kurai desu ka?|machiawase|tsuku|chuuken Hachikou
+t07 Harajuku|saizu wa ikaga desu ka?|mou sukoshi ookii no wa arimasu ka?|ookii saizu wa ao to shiro dake desu.|shiroi no o shichaku shite mo ii desu ka?|dono iro ga nokotte imasu ka?|shichaku|ookii|Takeshita-doori
+t08 Oshiage|nanmei-sama desu ka?|otona to kodomo, hitori zutsu desu.|tsugi ni haireru no wa gogo sanji han desu.|sore made ni koko ni modoreba ii desu ka?|tsugi wa nanji ni hairemasu ka?|hitori zutsu|tenboudai|Toukyou Sukaitsurii
+t09 Tsukiji|omochikaeri desu ka?|iie, koko de tabetai desu.|mise no mae de wa naku, oku no seki de douzo.|tabeta ato de gomi wa doko ni sutemasu ka?|doko de tabemasu ka?|mochikaeri|oku|Tsukiji jougai shijou
+t10 Akihabara|donna kasa o wasuremashita ka?|kuroi oritatamigasa desu.|nita kasa ga nihon arimasu. namae wa kaite arimasu ka?|mochite ni namae ga kaite arimasu.|nita kasa wa nanbon arimasu ka?|oritatamigasa|mochite|kouban
+t11 Meiji Jinguu|sanpai no mae ni, nanika goshitsumon wa arimasu ka?|shashin o totte mo ii basho wa doko desu ka?|kono torii no temae nara, hito no toorimichi o akete toremasu yo.|hoka no kata ga utsuranai you ni ki o tsukemasu.|toru toki no chuuiten wa nan desu ka?|sanpai|temae|torii
+t12 Shinjuku Gyoen|ennai de goran ni naritai mono wa arimasu ka?|hito no sukunai tokoro de sakura o mitai n desu ga.|ima nara, ike no mawari yori mo, mon no chikaku no hou ga suite imasu.|sakura wa itsu goro made tanoshimesou desu ka?|dochira ga konde imasu ka?|migoro|suite iru|mankai
+t13 Ginza|kochira wa matomete otsutsumi shimashou ka?|hitohako zutsu, fukuro wa nashi de onegai shimasu.|kashikomarimashita. housou ni juppun hodo kakarimasu. bangoufuda o douzo.|sono aida ni hoka no uriba o mite kite mo ii desu ka?|uketoru made ni nani o watasaremasu ka?|housou|bangoufuda|depachika
+t14 Odaiba|henkou shitai no wa, ikisaki desu ka, jikan desu ka?|ikisaki wa sono mama de, tsugi no bin ni shitai desu.|tsugi no bin ni kuuseki ga areba, shuppatsu no mae ni kagiri henkou dekimasu.|aki ga aru ka shirabete moraemasu ka?|henkou dekiru no wa itsu desu ka?|bin|kuuseki|Reinboo Burijji
+t15 Kichijouji|ima, sankumi omachi desu. onamae o kaite kudasai.|matte iru aida, soto ni dete mo ii desu ka?|hai. tada, oyobi shita toki ni irassharanai to, tsugi no kata ga saki ni narimasu.|nanpun gurai de modoreba yosasou desu ka?|yobareta toki ni inai to, dou narimasu ka?|junban|sankumi|Inokashira Onshi Kouen
+t16 Roppongi|hoka ni kakunin nasaritai koto wa gozaimasu ka?|chuushokugo ni onaji ken de sainyuujou dekiru ka ukagaemasu ka?|toujitsu ni kagiri, deguchi de tetsuzuki o osumase no kata nomi omodori itadakemasu.|soto ni deru mae ni tetsuzuki o sumasete okimasu.|sainyuujou no jouken wa nan desu ka?|sainyuujou|tetsuzuki|Kokuritsu Shinbijutsukan
+t17 Kanda|nigate na shokuzai wa gozaimasu ka?|ebi arerugii desu. ebi to onaji abura de agete imasu ka?|abura wa wakete orimasu ga, chouri kigu ni kanshite wa kyouyou shite orimasu.|nen no tame konkai wa enryo shite okimasu.|nani o kyouyou shite imasu ka?|kyouyou|chouri kigu|soba
+t18 Takao-san|gezan no houhou de okomari desu ka?|keeburukaa to rifuto no unkou joukyou o oshiete kudasai.|kyoufuu no tame rifuto wa miawasete imasu ga, keeburukaa wa tsuujou doori desu.|joukyou ga kawaru mae ni keeburukaa de gezan shimasu.|ima wa dochira ga riyou dekimasu ka?|unkou joukyou|miawaseru|roopuwei
+t19 Toyosu|kengaku no chuusen ni wa omoushikomi ni narimashita ka?|moushikonde imasen. chuusen nashi de mirareru tokoro wa arimasu ka?|senyou no dekki wa tousensha ni kagiraremasu ga, tsuuro kara nara goran itadakemasu.|tsuuro kara demo seri no yousu wa miemasu ka?|moushikonde inai hito wa doko de miraremasu ka?|chuusen|seri|maguro no seri
+t20 Shinagawa|goyoyaku no ressha wa mou hassha shimashita ka?|mada desu. ato no ressha ni henkou shitai n desu ga.|omochi no kippu wa, hassha mae de areba madoguchi de ichido dake henkou dekimasu.|dewa tsugi no ressha no shiteiseki o onegai dekimasu ka?|kono kippu wa doko de nankai henkou dekimasu ka?|hassha|shiteiseki|midori no madoguchi
+t21 Kabukiza|honjitsu no kouen wa, tooshi de goran ni naru yotei deshou ka?|jikan no tsugoujou, hitomaku dake haiken dekireba to zonjimasu.|makumiseki ga aru to wa ie, enmoku ni yotte wa sudeni urikirete orimasu.|sashitsukae nakereba ima kara maniau enmoku o oshiete itadakemasu ka?|kakariin no setsumei no shushi wa nan desu ka?|makumiseki|enmoku|hanamichi
+t22 Marunouchi|kitsuenshitsu de uketamawatte orimasu ga, omachigai nai deshou ka?|kinenshitsu de yoyaku shita hazu desu node, ima ichido gokakunin negaemasu ka?|tashika ni kinen no gokibou wa ukagatte orimasu ga, kakuyaku de wa gozaimasen.|tsuika ryoukin ga kakaru you deshitara henkou mae ni oshirase kudasai.|hoteru gawa ga mitometa no wa doko made desu ka?|kakuyaku|kitsuenshitsu|shoushuu taiou
+t23 Ryougoku|otsure no kata ga tochuu de gouryuu nasaru no desu ne.|torikumi no saichuu demo seki ni modotte sashitsukae nai deshou ka?|hoka no okyakusama no shikai o saegiri kanemasen node, torikumi no aima ni onegai shimasu.|tsugi no torikumi ga hajimaru mae ni seki ni tsuku you tsutaete okimasu.|kakariin wa dou shite hoshii no desu ka?|torikumi|aima|dohyou
+t24 Kiyosumi-shirakawa|sanmi no aru koohii wa osuki desu ka?|kajitsu no kaori wa suki desu ga, sanmi ga tsuyosugiru no wa chotto.|kochira wa asairi nagara mo, sanmi ga zenmen ni deru to iu yori, amami ga nokoru mame desu.|sekkaku desu kara shiin shite kara kimete mo yoroshii desu ka?|ten'in ga kyouchou shite iru tokuchou wa nan desu ka?|sanmi|asairi|mame no mama de onegai shimasu.
+t25 Narita kuukou|kekkou ni tomonai, haraimodoshi mo uketamawatte orimasu.|haraimodoshi wa hitomazu horyuu ni shite, furikaebin o sagashite itadakemasu ka?|honjitsuchuu ni goannai dekiru ka dou ka wa, kuuseki ga deru ka ina ka ni kakatte orimasu.|kuuseki ga denakatta baai no shukuhakuhi no atsukai mo ukagaemasu ka?|genjiten de kakutei shite iru koto wa nan desu ka?|kekkou|furikaebin|Chiba-ken
+o01 Kansai kuukou|doko ni ikimasu ka?|Nanba ni ikimasu.|Nanba desu ne. Nankai no kippu wa achira no akai kikai de kaemasu.|kippu wa ichimai ikura desu ka?|dono kikai desu ka?|kippu|akai|tokkyuu Rapiito
+o02 Doutonbori|takoyaki, ikutsu desu ka?|rokko kudasai.|rokko desu ne. gofun matte kudasai.|mayoneezu wa sukoshi dake onegai shimasu.|nanpun machimasu ka?|takoyaki|rokko|konamon
+o03 Oosaka-jou|dochira made desu ka?|tenshukaku wa doko desu ka?|ano hashi o watatte, migi desu.|koko kara chikai desu ka?|hashi no ato wa dochira desu ka?|tenshukaku|hashi|Toyotomi Hideyoshi
+o04 Shinsaibashi|oshiharai wa dou shimasu ka?|kaado de onegai shimasu.|hai. reshiito wa fukuro no naka desu.|chiisai fukuro mo kudasai.|reshiito wa doko desu ka?|genkin|fukuro|Shinsaibashi-suji shoutengai
+o05 Umeda|tennai desu ka, omochikaeri desu ka?|tennai de, aisu koohii o hitotsu.|omizu wa mado no chikaku ni arimasu.|koori wa sukuname de onegai shimasu.|mado no chikaku ni nani ga arimasu ka?|tennai|koori|Oosaka-Umeda-eki
+o06 Kuromon Ichiba|kono hotate wa dou shimashou ka?|yaite moraemasu ka?|hai, bataa to shouyu de yakimasu ne.|yoku hi o tooshite kudasai.|nani de yakimasu ka?|hotate|yaku|hitomori
+o07 Tennouji|nanika osagashi desu ka?|suwatte yasumeru tokoro wa arimasu ka?|ano ki no shita ni benchi ga arimasu. ima wa hikage desu yo.|chikaku ni jidouhanbaiki mo arimasu ka?|benchi wa doko desu ka?|hikage|yasumeru|Tsuutenkaku
+o08 Shinsekai|tsuika no gochuumon wa arimasu ka?|tamanegi o nihon onegai shimasu.|hai. soosu wa ue kara kakete kudasai ne.|omizu mo ippai itadakemasu ka?|soosu wa dou shimasu ka?|tsuika|tamanegi|nidozuke kinshi
+o09 Kaiyuukan|nani ga mitai desu ka?|jinbeezame wa doko ni imasu ka?|koko o oriru to, ookina suisou ga miemasu yo.|furasshu o tsukawanakereba totte mo ii desu ka?|dou sureba suisou ga miemasu ka?|suisou|oriru|jinbeezame
+o10 Nanba|ookii rokkaa wa ima, zenbu tsukawarete imasu.|nimotsu o azukeru madoguchi wa arimasu ka?|achira ni arimasu. yuugata rokuji made ni tori ni kite kudasai.|nimotsu o futatsu azukete mo ii desu ka?|nanji made ni modorimasu ka?|azukeru|madoguchi|Nanba-eki
+o11 Shin-Oosaka|suutsukeesu wa dono kurai no ookisa desu ka?|ookii node, nimotsuyou no supeesu mo yoyaku ga hitsuyou desu ka?|mazu, tate to yoko to takasa o tashita nagasa o hakatte kudasai.|hakatte kara mou ichido ukagaimasu.|nani o kakunin shimasu ka?|tate|goukei|Toukaidou Shinkansen
+o12 Nakanoshima|onsei gaido o goriyou ni narimasu ka?|Kantongo de kikeru mono wa arimasu ka?|onsei wa Nihongo to Eigo nomi desu ga, Chuugokugo no kaisetsu wa gamen de yomemasu.|dewa Eigo no gaido o karitai desu.|Chuugokugo no kaisetsu wa dou yatte riyou shimasu ka?|onsei|kaisetsu|Oosaka Nakanoshima Bijutsukan
+o13 Tsuruhashi|oniku wa donna mono ga osuki desu ka?|abura ga sukunakute, aji no tsuite inai gyuuniku ga ii desu.|sore nara, akami ga osusume desu. tare wa betsu ni omochi shimasu ne.|shio mo issho ni itadakemasu ka?|tare wa dou narimasu ka?|akami|betsu ni|tongu
+o14 Sumiyoshi Taisha|achira no hashi o watarimasu ka?|kaidan o saketai node, betsu no michi wa arimasu ka?|sukoshi toomawari ni narimasu ga, yoko no michi nara dansa ga sukunai desu yo.|sukoshi tookute mo sochira no michi o toorimasu.|yoko no michi wa donna michi desu ka?|dansa|toomawari|Sorihashi
+o15 Tenpouzan|toumei na gondora o gokibou desu ka?|shurui yori, machijikan ga mijikai hou ga ii desu.|futsuu nara juppun, toumei na mono da to sono sanbai hodo desu.|sore nara futsuu no hou ni narabimasu.|toumei na hou wa nanpun gurai machimasu ka?|kanransha|sanbai|Tenpouzan daikanransha
+o16 Oosaka-kou|kaze ga tsuyomareba, unkou o toriyameru kanousei ga arimasu.|sochira no handan de kekkou ni natta baai, henkin saremasu ka?|kekkou no baai ni kagiri, zengaku o kounyuumoto kara okaeshi shimasu.|kimari shidai meeru de shirasete itadakemasen ka?|kekkou shitara, doko kara henkin saremasu ka?|kekkou|kounyuumoto|Oosakakou-eki
+o17 Nipponbashi|chuukohin desu ga, hoshou wa tsuite orimasu.|meekaa no hoshou desu ka, soretomo omise dokuji no mono desu ka?|touten dokuji no hoshou de, kaigai e no hensou ni wa taiou shite orimasen.|kikokugo ni koshou shita baai no tetsuzuki mo oshiete kudasai.|mise ga taiou shinai no wa dore desu ka?|chuukohin|hoshou|Oosaka no Nipponbashi, Toukyou no Nihonbashi
+o18 Kitashinchi|okaikei wa goissho de yoroshii deshou ka?|sorezore ga tanonda bun o, betsubetsu ni haraemasu ka?|osore irimasu ga, kobetsu no oshiharai wa genkin ni kagirasete itadakimasu.|dewa jibun no bun dake genkin de haraimasu.|kobetsu ni seisan suru ni wa dou shimasu ka?|betsubetsu|kintou|warikan
+o19 Oosaka-eki|densha ga okurete ori, touchaku jikoku ga mada kimatte imasen.|saishuu densha ni maniawanai baai, betsu no keiro wa arimasu ka?|chikatetsu ni norikaeru te mo arimasu ga, unchin wa betto kakarimasu.|norikae ni dono kurai jikan o mite okeba ii desu ka?|chikatetsu ni henkou suru to dou narimasu ka?|keiro|betto|Midousuji-sen
+o20 Banpaku Kinen Kouen|uten no tame, honjitsu no okugai kouen wa chuushi ni narimashita.|kouen ga chuushi demo, ennai ni wa haireru no deshou ka?|kouen jitai wa aite imasu. tadashi, ichibu no kuiki wa tachiiri kinshi desu.|hairenai kuiki o chizu de shimeshite itadakemasu ka?|genzai no joukyou wa dore desu ka?|kouen|tachiiri kinshi|Taiyou no Tou
+o21 Doutonbori-gawa|shuugou jikoku wa shukkou no juugofun mae to natte orimasu.|shuugou ni okurete mo, shukkou mae nara jousen wa kanou deshou ka?|shukkou mae to wa ie, uketsuke o shimekitta ato wa onose itashikanemasu.|nen no tame uketsuke no shimekiri o kakunin sasete kudasai.|kakariin no hentou kara nani ga wakarimasu ka?|jousen|shimekiri|Ebisubashi
+o22 Sennichimae|teire no shiyasusa to kireaji, dochira o yuusen saremasu ka?|tema ga kakaru no wa shouchi no ue de, kireaji o yuusen shitai desu.|kochira wa kireaji ni teihyou ga aru hanmen, mizuke o nokosu to sabiyasui n desu.|nagaku tsukaitai node teire no kotsu o ukagaemasu ka?|tsukaioeta ato, toku ni nani o kokorogakeru beki desu ka?|kireaji|mizuke|shokuhin sanpuru
+o23 Kitahama|terasu seki o gokibou deshitara, shoushou omachi itadaku koto ni narimasu.|ima no yoyaku o nokoshita mama, terasu seki no aki o matemasu ka?|tennai no oseki o kakuho shita mama to iu wake ni wa mairimasen.|sore deshitara tousho no yoyaku doori tennai de onegai shimasu.|kono mise de mitomerarenai no wa dore desu ka?|kakuho|tousho|Tosabori-gawa
+o24 Sakai|tatami no oheya ni goannai shimasu. seiza wa daijoubu desu ka?|hiza no guai ga waruku, dekimashitara isu o okari shitai no desu ga.|muri ni seiza nasarazu tomo kekkou desu yo. hikui isu o goyoui shimasu.|okokorozukai ni kansha itashimasu. tasukarimasu.|sensei no ikou to shite mottomo chikai no wa dore desu ka?|seiza|kokorozukai|Sen no Rikyuu
+o25 Kansai kuukou|onimotsu wa mada ouketori ni natte inai no desu ne.|hai. michaku no todokede to, shukuhakusaki e no haisou ni tsuite ukagaitai desu.|mitsukari shidai otodoke shimasu ga, honjitsuchuu no otodoke o oyakusoku suru mono de wa gozaimasen.|shukuhakusaki ga kawatta sai no renrakusaki o oshiete itadakemasu ka?|doko made yakusoku sarete imasu ka?|michaku|haisou|tenimotsu hikikaeshou
+p001v tasukete kudasai.
+p002v kyuukyuusha o yonde kudasai.
+p003v keisatsu o yonde kudasai.
+p004v pasupooto o nakushimashita.
+p005v chikaku ni yakkyoku wa arimasu ka?
+p006v hinan basho wa doko desu ka?
+p007v sumimasen. mou ichido onegai shimasu.
+p008v mou sukoshi yukkuri hanashite itadakemasu ka?
+p009v koko ni kaite itadakemasu ka?
+p010v shashin o totte itadakemasu ka?
+p011v otearai wa doko desu ka?
+p012v doumo arigatou gozaimashita.
+p013v kono densha wa kyuukou desu ka?
+p014v koko de norikaemasu ka?
+p015v kono juusho made onegai shimasu.
+p016v tsugi no eki de orimasu.
+p017v erebeetaa wa dochira desu ka?
+p018v koutsuukei no kaado wa tsukaemasu ka?
+p019v futari desu ga, ima kara hairemasu ka?
+p020v kore to onaji mono o onegai shimasu.
+p021v shokumotsu arerugii ga arimasu. genzairyou o kakunin dekimasu ka?
+p022v niku ya sakana no dashi wa haitte imasu ka?
+p023v okaikei o onegai shimasu.
+p024v gochisousama deshita.
+p025v chekku-in no mae ni nimotsu o azuketai desu.
+p026v yoyaku no kakunin o onegai shimasu.
+p027v heya ni hairemasen.
+p028v kore o tameshite mo ii desu ka?
+p029v kono nedan wa zeikomi desu ka?
+p030v menzei no tetsuzuki wa doko de dekimasu ka?
+p031v kono densha wa Maihama-eki ni tomarimasu ka?
+p032v Yunibaasaru Shiti-eki made, norikae wa hitsuyou desu ka?
+p033v kono hoomu de atte imasu ka?
+p034v kono kaado ni chaaji shitai desu.
+p035v shuuden wa nanji desu ka?
+p036v koko de oroshite kudasai.
+p037v toujitsuken wa mada arimasu ka?
+p038v nyuujou ni wa seiriken ga hitsuyou desu ka?
+p039v kono retsu no saikoubi wa doko desu ka?
+p040v machijikan wa dono kurai desu ka?
+p041v shinchou seigen wa arimasu ka?
+p042v ichido soto ni dete mo, mata hairemasu ka?
+p043v kore no irochigai wa arimasu ka?
+p044v shichakushitsu wa doko desu ka?
+p045v fukuro wa irimasen.
+p046v hitotsu zutsu tsutsunde kudasai.
+p047v henpin ya koukan wa dekimasu ka?
+p048v shoumi kigen wa itsu made desu ka?
+p049v kodomo to haguremashita. maigo sentaa wa doko desu ka?
+p050v bebiikaa o kariraremasu ka?
+p051v omutsu o kaerareru basho wa arimasu ka?
+p052v junyuushitsu wa doko desu ka?
+p053v kodomoyou no isu o onegai shimasu.
+p054v kaidan o tsukawazu ni ikemasu ka?
+p055v saifu o otoshimashita. kouban wa doko desu ka?
+p056v Nihongo ga yoku wakarimasen. tsuuyaku o onegai dekimasu ka?
+p057v kibun ga warui desu. sukoshi suwatte mo ii desu ka?
+p058v iki ga kurushii desu. kyuukyuusha o yonde kudasai.
+p059v intaanetto ni setsuzoku dekimasen.
+p060v chekku-auto no ato mo, yuugata made nimotsu o azukatte itadakemasu ka?

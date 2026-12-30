@@ -1,0 +1,482 @@
+{
+ "p001v": {
+  "source": "acd2b9cb46db2e5b",
+  "jp": "助(たす)けてください。",
+  "speaker": 10003,
+  "kana": "タスケテクダサイ",
+  "latin": "tasukete kudasai.",
+  "mp3": "83e142a14df6c143b11a804fc06d458d420e5cc71a8b0f41aa94b4e4ce804c99"
+ },
+ "p002v": {
+  "source": "6aef488eec2eef41",
+  "jp": "救急車(きゅうきゅうしゃ)を呼(よ)んでください。",
+  "speaker": 10003,
+  "kana": "キュウキュウシャオヨンデクダサイ",
+  "latin": "kyuukyuusha o yonde kudasai.",
+  "mp3": "b445438b047669455407ececacbc54d1067c29bbcfc8c592e827459f9e6d4994"
+ },
+ "p003v": {
+  "source": "31cd5903cf0c4bcb",
+  "jp": "警察(けいさつ)を呼(よ)んでください。",
+  "speaker": 10003,
+  "kana": "ケエサツオヨンデクダサイ",
+  "latin": "keisatsu o yonde kudasai.",
+  "mp3": "ec565f48768d1b6533d8342ddb844ce366404eb22f3946bdce5d9c1a08900e64"
+ },
+ "p004v": {
+  "source": "dda824daf3ef9f92",
+  "jp": "パスポートをなくしました。",
+  "speaker": 10003,
+  "kana": "パスポオトオナクシマシタ",
+  "latin": "pasupooto o nakushimashita.",
+  "mp3": "3d08a8f38de392b11ed32c9ff558e98d06c276af68e3dd6f3c1a51320f4a0057"
+ },
+ "p005v": {
+  "source": "ca469534da295c89",
+  "jp": "近(ちか)くに薬局(やっきょく)はありますか。",
+  "speaker": 10003,
+  "kana": "チカクニヤッキョクワアリマスカ",
+  "latin": "chikaku ni yakkyoku wa arimasu ka?",
+  "mp3": "2d71e8c6dcb55139a4ba0ec851a7dfe5213df66debec18ad7ad79a0a9eec9f69"
+ },
+ "p006v": {
+  "source": "69c7ee7a811e63af",
+  "jp": "避難場所(ひなんばしょ)はどこですか。",
+  "speaker": 10003,
+  "kana": "ヒナンバショワドコデスカ",
+  "latin": "hinan basho wa doko desu ka?",
+  "mp3": "d633329460c2cf5ceb74f7b572a17af150f6370cc421c0a2458e5b78a536728e"
+ },
+ "p007v": {
+  "source": "fb4c1b33e3c46737",
+  "jp": "すみません。もう一度(いちど)お願(ねが)いします。",
+  "speaker": 10003,
+  "kana": "スミマセンモオイチドオネガイシマス",
+  "latin": "sumimasen. mou ichido onegai shimasu.",
+  "mp3": "348ce1029a73f38bb2ea44e9ec65ff95a83e947c87ed8835745dcd7f5c79089b"
+ },
+ "p008v": {
+  "source": "11c6abc342c5b74c",
+  "jp": "もう少(すこ)しゆっくり話(はな)していただけますか。",
+  "speaker": 10003,
+  "kana": "モオスコシユックリハナシテイタダケマスカ",
+  "latin": "mou sukoshi yukkuri hanashite itadakemasu ka?",
+  "mp3": "616284c92a45a6b72cd493985644ec211493420a03548a5d60d446f9fee8a750"
+ },
+ "p009v": {
+  "source": "d8182c18f6afb953",
+  "jp": "ここに書(か)いていただけますか。",
+  "speaker": 10003,
+  "kana": "ココニカイテイタダケマスカ",
+  "latin": "koko ni kaite itadakemasu ka?",
+  "mp3": "770d11ed645dcb3db5023dfb8163baf6fce75cfbd519a3fc2101762dc05af84a"
+ },
+ "p010v": {
+  "source": "17aefa7879deb18f",
+  "jp": "写真(しゃしん)を撮(と)っていただけますか。",
+  "speaker": 10003,
+  "kana": "シャシンオトッテイタダケマスカ",
+  "latin": "shashin o totte itadakemasu ka?",
+  "mp3": "0b30778f8c4068225abe68d0c675d66e452ab016b95e7d0cb45c59238f84597a"
+ },
+ "p011v": {
+  "source": "1438ff952292d8e6",
+  "jp": "お手洗(てあら)いはどこですか。",
+  "speaker": 10003,
+  "kana": "オテアライワドコデスカ",
+  "latin": "otearai wa doko desu ka?",
+  "mp3": "a5ecb66b2855cd5e493a9fde5a30268b3e464a0b36e5eedee71bd58f58a36c26"
+ },
+ "p012v": {
+  "source": "ed3bb7588a7818e3",
+  "jp": "どうもありがとうございました。",
+  "speaker": 10003,
+  "kana": "ドオモアリガトオゴザイマシタ",
+  "latin": "doumo arigatou gozaimashita.",
+  "mp3": "4cddce882a83c8a2d3b1e1bf178e04e0881c880bc81ffe84553ac5de3c27ce2d"
+ },
+ "p013v": {
+  "source": "4869f8c1daeed1c8",
+  "jp": "この電車(でんしゃ)は急行(きゅうこう)ですか。",
+  "speaker": 10003,
+  "kana": "コノデンシャワキュウコオデスカ",
+  "latin": "kono densha wa kyuukou desu ka?",
+  "mp3": "fd32170c94df0ee16bbbb36a9b1b23fb594dbdb934170b11132f207dfa928c97"
+ },
+ "p014v": {
+  "source": "baaf4506ac200ff0",
+  "jp": "ここで乗(の)り換(か)えますか。",
+  "speaker": 10003,
+  "kana": "ココデノリカエマスカ",
+  "latin": "koko de norikaemasu ka?",
+  "mp3": "3680e475b8c1a4aabd1844dc7a8de2358155b42c1a121942f482b203b6e001e3"
+ },
+ "p015v": {
+  "source": "0ae6939e1d3ae4ce",
+  "jp": "この住所(じゅうしょ)までお願(ねが)いします。",
+  "speaker": 10003,
+  "kana": "コノジュウショマデオネガイシマス",
+  "latin": "kono juusho made onegai shimasu.",
+  "mp3": "f9194e15224dfbe244ce92b99e4d680c02e23ae02ba9b032d535d0068a3112e6"
+ },
+ "p016v": {
+  "source": "706cb3f100a132a5",
+  "jp": "次(つぎ)の駅(えき)で降(お)ります。",
+  "speaker": 10003,
+  "kana": "ツギノエキデオリマス",
+  "latin": "tsugi no eki de orimasu.",
+  "mp3": "c42a1ce19616e0e6623dd0c70fed797d56b86aa5148dec411fddd192ab558231"
+ },
+ "p017v": {
+  "source": "9977c703db8c8102",
+  "jp": "エレベーターはどちらですか。",
+  "speaker": 10003,
+  "kana": "エレベエタアワドチラデスカ",
+  "latin": "erebeetaa wa dochira desu ka?",
+  "mp3": "465e035989c63d5e438cebdfa56960768eee16715105f1324c42d5cff9a351b5"
+ },
+ "p018v": {
+  "source": "cff75f3f43ba03bd",
+  "jp": "交通系(こうつうけい)のカードは使(つか)えますか。",
+  "speaker": 10003,
+  "kana": "コオツウケエノカアドワツカエマスカ",
+  "latin": "koutsuukei no kaado wa tsukaemasu ka?",
+  "mp3": "af9a3d20ce2613cab144ff9d5dd458030044941f65b536a687c2d4c6562b9cad"
+ },
+ "p019v": {
+  "source": "ef3b91c4652d618a",
+  "jp": "二人(ふたり)ですが、今(いま)から入(はい)れますか。",
+  "speaker": 10003,
+  "kana": "フタリデスガイマカラハイレマスカ",
+  "latin": "futari desu ga, ima kara hairemasu ka?",
+  "mp3": "df4cbc0b9199a0bf9ce5b6255ffe2f3d3a6dc9f4ec2080a13c3223df79475d6e"
+ },
+ "p020v": {
+  "source": "f9d31a399a1566ff",
+  "jp": "これと同(おな)じものをお願(ねが)いします。",
+  "speaker": 10003,
+  "kana": "コレトオナジモノオオネガイシマス",
+  "latin": "kore to onaji mono o onegai shimasu.",
+  "mp3": "9aece5fb6a47f446c4cab026b94e009045507fd43c00b647a851a2996a0f08e9"
+ },
+ "p021v": {
+  "source": "33b40fbf2d54ca7a",
+  "jp": "食物(しょくもつ)アレルギーがあります。原材料(げんざいりょう)を確認(かくにん)できますか。",
+  "speaker": 10003,
+  "kana": "ショクモツアレルギイガアリマスゲンザイリョオオカクニンデキマスカ",
+  "latin": "shokumotsu arerugii ga arimasu. genzairyou o kakunin dekimasu ka?",
+  "mp3": "daae36609404d444a44db4e6cf170dff177de60254815b599a649a40c1cd558a"
+ },
+ "p022v": {
+  "source": "b719f93fd15f6e46",
+  "jp": "肉(にく)や魚(さかな)のだしは入(はい)っていますか。",
+  "speaker": 10003,
+  "kana": "ニクヤサカナノダシワハイッテイマスカ",
+  "latin": "niku ya sakana no dashi wa haitte imasu ka?",
+  "mp3": "d31a4dd92d89a35d1b804cffe9d083f99e472dd7fbaf3546d1dd8388b1879891"
+ },
+ "p023v": {
+  "source": "6416b1c51c6facbe",
+  "jp": "お会計(かいけい)をお願(ねが)いします。",
+  "speaker": 10003,
+  "kana": "オカイケエオオネガイシマス",
+  "latin": "okaikei o onegai shimasu.",
+  "mp3": "61dbbdbaf97885961b948ae1b3c91a1c31463c2be07c709f0ba6c62299fac5b4"
+ },
+ "p024v": {
+  "source": "3cfc5f9c6e3bad68",
+  "jp": "ごちそうさまでした。",
+  "speaker": 10003,
+  "kana": "ゴチソオサマデシタ",
+  "latin": "gochisousama deshita.",
+  "mp3": "e6a111379189682814f020ba83e725454f42b38b07467b2f11b61c3323c740a9"
+ },
+ "p025v": {
+  "source": "a644da5cde8ea7df",
+  "jp": "チェックインの前(まえ)に荷物(にもつ)を預(あず)けたいです。",
+  "speaker": 10003,
+  "kana": "チェックインノマエニニモツオアズケタイデス",
+  "latin": "chekku-in no mae ni nimotsu o azuketai desu.",
+  "mp3": "61d4c5016fb532d97a7c8afe3b65d6369c485999cca67ecaea1480310eed5d90"
+ },
+ "p026v": {
+  "source": "a1d2826f040dce84",
+  "jp": "予約(よやく)の確認(かくにん)をお願(ねが)いします。",
+  "speaker": 10003,
+  "kana": "ヨヤクノカクニンオオネガイシマス",
+  "latin": "yoyaku no kakunin o onegai shimasu.",
+  "mp3": "c906d6a1069a3ae05283ed8d0b5b65219b54c2bc7602fb66eddce3334a802016"
+ },
+ "p027v": {
+  "source": "27269b43fae06a45",
+  "jp": "部屋(へや)に入(はい)れません。",
+  "speaker": 10003,
+  "kana": "ヘヤニハイレマセン",
+  "latin": "heya ni hairemasen.",
+  "mp3": "06e690d4b5b683faee8e570a3b636cd4ce83ce9e9b8b09eac74a9eeec8082b27"
+ },
+ "p028v": {
+  "source": "c94082d16be58bfc",
+  "jp": "これを試(ため)してもいいですか。",
+  "speaker": 10003,
+  "kana": "コレオタメシテモイイデスカ",
+  "latin": "kore o tameshite mo ii desu ka?",
+  "mp3": "2fa90e03fbf6c6842c8db76edc0980eac8401b7486b81af69d9fafd50b52e03e"
+ },
+ "p029v": {
+  "source": "0415fe72f269b738",
+  "jp": "この値段(ねだん)は税込(ぜいこ)みですか。",
+  "speaker": 10003,
+  "kana": "コノネダンワゼエコミデスカ",
+  "latin": "kono nedan wa zeikomi desu ka?",
+  "mp3": "966b107fd12ce18f4c8f5ec90cc0784f90369e02e33a2d4cd6ed05fb33c93cdd"
+ },
+ "p030v": {
+  "source": "ec5804d2b1e05df8",
+  "jp": "免税(めんぜい)の手続(てつづ)きはどこでできますか。",
+  "speaker": 10003,
+  "kana": "メンゼエノテツズキワドコデデキマスカ",
+  "latin": "menzei no tetsuzuki wa doko de dekimasu ka?",
+  "mp3": "bde47aaaec4d036f7cb27d8d59027aae5ace2b72567cf9cd868288273a3670ad"
+ },
+ "p031v": {
+  "source": "20fecba1972ff2a8",
+  "jp": "この電車(でんしゃ)は舞浜駅(まいはまえき)に止(と)まりますか。",
+  "speaker": 10003,
+  "kana": "コノデンシャワマイハマエキニトマリマスカ",
+  "latin": "kono densha wa Maihama-eki ni tomarimasu ka?",
+  "mp3": "25726c236a3d52c3f124a7c43d746c3ba0e8f8ec905a296d93ae9955c83981ea"
+ },
+ "p032v": {
+  "source": "7a66466496a18a48",
+  "jp": "ユニバーサルシティ駅(えき)まで、乗(の)り換(か)えは必要(ひつよう)ですか。",
+  "speaker": 10003,
+  "kana": "ユニバアサルシティエキマデノリカエワヒツヨオデスカ",
+  "latin": "Yunibaasaru Shiti-eki made, norikae wa hitsuyou desu ka?",
+  "mp3": "2abc314f453587cd845fdafe00a068f3e38d25d568f754382ae1e88da84da50d"
+ },
+ "p033v": {
+  "source": "49e0de1f93e21c99",
+  "jp": "このホームで合(あ)っていますか。",
+  "speaker": 10003,
+  "kana": "コノホオムデアッテイマスカ",
+  "latin": "kono hoomu de atte imasu ka?",
+  "mp3": "f4fb52f725f46dc04f590651fef4c8cecc147e8d7f09955b56614f7d24265ee0"
+ },
+ "p034v": {
+  "source": "1a12c2f15639d9db",
+  "jp": "このカードにチャージしたいです。",
+  "speaker": 10003,
+  "kana": "コノカアドニチャアジシタイデス",
+  "latin": "kono kaado ni chaaji shitai desu.",
+  "mp3": "ff3a8f049d54e79bfa0e9f79fb53a04882c0ce314be4968a1d71e38fb1d3491d"
+ },
+ "p035v": {
+  "source": "10e25f0361617bf6",
+  "jp": "終電(しゅうでん)は何時(なんじ)ですか。",
+  "speaker": 10003,
+  "kana": "シュウデンワナンジデスカ",
+  "latin": "shuuden wa nanji desu ka?",
+  "mp3": "088b3bde037b9a734600b7b447760e0d14d38d060b9ea77d5133c761a1c2f766"
+ },
+ "p036v": {
+  "source": "ef57b8ce8b431db2",
+  "jp": "ここで降(お)ろしてください。",
+  "speaker": 10003,
+  "kana": "ココデオロシテクダサイ",
+  "latin": "koko de oroshite kudasai.",
+  "mp3": "7e3f6052570116edde81ec6642725ca82d59a51f033a3c24359240582eb98cfc"
+ },
+ "p037v": {
+  "source": "7c2f572dbc25b69e",
+  "jp": "当日券(とうじつけん)はまだありますか。",
+  "speaker": 10003,
+  "kana": "トオジツケンワマダアリマスカ",
+  "latin": "toujitsuken wa mada arimasu ka?",
+  "mp3": "48a3902e7c1498b237b5723c16778d8aee573ed8798e2e13a492503a36bbb54a"
+ },
+ "p038v": {
+  "source": "c2d926c67ae455d6",
+  "jp": "入場(にゅうじょう)には整理券(せいりけん)が必要(ひつよう)ですか。",
+  "speaker": 10003,
+  "kana": "ニュウジョオニワセエリケンガヒツヨオデスカ",
+  "latin": "nyuujou ni wa seiriken ga hitsuyou desu ka?",
+  "mp3": "edfcfdb6858e8540a1bfc49b5ead600505d891d913d6aa50a13652f0b4464606"
+ },
+ "p039v": {
+  "source": "8b4380fd7669ae14",
+  "jp": "この列(れつ)の最後尾(さいこうび)はどこですか。",
+  "speaker": 10003,
+  "kana": "コノレツノサイコオビワドコデスカ",
+  "latin": "kono retsu no saikoubi wa doko desu ka?",
+  "mp3": "982701ffb6da83c416270e13319f7ed3a51a99a6d498758697557f32263b4c3d"
+ },
+ "p040v": {
+  "source": "482ebd4ed77a240d",
+  "jp": "待(ま)ち時間(じかん)はどのくらいですか。",
+  "speaker": 10003,
+  "kana": "マチジカンワドノクライデスカ",
+  "latin": "machijikan wa dono kurai desu ka?",
+  "mp3": "3525ece63ccb2999b3fff282fec312a4fabafea2ba36ee31c341cc92d0240227"
+ },
+ "p041v": {
+  "source": "320f4907fa8d0ba5",
+  "jp": "身長制限(しんちょうせいげん)はありますか。",
+  "speaker": 10003,
+  "kana": "シンチョオセエゲンワアリマスカ",
+  "latin": "shinchou seigen wa arimasu ka?",
+  "mp3": "3e97873e0bd858ae356949df6d07771ac4f7646b2b1ea2b6d31ed6a51e1c6d59"
+ },
+ "p042v": {
+  "source": "302b00103be12d9d",
+  "jp": "一度(いちど)外(そと)に出(で)ても、また入(はい)れますか。",
+  "speaker": 10003,
+  "kana": "イチドソトニデテモマタハイレマスカ",
+  "latin": "ichido soto ni dete mo, mata hairemasu ka?",
+  "mp3": "05e93f0e52e6b0c8c433a9a7bc699d0bee28d85bbbb68e59e6b58610e5dbb798"
+ },
+ "p043v": {
+  "source": "ea50bd3cc8bfb0dd",
+  "jp": "これの色違(いろちが)いはありますか。",
+  "speaker": 10003,
+  "kana": "コレノイロチガイワアリマスカ",
+  "latin": "kore no irochigai wa arimasu ka?",
+  "mp3": "810dda9e9340bec51f7e8be3aab5b377906805ba8ff46e54155c37e37084f926"
+ },
+ "p044v": {
+  "source": "77527e6ded6ce158",
+  "jp": "試着室(しちゃくしつ)はどこですか。",
+  "speaker": 10003,
+  "kana": "シチャクシツワドコデスカ",
+  "latin": "shichakushitsu wa doko desu ka?",
+  "mp3": "b273d29140510edee5d634980897bd68e20b3960c04470a3963ab78de6cd3f6a"
+ },
+ "p045v": {
+  "source": "14fd30a1276d4ddb",
+  "jp": "袋(ふくろ)は要(い)りません。",
+  "speaker": 10003,
+  "kana": "フクロワイリマセン",
+  "latin": "fukuro wa irimasen.",
+  "mp3": "5b0b9466e1a4939f987afcfaf36fc6c6f086a0b9e1d03f6d8088534f2109a57d"
+ },
+ "p046v": {
+  "source": "fd9ae77bb0462f32",
+  "jp": "一(ひと)つずつ包(つつ)んでください。",
+  "speaker": 10003,
+  "kana": "ヒトツズツツツンデクダサイ",
+  "latin": "hitotsu zutsu tsutsunde kudasai.",
+  "mp3": "c92b96596d6c62e0796755f6740a0858c8981ca625c768c023903e7cc276fe63"
+ },
+ "p047v": {
+  "source": "8ac4f11d1ee8aea2",
+  "jp": "返品(へんぴん)や交換(こうかん)はできますか。",
+  "speaker": 10003,
+  "kana": "ヘンピンヤコオカンワデキマスカ",
+  "latin": "henpin ya koukan wa dekimasu ka?",
+  "mp3": "6a67315f677befe7746d00d4bd163df8417413b4035ceb8fab6454a2bc2aad7d"
+ },
+ "p048v": {
+  "source": "d3a4dc4f848c6e6f",
+  "jp": "賞味期限(しょうみきげん)はいつまでですか。",
+  "speaker": 10003,
+  "kana": "ショオミキゲンワイツマデデスカ",
+  "latin": "shoumi kigen wa itsu made desu ka?",
+  "mp3": "3ba76a9a6bf7cab500827e56d9dc1c890150fbe06a91666178ef22ae24309fa8"
+ },
+ "p049v": {
+  "source": "81ff70a199a6b62d",
+  "jp": "子供(こども)とはぐれました。迷子(まいご)センターはどこですか。",
+  "speaker": 10003,
+  "kana": "コドモトハグレマシタマイゴセンタアワドコデスカ",
+  "latin": "kodomo to haguremashita. maigo sentaa wa doko desu ka?",
+  "mp3": "ee0ec62359c6199ac9b815c203d5da0e8f993e0a9e4af77089cfc0256541e3df"
+ },
+ "p050v": {
+  "source": "c962aee803a04f83",
+  "jp": "ベビーカーを借(か)りられますか。",
+  "speaker": 10003,
+  "kana": "ベビイカアオカリラレマスカ",
+  "latin": "bebiikaa o kariraremasu ka?",
+  "mp3": "746a91b50d138ab10d0ee9fb4b12dacc7978f5c007ae93f60b9a96cf67f6cf5b"
+ },
+ "p051v": {
+  "source": "a9ad18fa3762ec83",
+  "jp": "おむつを替(か)えられる場所(ばしょ)はありますか。",
+  "speaker": 10003,
+  "kana": "オムツオカエラレルバショワアリマスカ",
+  "latin": "omutsu o kaerareru basho wa arimasu ka?",
+  "mp3": "5e99129c6254a387db9af64c3acbbc703e1b1e638d91559c45e688fcb3e3fae1"
+ },
+ "p052v": {
+  "source": "bbaac4aa882e5447",
+  "jp": "授乳室(じゅにゅうしつ)はどこですか。",
+  "speaker": 10003,
+  "kana": "ジュニュウシツワドコデスカ",
+  "latin": "junyuushitsu wa doko desu ka?",
+  "mp3": "eca163ef133d86920758e08c2a1f8ad550bd838a622b4d5a4121ee9220c84043"
+ },
+ "p053v": {
+  "source": "a62b2453ce400b62",
+  "jp": "子供用(こどもよう)の椅子(いす)をお願(ねが)いします。",
+  "speaker": 10003,
+  "kana": "コドモヨオノイスオオネガイシマス",
+  "latin": "kodomoyou no isu o onegai shimasu.",
+  "mp3": "350dae76da5603a9185cc39b1497f2923f24fc2e0ef697021f8092ed71af37c4"
+ },
+ "p054v": {
+  "source": "ad969dd943673573",
+  "jp": "階段(かいだん)を使(つか)わずに行(い)けますか。",
+  "speaker": 10003,
+  "kana": "カイダンオツカワズニイケマスカ",
+  "latin": "kaidan o tsukawazu ni ikemasu ka?",
+  "mp3": "d272968db219ca7f78b6cc0dd9d58410609c87b404c062defbb3f0a320e8cccd"
+ },
+ "p055v": {
+  "source": "71c643780b91bb4a",
+  "jp": "財布(さいふ)を落(お)としました。交番(こうばん)はどこですか。",
+  "speaker": 10003,
+  "kana": "サイフオオトシマシタコオバンワドコデスカ",
+  "latin": "saifu o otoshimashita. kouban wa doko desu ka?",
+  "mp3": "7fd6b25b87b3ee535a8231d5fef597ca99b76a21671b5d86daf994b3d298736f"
+ },
+ "p056v": {
+  "source": "6c405d478034a31d",
+  "jp": "日本語(にほんご)がよくわかりません。通訳(つうやく)をお願(ねが)いできますか。",
+  "speaker": 10003,
+  "kana": "ニホンゴガヨクワカリマセンツウヤクオオネガイデキマスカ",
+  "latin": "Nihongo ga yoku wakarimasen. tsuuyaku o onegai dekimasu ka?",
+  "mp3": "d072c6af85379a5fdc3829ae1a16f9de11e476ddfca63506be0cbe162e7e2d43"
+ },
+ "p057v": {
+  "source": "0f1f516da5f7b0ba",
+  "jp": "気分(きぶん)が悪(わる)いです。少(すこ)し座(すわ)ってもいいですか。",
+  "speaker": 10003,
+  "kana": "キブンガワルイデススコシスワッテモイイデスカ",
+  "latin": "kibun ga warui desu. sukoshi suwatte mo ii desu ka?",
+  "mp3": "4d8c4461d639edb8f0aa64684ca4af81062216606e2fbd97322c65ef5eaf140b"
+ },
+ "p058v": {
+  "source": "a25a006ab35f82f0",
+  "jp": "息(いき)が苦(くる)しいです。救急車(きゅうきゅうしゃ)を呼(よ)んでください。",
+  "speaker": 10003,
+  "kana": "イキガクルシイデスキュウキュウシャオヨンデクダサイ",
+  "latin": "iki ga kurushii desu. kyuukyuusha o yonde kudasai.",
+  "mp3": "f455235fe65ad109f995c31d203ee8f99a217a8723d80b493b24786822734dd9"
+ },
+ "p059v": {
+  "source": "8b02d9cbee08a429",
+  "jp": "インターネットに接続(せつぞく)できません。",
+  "speaker": 10003,
+  "kana": "インタアネットニセツゾクデキマセン",
+  "latin": "intaanetto ni setsuzoku dekimasen.",
+  "mp3": "246f380294090773cb611866a311573aec67755b9ff924d7cad119d1bba83002"
+ },
+ "p060v": {
+  "source": "9c929d6d31b16481",
+  "jp": "チェックアウトの後(あと)も、夕方(ゆうがた)まで荷物(にもつ)を預(あず)かっていただけますか。",
+  "speaker": 10003,
+  "kana": "チェックアウトノアトモユウガタマデニモツオアズカッテイタダケマスカ",
+  "latin": "chekku-auto no ato mo, yuugata made nimotsu o azukatte itadakemasu ka?",
+  "mp3": "ec8c49a46f12dce09763a930ea98dd5dd53e0e17db70aac4e19e091936b14e34"
+ }
+}

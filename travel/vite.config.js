@@ -1,0 +1,33 @@
+import { defineConfig } from 'vite'
+import { fileURLToPath } from 'node:url'
+import react from '@vitejs/plugin-react'
+import { membership } from './member/config.js'
+import { buildPack } from './scripts/offline.js'
+const account = membership(process.env.TRAVEL_MEMBERS === '1')
+export default defineConfig({
+  root: fileURLToPath(new URL('.', import.meta.url)),
+  base: './',
+  envDir: false,
+  envPrefix: [],
+  plugins: [react(), buildPack()],
+  resolve: { alias: { 'virtual:trip-members': account.target } },
+  define: { __TRAVEL_WEB__: JSON.stringify(account.config) },
+  server: {
+    fs: {
+      allow: [fileURLToPath(new URL('..', import.meta.url))],
+      deny: ['.env*', '*.secret', '**/.git/**', '**/server/**', '**/functions/**'],
+    },
+  },
+  build: {
+    outDir: 'dist',
+    emptyOutDir: true,
+    rollupOptions: {
+      output: {
+        manualChunks(id) {
+          if (id.includes('/node_modules/@firebase/') || id.includes('/node_modules/firebase/'))
+            return 'identity'
+        },
+      },
+    },
+  },
+})

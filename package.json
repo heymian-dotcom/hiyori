@@ -10,7 +10,12 @@
     "coach:catalog": "node scripts/catalog.js --write",
     "coach:check": "node scripts/catalog.js",
     "prebuild": "npm run coach:check",
-    "coach:mock": "node scripts/mock.js"
+    "coach:mock": "node scripts/mock.js",
+    "travel:build": "vite build --config travel/vite.config.js",
+    "travel:dev": "vite --config travel/vite.config.js",
+    "travel:test": "node travel/scripts/member-catalog.js && node --test \"travel/test/*.test.js\"",
+    "travel:members": "node travel/scripts/member-catalog.js && TRAVEL_MEMBERS=1 vite build --config travel/vite.config.js",
+    "travel:audio": "python3 travel/scripts/audio_check.py"
   },
   "dependencies": {
     "react": "^19.2.0",

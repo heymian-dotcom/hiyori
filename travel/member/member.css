@@ -1,0 +1,94 @@
+.membership {
+  border: 1px solid var(--line);
+  border-radius: 16px;
+  padding: 15px 17px;
+  background: #faf9f2;
+  margin: 0 0 14px;
+  font-size: 14px;
+}
+.membership > .row {
+  gap: 7px;
+}
+.membership > .row b,
+.membership .outline {
+  font-size: 14px;
+  font-weight: 750;
+}
+.membership p,
+.chat .goalBox p {
+  font-size: 14px;
+  margin-top: 9px;
+  color: #44605c;
+}
+.membership svg,
+.chat h1 > svg {
+  color: var(--teal);
+  vertical-align: -4px;
+  margin-right: 3px;
+}
+.chat {
+  padding: clamp(17px, 4vw, 30px);
+  overflow-wrap: anywhere;
+}
+.chat h1 {
+  margin: 0 0 17px;
+}
+.chatControls {
+  justify-content: space-between;
+}
+.chat input,
+.chat select,
+.chat textarea {
+  display: block;
+  border-radius: 13px;
+  background: #fff;
+  border: 1.5px solid #b5c7bf;
+  color: var(--ink);
+  font-weight: 560;
+  font-size: 16px;
+  width: 100%;
+  padding: 10px 12px;
+  margin: 6px 0 12px;
+  resize: vertical;
+}
+.chat label {
+  display: block;
+  margin-top: 18px;
+  font-size: 15px;
+  font-weight: 750;
+}
+.chat code {
+  font-weight: 700;
+  letter-spacing: 0.03em;
+  font-size: 15px;
+  user-select: all;
+}
+.chat .exchange p {
+  overflow-wrap: anywhere;
+}
+.chat .exchange details {
+  font-size: 14px;
+}
+.chat .exchange details p + p {
+  margin-top: 5px;
+  color: var(--forest);
+}
+.chat small {
+  display: block;
+}
+.chat form {
+  scroll-margin: 25px;
+}
+@media (min-width: 791px) and (max-width: 960px) {
+  .header:has(nav button:nth-child(4)) .stats span + span {
+    display: none;
+  }
+  .header:has(nav button:nth-child(4)) nav button {
+    padding: 0;
+  }
+}
+@media (max-width: 365px) {
+  nav:has(button:nth-child(4)) button {
+    font-size: 10.5px;
+  }
+}
